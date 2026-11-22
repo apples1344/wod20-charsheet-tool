@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.2
+
+- Werewolf colour changed from green (the wyrm's colour) to dark copper-gold. Dark theme: #8f5d2a; parchment theme: #6e4518.
+
 ## 1.7.1
 
 - "Start a character" card: the × now hides it for this visit only, so it can't be lost by accident. A separate "Don't show this again" link under the options is the only lasting choice.

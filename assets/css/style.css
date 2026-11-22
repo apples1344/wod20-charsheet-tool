@@ -12,7 +12,7 @@
 }
 body[data-splat="mortal"] { --accent-color: #3f5873; --accent-hover: #4e6d8f; --accent-border: #5c7fa6; }
 body[data-splat="vampire"] { --accent-color: #8b0000; --accent-hover: #a80000; --accent-border: #b31212; }
-body[data-splat="werewolf"] { --accent-color: #34631e; --accent-hover: #417d26; --accent-border: #519930; }
+body[data-splat="werewolf"] { --accent-color: #8f5d2a; --accent-hover: #a46c33; --accent-border: #bb7f45; }
 body[data-splat="mage"] { --accent-color: #5b2c83; --accent-hover: #7038a1; --accent-border: #8445ba; }
 body[data-splat="changeling"] { --accent-color: #197367; --accent-hover: #218f80; --accent-border: #29ab99; }
 body[data-splat="wraith"] { --accent-color: #385566; --accent-hover: #466a80; --accent-border: #57829c; }
@@ -1421,7 +1421,7 @@ body[data-theme="parchment"] {
 }
 body[data-theme="parchment"][data-splat="mortal"] { --accent-color: #2e4a66; --accent-hover: #3b5d80; --accent-border: #233a52; }
 body[data-theme="parchment"][data-splat="vampire"] { --accent-color: #7a1212; --accent-hover: #961919; --accent-border: #5e0c0c; }
-body[data-theme="parchment"][data-splat="werewolf"] { --accent-color: #285216; --accent-hover: #34691d; --accent-border: #1e3f10; }
+body[data-theme="parchment"][data-splat="werewolf"] { --accent-color: #6e4518; --accent-hover: #825321; --accent-border: #553512; }
 body[data-theme="parchment"][data-splat="mage"] { --accent-color: #4c2270; --accent-hover: #602c8c; --accent-border: #3a1857; }
 body[data-theme="parchment"][data-splat="changeling"] { --accent-color: #135c52; --accent-hover: #197568; --accent-border: #0d453d; }
 body[data-theme="parchment"][data-splat="wraith"] { --accent-color: #2b4454; --accent-hover: #37566b; --accent-border: #1f3340; }
