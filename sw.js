@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wod20-sheet-50383328f7';
+const CACHE_NAME = 'wod20-sheet-a4b40753ca';
 const CORE_ASSETS = [
   './',
   './index.html'
@@ -17,6 +17,8 @@ const OPTIONAL_ASSETS = [
   './assets/js/dice3d.js',
   './assets/js/dice3d-page.js',
   './assets/js/creation.js',
+  './assets/js/human.js', './assets/js/explain.js', './assets/js/explain-ui.js', './assets/js/tools.js',
+  './assets/js/extras.js',
   './assets/js/print-prep.js',
   './assets/js/quickstart.js',
   './assets/js/glossary.js',

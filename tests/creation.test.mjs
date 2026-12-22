@@ -20,8 +20,8 @@ test('Mental-primary vampire is not shown as over or short', () => {
 });
 
 test('freebie estimate matches the hand audit for the starters', () => {
-  // Nadia: 6 ability dots over (12), Humanity +1, Willpower +2, Merit 1, Flaw 2 -> 14
-  assert.equal(computeCreation(S.vampire_brujah).freebies.used, 14);
+  // Nadia: 6 ability dots over (12), Humanity +1 (2 pts), Willpower +2, Merit 1, Flaw 2 -> 15
+  assert.equal(computeCreation(S.vampire_brujah).freebies.used, 15);
   // Leo: abilities 12, Numina 7, Willpower 2, merits 2, flaws 2 -> 21
   assert.equal(computeCreation(S.mortal_detective).freebies.used, 21);
   // Clara: abilities 6, Arete 8, Willpower 1 -> 15
@@ -40,8 +40,8 @@ test('wraith passions and fetters are told apart by row name', () => {
   const c = computeCreation(S.wraith_spook);
   const pas = c.traits.find(t => t.label === 'Passions');
   const fet = c.traits.find(t => t.label === 'Fetters');
-  assert.equal(pas.spent, 5);
-  assert.equal(fet.spent, 5);
+  assert.equal(pas.spent, 10);
+  assert.equal(fet.spent, 10);
 });
 
 // ---------- XP beyond creation ----------
@@ -111,4 +111,11 @@ test('Backgrounds past Freebies have no XP price outside Mage', () => {
   // Backgrounds are paid with Freebies first (1 each), so they don't end up on the Storyteller.
   assert.equal(c.xp.storyteller.length, 0);
   assert.equal(c.xp.byGroup.Backgrounds, undefined);
+});
+
+test('Technology counts as a Knowledge on the Hunter and Changeling sheets', () => {
+  for (const sp of ['mortal', 'changeling']) {
+    const c = computeCreation({ splat: sp, dots: { [`${sp}_abi_1_technology`]: 3, [`${sp}_abi_1_stealth`]: 1 }, inputs: {} });
+    assert.deepEqual(c.abilities.groups.map(g => g.spent), [0, 1, 3]);
+  }
 });

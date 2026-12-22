@@ -8,13 +8,16 @@ A free, zero-dependency, client-side interactive character sheet and Storyteller
 
 ## What It Does
 
-* **Six Complete Game Lines:** Switch seamlessly between **Mortal / Hunter**, **Vampire (V20)**, **Werewolf (W20)**, **Mage (M20)**, **Changeling (C20)**, and **Wraith (Wr20)**, each with its own color theme and splat-specific traits.
+* **Six Complete Game Lines:** Switch seamlessly between **Human** (core rulebooks, Hunters Hunted II, M20 Sorcerer), **Vampire (V20)**, **Werewolf (W20)**, **Mage (M20)**, **Changeling (C20)**, and **Wraith (Wr20)**, each with its own color theme and splat-specific traits.
 * **Multi-Character Roster:** Save, switch, rename, duplicate, and delete multiple PC and NPC sheets across any game line in your browser, with full-roster `.json` backup export and import.
 * **On-Screen Classic Parchment & Dark Themes:** Toggle between the default low-light Obsidian Dark theme and a low-glare **Classic Parchment** theme for bright tabletop environments—while keeping Print / PDF exports crisp black ink on white paper.
 * **Interactive Character Sheets:** Track Attributes, Abilities, Specialties, Backgrounds, Powers, Merits, Flaws, Combat gear, and character portraits—with toggleable **5-Dot** and **10-Dot** (Elder & Mythic) scaling, dynamic rows, and automatic **Wound Penalty** calculation.
 * **Built-In Storyteller Dice Roller:** Click any Attribute, Ability, Pool, or Advantage on the sheet to build a d10 pool automatically. Supports Specialty double-success 10s, Willpower spending (with one-click sheet box tracking), automatic Wound Penalty syncing, Botch vs. Failure detection, Discord-ready roll copying, and a roll history that survives a reload (and can be cleared).
 * **3D Dice:** The roller throws real-looking d10s (canvas, no libraries) that land on the rolled values and colour by result. A full-screen roller lives at `dice3d.html` and opens with the sheet's current pool. The animation can be turned off, and it stays still for people who set "reduce motion".
 * **Find & Quick Rolls:** Press `/` (or Ctrl/Cmd+K) to jump to any trait; Shift+Enter rolls it. Right-click or long-press a trait for Roll now / with Specialty / with Willpower. A sticky mini-header keeps health, Willpower and Initiative within reach.
+* **Human types:** Ordinary, Sorcerer, Psychic and True Faith, each with its own blocks and creation numbers.
+* **Play tools:** a damage, soak and healing helper, an XP log, starting-value buttons, a Mage casting roll helper, and an Auto-Save switch with a reminder when a shared sheet has changed.
+* **Learn the dice:** every roll can show how it works and read its result back, a Rolling tab in the Guide teaches the basics with practice dice, and *Roll it elsewhere* copies the same roll as plain words, a Roll20 command or an Avrae command.
 * **Undo & Keyboard:** Undo the last dot or box change with the toolbar button or Ctrl/Cmd+Z. Dots and boxes work from the keyboard: Tab to a dot, Enter/Space to set it, arrow keys to step, Home/End for empty/full.
 * **Help for new players:** a Glossary tab in the Guide, a faint ? beside key headings, one-line hints on every trait name (hover, or long-press on phones), and a "Next:" line in the Creation guide. Experienced players can switch the on-sheet help off in ⋮ → Beginner Hints.
 * **Quick Start:** Make a character the quick and dirty way. Pick one of 12 roles (Bruiser, Face, Sneak, Scholar, Investigator, Survivor, Soldier, Mystic, Artist, Leader, Healer, Tech) and a style (Jack of all trades, Well-rounded or Specialist), and every Attribute and Ability dot is placed. You choose the powers, Backgrounds and Freebies. A blank sheet opens with a small "Start a character" card offering Quick Start, a sample, or starting from scratch; the × hides it for the visit, "Don't show this again" hides it for good, and ⋮ → Show start tips brings it back.
@@ -37,6 +40,11 @@ assets/js/dice.js          Storyteller dice and initiative resolution (pure, uni
 assets/js/dice3d.js        Canvas 3D d10 renderer used by the roller and dice3d.html
 assets/js/dice3d-page.js   The full-screen 3D roller page
 assets/js/import-guard.js  Shape and size checks for imported .json files
+assets/js/human.js         Human types, True Faith, Path and Phenomenon names (pure, unit-tested)
+assets/js/tools.js         Tab merge, XP log, starting pools, casting math (pure, unit-tested)
+assets/js/explain.js       Roll explanations, copies for other dice tools, the Rolling lesson (pure, unit-tested)
+assets/js/explain-ui.js    Screens for those
+assets/js/extras.js        Screens for those tools and screen-reader names
 assets/js/creation.js      Creation Points counter, Freebie and XP estimates (pure, unit-tested)
 assets/js/quickstart.js    Quick Start roles and dot placement (pure, unit-tested)
 assets/js/glossary.js      Glossary terms and trait hints, own wording (pure, unit-tested)
@@ -48,7 +56,7 @@ assets/js/print-prep.js    Makes print-only text copies of fields so nothing is 
 assets/js/share-codec.js   Binary / base79 primitives behind the #v3~ share links
 assets/js/hydrate.js       Expands compact dot/box containers at load
 assets/js/app.js           Sheet state, roster, UI wiring
-assets/js/sampleCharacters.js   18 sample characters
+assets/js/sampleCharacters.js   36 sample characters (two starters, two developed and two legendary per line)
 tools/stamp-sw.mjs         Derives the service-worker cache name from file contents
 tests/                     node:test suites
 ```
@@ -66,7 +74,7 @@ npm run stamp   # re-stamp sw.js cache name; run this before every deploy
 
 All rule numbers live in `assets/js/rules.js`. Entries still checked only against secondary sources are listed in its `UNVERIFIED` array; confirm them against your books and delete the entry once confirmed.
 
-Scope: V20, W20, M20, C20 and Wr20, plus the V20 supplement *Hunters Hunted II* for the Mortal / Hunter sheet.
+Scope: V20, W20, M20, C20 and Wr20, plus *Hunters Hunted II* and *M20 Sorcerer* for the Human sheet.
 
 ---
 

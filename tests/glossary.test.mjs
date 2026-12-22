@@ -100,7 +100,7 @@ test('next step follows the usual order and goes quiet when done', () => {
 });
 
 test('the Freebie prompt counts what is left', () => {
-  const c = computeCreation(S.vampire_brujah); // 14 of 15 used
+  const c = computeCreation({ ...S.vampire_brujah, dots: { ...S.vampire_brujah.dots, vampire_wp_dots: 5 } }); // 14 of 15 used
   const t = nextStepText(c);
   if (c.attributes.left === 0 && c.abilities.left === 0 && c.traits.every(x => x.left === 0)) {
     assert.equal(t, 'Next: spend the last 1 Freebie Point on anything you like.');

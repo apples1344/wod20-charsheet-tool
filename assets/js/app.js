@@ -2,7 +2,7 @@ import { SAMPLE_CHARACTERS, SAMPLE_TIERS } from './sampleCharacters.js';
 import { preparePrintMirrors, clearPrintMirrors } from './print-prep.js';
 import { buildQuickStart, QUICK_ROLES, QUICK_STYLES } from './quickstart.js';
 import { WEREWOLF_FORMS, WOUND_LEVELS, HEALTH_PENALTIES, VAMPIRE_GENERATION } from './rules.js';
-import { computeCreation, nextStepText } from './creation.js';
+import { computeCreation, nextStepText, KNOWLEDGE_WITH_SKILL_ID } from './creation.js';
 import { SPLAT_GUIDES, DOT_SCALE_GUIDE_HTML } from './guide.js';
 import { resolveRoll, resolveInitiative } from './dice.js';
 import { createDiceStage, toneFor, bindDiceMotionToggle } from './dice3d.js';
@@ -14,6 +14,12 @@ import {
   V3_SPLATS, V3_WEREWOLF_FORMS,
   bytesToBase79, base79ToBytes, writeVarint, readVarint, dictEncodeUtf8, dictDecodeUtf8
 } from './share-codec.js';
+
+import { mergeStates, shareSignature } from './tools.js';
+import { initExtras, refreshExtras } from './extras.js';
+import { rulesKey, humanType } from './human.js';
+import { explainResult, ROLLING_GUIDE_HTML } from './explain.js';
+import { initRollHelp, refreshRollHelp, drawPractice } from './explain-ui.js';
 
 const STORAGE_KEY = 'wod_1to1_sheet_v3';
 const THEME_STORAGE_KEY = 'wod_sheet_theme_v1';
@@ -32,7 +38,7 @@ const SHARE_DOMAIN_PLACEHOLDER = 'https://wod20-charsheet-tool.vercel.app/';
 const DEFAULT_MF_ROWS = 5;
 const DEFAULT_COMBAT_ROWS = 6;
 const SPLAT_DISPLAY_NAMES = {
-  mortal: 'Mortal / Hunter',
+  mortal: 'Human',
   vampire: 'Vampire (V20)',
   werewolf: 'Werewolf (W20)',
   mage: 'Mage (M20)',
@@ -47,6 +53,12 @@ let isRestoring = false;
 let isSheetDirty = false;
 let pendingSampleKey = '';
 let autoSaveTimer = null;
+const AUTOSAVE_KEY = 'wod_sheet_autosave_v1';
+let autoSaveOn = true;
+try { autoSaveOn = localStorage.getItem(AUTOSAVE_KEY) !== '0'; } catch (e) { /* storage unavailable */ }
+let hasUnsaved = false;
+let syncBase = null; // the active character as this tab last saw it in storage
+let reshareSnoozed = '';
 let resizeTimer = null;
 let currentSplat = 'mortal';
 let currentWerewolfForm = 'homid';
@@ -135,6 +147,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderRosterUI();
   }
   isSheetDirty = false;
+  if (!syncBase) syncBase = captureCurrentState();
+  bindSaveControls();
   handleLaunchShortcut();
 });
 
@@ -1938,7 +1952,7 @@ function extractSlotMeta(state) {
 
   let subtitle = '';
   if (sp === 'mortal') {
-    subtitle = (inp.mortal_char_concept || inp.mortal_char_occupation || '').trim();
+    subtitle = [inp.mortal_char_type, inp.mortal_char_concept || inp.mortal_char_occupation].map(v => (v || '').trim()).filter(Boolean).join(' · ');
   } else if (sp === 'vampire') {
     const clan = (inp.vampire_char_clan || '').trim();
     const gen = (inp.vampire_char_gen || '').trim();
@@ -1973,7 +1987,7 @@ function createSlotRecord(state, overrideId = null) {
 
 function stateHasAnyData(st) {
   if (!st) return false;
-  if (st.inputs && Object.values(st.inputs).some(v => typeof v === 'string' && v.trim().length > 0)) return true;
+  if (st.inputs && Object.entries(st.inputs).some(([k, v]) => k !== 'mortal_char_type' && typeof v === 'string' && v.trim().length > 0)) return true;
   if (st.health && Object.values(st.health).some(v => v && v !== 'empty')) return true;
   if (st.dots) {
     const sp = st.splat || 'mortal';
@@ -2252,6 +2266,9 @@ function switchToRosterSlot(slotId) {
   isSheetDirty = false;
   rosterDeleteConfirmId = null;
 
+  syncBase = captureCurrentState();
+  checkReshare(store.roster.find(s => s.id === activeSlotId));
+  refreshExtras?.();
   renderRosterUI();
   showToast(`Loaded: ${slot.name}`);
 }
@@ -2260,6 +2277,7 @@ function createNewRosterSlot(targetSplat = currentSplat, initialState = null, to
   flushAutoSave();
   const newId = generateSlotId();
   activeSlotId = newId;
+  syncBase = null;
   document.getElementById('sampleCharSelect').value = '';
 
   isRestoring = true;
@@ -2683,7 +2701,9 @@ function saveNow() {
   autoSaveTimer = null;
   const badge = document.getElementById('autosaveIndicator');
   const store = loadGlobalStore();
-  const currentState = captureCurrentState();
+  let currentState = captureCurrentState();
+  const stored = activeSlotId ? store.roster.find(s => s.id === activeSlotId) : null;
+  if (stored) currentState = applyMerged(currentState, stored.state);
   const meta = extractSlotMeta(currentState);
 
   let slot = activeSlotId ? store.roster.find(s => s.id === activeSlotId) : null;
@@ -2702,12 +2722,15 @@ function saveNow() {
   store.activeSplat = currentSplat;
   store.activeSlotId = activeSlotId;
   const ok = saveGlobalStore(store);
+  if (ok) { hasUnsaved = false; syncBase = currentState; }
   noteSaved(ok && isSheetDirty);
+  checkReshare(slot);
+  refreshExtras();
 
   renderRosterUI();
   if (badge && ok) {
     badge.textContent = 'Saved Locally';
-    badge.classList.remove('failed');
+    badge.classList.remove('failed', 'unsaved');
     badge.removeAttribute('role');
     badge.removeAttribute('tabindex');
     badge.title = '';
@@ -2716,7 +2739,7 @@ function saveNow() {
 }
 
 function flushAutoSave() {
-  if (autoSaveTimer !== null) {
+  if (autoSaveTimer !== null || hasUnsaved) {
     saveNow();
   }
 }
@@ -2724,7 +2747,13 @@ function flushAutoSave() {
 function scheduleAutoSave() {
   if (isRestoring) return;
   clearTimeout(autoSaveTimer);
+  autoSaveTimer = null;
   const badge = document.getElementById('autosaveIndicator');
+  if (!autoSaveOn) {
+    hasUnsaved = true;
+    showUnsaved();
+    return;
+  }
   if (badge && !setBadgeState(badge)) {
     badge.textContent = 'Saving...';
     badge.classList.remove('saved');
@@ -2732,6 +2761,157 @@ function scheduleAutoSave() {
   autoSaveTimer = setTimeout(() => {
     saveNow();
   }, 500);
+}
+
+/** Takes in another tab's changes to this character, keeping the ones made here. */
+function applyMerged(mine, theirs) {
+  const merged = mergeStates(syncBase, mine, theirs);
+  if (JSON.stringify(merged) === JSON.stringify(mine)) return mine;
+  const keepDirty = isSheetDirty;
+  isRestoring = true;
+  restoreState(merged);
+  switchSplat(merged.splat);
+  isRestoring = false;
+  isSheetDirty = keepDirty;
+  return captureCurrentState();
+}
+
+function onStorageFromOtherTab(e) {
+  if (e.key !== STORAGE_KEY || !activeSlotId) return;
+  const slot = loadGlobalStore().roster.find(s => s.id === activeSlotId);
+  if (slot && slot.splat === currentSplat) {
+    applyMerged(captureCurrentState(), slot.state);
+    syncBase = slot.state;
+    checkReshare(slot);
+    refreshExtras();
+  }
+  renderRosterUI();
+}
+
+function showUnsaved() {
+  const badge = document.getElementById('autosaveIndicator');
+  if (!badge || setBadgeState(badge)) return;
+  badge.textContent = 'Unsaved: Save';
+  badge.classList.remove('saved');
+  badge.classList.add('unsaved');
+  badge.setAttribute('role', 'button');
+  badge.setAttribute('tabindex', '0');
+  badge.title = 'Auto-Save is off. Click to save.';
+}
+
+function syncAutoSaveUI() {
+  const label = document.getElementById('autoSaveToggleLabel');
+  if (label) label.textContent = autoSaveOn ? 'Auto-Save: On' : 'Auto-Save: Off';
+  document.getElementById('autoSaveToggleBtn')?.setAttribute('aria-pressed', String(autoSaveOn));
+  const save = document.getElementById('saveNowBtn');
+  if (save) save.hidden = autoSaveOn;
+}
+
+function manualSave() {
+  if (hasUnsaved || autoSaveTimer !== null) saveNow();
+  showToast(storageFailed ? 'Not saved' : 'Saved in this browser');
+}
+
+function checkReshare(slot) {
+  const bar = document.getElementById('reshareBar');
+  if (!bar) return;
+  const sig = slot?.sharedSig ? shareSignature(slot.state) : '';
+  bar.hidden = !sig || sig === slot.sharedSig || sig === reshareSnoozed;
+}
+
+/** Remembers what was in the link the player just copied, so later edits can be flagged. */
+function markShared(state) {
+  const store = loadGlobalStore();
+  const slot = store.roster.find(s => s.id === activeSlotId);
+  if (!slot) return;
+  slot.sharedSig = shareSignature(state);
+  saveGlobalStore(store);
+  reshareSnoozed = '';
+  const bar = document.getElementById('reshareBar');
+  if (bar) bar.hidden = true;
+}
+
+function bindSaveControls() {
+  syncAutoSaveUI();
+  document.getElementById('autoSaveToggleBtn')?.addEventListener('click', () => {
+    autoSaveOn = !autoSaveOn;
+    try { localStorage.setItem(AUTOSAVE_KEY, autoSaveOn ? '1' : '0'); } catch (e) { /* ignore */ }
+    syncAutoSaveUI();
+    if (autoSaveOn) {
+      if (hasUnsaved) saveNow();
+      showToast('Auto-Save on');
+    } else {
+      showToast('Auto-Save off. Use Save before you close the page.');
+    }
+  });
+  document.getElementById('saveNowBtn')?.addEventListener('click', manualSave);
+  const badge = document.getElementById('autosaveIndicator');
+  const clickSave = () => { if (hasUnsaved && !storageFailed) manualSave(); };
+  badge?.addEventListener('click', clickSave);
+  badge?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clickSave(); } });
+  document.getElementById('reshareBtn')?.addEventListener('click', () => generateShareUrl());
+  document.getElementById('reshareLaterBtn')?.addEventListener('click', () => {
+    const slot = loadGlobalStore().roster.find(s => s.id === activeSlotId);
+    if (slot) reshareSnoozed = shareSignature(slot.state);
+    document.getElementById('reshareBar').hidden = true;
+  });
+  window.addEventListener('storage', onStorageFromOtherTab);
+  window.addEventListener('beforeunload', (e) => {
+    if (!autoSaveOn && hasUnsaved) { e.preventDefault(); e.returnValue = ''; }
+    else flushAutoSave();
+  });
+  initRollHelp({ roll: currentRoll, toast: showToast });
+  document.getElementById('dicePanel')?.addEventListener('change', refreshRollHelp);
+  document.getElementById('dicePanel')?.addEventListener('input', refreshRollHelp);
+  document.getElementById('dicePanel')?.addEventListener('click', (e) => { if (e.target.closest('.dice-step-btn, .diff-preset-btn')) refreshRollHelp(); });
+  initExtras({
+    splat: () => currentSplat,
+    capture: captureCurrentState,
+    applyDots: (dots) => {
+      const state = captureCurrentState();
+      Object.assign(state.dots, dots);
+      isRestoring = true;
+      restoreState(state);
+      switchSplat(state.splat);
+      isRestoring = false;
+      isSheetDirty = true;
+      scheduleAutoSave();
+      refreshExtras();
+    },
+    applyHealth: (health) => {
+      Object.entries(health).forEach(([id, v]) => {
+        const box = document.querySelector(`.health-box[data-id="${id}"]`);
+        if (!box || !HEALTH_STATES.includes(v)) return;
+        box.dataset.state = v;
+        box.textContent = HEALTH_SYMBOLS[v];
+        updateHealthAriaLabel(box);
+      });
+      updateWoundPenalty(currentSplat);
+      isSheetDirty = true;
+      scheduleAutoSave();
+    },
+    refreshGuide: updateGuidePanel,
+    wound: () => getActiveWoundPenalty(currentSplat),
+    // `wounds: false` for soak and Arete, which wound penalties never touch
+    setDice: (pool, difficulty, label, { wounds = true, ...about } = {}) => {
+      clearDiceSelection();
+      rollContext = { ...about, label, noWounds: !wounds };
+      // a helper starts a fresh roll: don't carry over the last one's Specialty or Willpower
+      document.getElementById('diceSpecialtyToggle').checked = false;
+      document.getElementById('diceWillpowerToggle').checked = false;
+      const woundToggle = document.getElementById('diceWoundToggle');
+      if (woundToggle) woundToggle.checked = wounds;
+      toggleDicePanel(true);
+      const p = document.getElementById('dicePoolInput');
+      const d = document.getElementById('diceDiffInput');
+      p.value = pool;
+      d.value = difficulty;
+      [p, d].forEach(x => { x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); });
+      showToast(`${label}: ${pool}d10, difficulty ${difficulty}`);
+    },
+    changed: () => { isSheetDirty = true; scheduleAutoSave(); },
+    toast: showToast
+  });
 }
 
 function restoreFromLocalStorage() {
@@ -2744,7 +2924,9 @@ function restoreFromLocalStorage() {
     restoreState(targetSlot.state);
     switchSplat(targetSlot.splat);
     isRestoring = false;
+    syncBase = captureCurrentState();
     renderRosterUI();
+    setTimeout(() => checkReshare(targetSlot), 0);
     const badge = document.getElementById('autosaveIndicator');
     if (badge) {
       badge.textContent = 'Restored Session';
@@ -2802,6 +2984,27 @@ function getDefaultAdvRowCount(splat, advIdx) {
   return (splat === 'wraith' && advIdx === 1) ? 10 : 6;
 }
 
+/**
+ * #v3 share links store values by position. Rows that have since moved on screen are put
+ * back where they were when the format was defined, so old links still read correctly.
+ */
+function linkOrder(container, selector) {
+  if (!container) return [];
+  const els = Array.from(container.querySelectorAll(selector));
+  const keyOf = el => el.dataset.id || el.id || '';
+  KNOWLEDGE_WITH_SKILL_ID.forEach(id => {
+    const from = els.findIndex(el => keyOf(el) === id || keyOf(el) === `${id}_spec`);
+    if (from < 0) return;
+    const [el] = els.splice(from, 1);
+    const survival = id.replace('technology', 'survival');
+    const after = els.findIndex(e => keyOf(e) === (el.dataset.id ? survival : `${survival}_spec`));
+    els.splice(after + 1, 0, el);
+  });
+  // Fields added in later versions go last, oldest batch first, so older links keep lining up.
+  const batch = (e) => (e.hasAttribute('data-late') ? Number(e.dataset.late) || 1 : 0);
+  return els.map((e, i) => [e, i]).sort((a, b) => batch(a[0]) - batch(b[0]) || a[1] - b[1]).map(([e]) => e);
+}
+
 function packStateBinary(state) {
   const sp = state.splat;
   const spIdx = Math.max(0, V3_SPLATS.indexOf(sp));
@@ -2839,7 +3042,7 @@ function packStateBinary(state) {
     counts.forEach(c => writeVarint(buf, c));
   }
 
-  const dotEls = container ? Array.from(container.querySelectorAll('.dots-container, .boxes-container')) : [];
+  const dotEls = linkOrder(container, '.dots-container, .boxes-container');
   const dotBytes = [];
   for (let i = 0; i < dotEls.length; i += 2) {
     const hi = Math.max(0, Math.min(15, state.dots?.[dotEls[i].dataset.id] ?? 0));
@@ -2866,7 +3069,7 @@ function packStateBinary(state) {
   writeVarint(buf, healthBytes.length);
   buf.push(...healthBytes);
 
-  const inputEls = container ? Array.from(container.querySelectorAll('input[type=text], textarea')) : [];
+  const inputEls = linkOrder(container, 'input[type=text], textarea');
   const entries = [];
   inputEls.forEach((el, idx) => {
     if (!el.id) return;
@@ -2921,7 +3124,7 @@ function unpackStateBinary(bytes) {
   setCustomAbiRowCount(sp, 2, counts[8]);
 
   const container = document.getElementById('splat-' + sp);
-  const dotEls = container ? Array.from(container.querySelectorAll('.dots-container, .boxes-container')) : [];
+  const dotEls = linkOrder(container, '.dots-container, .boxes-container');
   const dotByteLen = readVarint(bytes, cursor);
   const dotSlice = bytes.slice(cursor.pos, cursor.pos + dotByteLen);
   cursor.pos += dotByteLen;
@@ -2944,7 +3147,7 @@ function unpackStateBinary(bytes) {
     health[el.dataset.id] = HEALTH_STATES[(b >> shift) & 0x03] || 'empty';
   });
 
-  const inputEls = container ? Array.from(container.querySelectorAll('input[type=text], textarea')) : [];
+  const inputEls = linkOrder(container, 'input[type=text], textarea');
   const count = readVarint(bytes, cursor);
   const indices = [];
   let prevIdx = 0;
@@ -3035,7 +3238,7 @@ async function generateShareUrl({ copyToClipboard = true, showNotification = tru
     const shareUrl = applyShareHashToPage(finalHash, jsonStr);
     if (copyToClipboard && navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(shareUrl)
-        .then(() => { if (showNotification) showToast('Link Copied!' + warning); })
+        .then(() => { markShared(state); if (showNotification) showToast('Link Copied!' + warning); })
         .catch(() => { if (showNotification) showToast('Link generated in address bar.' + warning); });
     } else if (showNotification) {
       showToast('Link generated in address bar.' + warning);
@@ -3455,7 +3658,7 @@ function openGlossary(termId) {
 }
 
 function setGuideTab(tabName) {
-  activeGuideTab = ['scale', 'glossary'].includes(tabName) ? tabName : 'creation';
+  activeGuideTab = ['scale', 'glossary', 'rolling'].includes(tabName) ? tabName : 'creation';
   document.querySelectorAll('.guide-tab-btn').forEach(btn => {
     const isActive = btn.dataset.tab === activeGuideTab;
     btn.classList.toggle('active', isActive);
@@ -3470,12 +3673,16 @@ function updateGuidePanel() {
   const content = document.getElementById('guideContent');
   const title = document.getElementById('guideTitle');
   const tally = document.getElementById('guideTally');
-  const splatNames = { mortal: 'Mortal', vampire: 'Vampire', werewolf: 'Werewolf', mage: 'Mage', changeling: 'Changeling', wraith: 'Wraith' };
+  const splatNames = { mortal: 'Human', vampire: 'Vampire', werewolf: 'Werewolf', mage: 'Mage', changeling: 'Changeling', wraith: 'Wraith' };
 
   if (activeGuideTab === 'glossary') {
     if (title) title.textContent = 'Glossary';
     if (tally) tally.style.display = 'none';
     if (content) content.innerHTML = renderGlossaryHtml(currentSplat);
+  } else if (activeGuideTab === 'rolling') {
+    if (title) title.textContent = 'How Rolling Works';
+    if (tally) tally.style.display = 'none';
+    if (content) { content.innerHTML = ROLLING_GUIDE_HTML; drawPractice(); }
   } else if (activeGuideTab === 'scale') {
     if (title) title.textContent = 'Dot Rating Scale';
     if (tally) tally.style.display = 'none';
@@ -3486,8 +3693,9 @@ function updateGuidePanel() {
   } else {
     if (title) title.textContent = `${splatNames[currentSplat]} Creation Guide`;
     if (tally) tally.style.display = 'block';
-    if (content && SPLAT_GUIDES[currentSplat]) {
-      content.innerHTML = SPLAT_GUIDES[currentSplat];
+    const guideKey = rulesKey(captureCurrentState());
+    if (content && SPLAT_GUIDES[guideKey]) {
+      content.innerHTML = SPLAT_GUIDES[guideKey];
     }
     updateGuideTally();
   }
@@ -3521,6 +3729,20 @@ function toggleGuide() {
 }
 
 let selectedDiceTraits = [];
+let rollContext = null; // where a helper's pool came from
+
+/** The roll the dice panel is set to, for the explanation and the copy buttons. */
+function currentRoll() {
+  const val = (id) => document.getElementById(id)?.value;
+  const on = (id) => Boolean(document.getElementById(id)?.checked);
+  return {
+    parts: selectedDiceTraits.map(t => [`${t.name}${t.formTag || ''}`, t.val]),
+    ...(rollContext || {}),
+    pool: val('dicePoolInput'), difficulty: val('diceDiffInput'),
+    specialty: on('diceSpecialtyToggle'), willpower: on('diceWillpowerToggle'),
+    wound: getActiveWoundPenalty(currentSplat), applyWound: on('diceWoundToggle')
+  };
+}
 let diceRollHistory = [];
 let lastRollClipboardText = '';
 
@@ -3546,6 +3768,7 @@ function getActiveWoundPenalty(splat = currentSplat) {
 }
 
 function updateEffectivePoolNote() {
+  queueMicrotask(refreshRollHelp);
   const poolInput = document.getElementById('dicePoolInput');
   const noteEl = document.getElementById('diceEffectiveNote');
   const dockBadge = document.getElementById('dockPoolBadge');
@@ -3606,6 +3829,7 @@ function syncDiceWoundPenalty() {
 
 function clearDiceSelection() {
   selectedDiceTraits = [];
+  rollContext = null;
   document.querySelectorAll('.trait-selected-roll').forEach(el => el.classList.remove('trait-selected-roll'));
   const lbl = document.getElementById('diceSelectedLabel');
   const clr = document.getElementById('clearDiceTraitsBtn');
@@ -3668,6 +3892,7 @@ function refreshSelectedDiceTraits() {
 }
 
 function selectTraitForDice(traitObj) {
+  rollContext = null;
   document.querySelectorAll('.trait-selected-roll').forEach(el => el.classList.remove('trait-selected-roll'));
 
   const existingIdx = selectedDiceTraits.findIndex(t => t.id === traitObj.id);
@@ -3742,10 +3967,12 @@ function executeWodRoll() {
       }).join('')
     : '<span style="font-size:11px; color:#888;">No dice rolled (0 effective pool)</span>';
 
+  showReading(explainResult(result, { specialty, willpower: spendWp }));
+
   const charName = (document.getElementById(currentSplat + '_char_name')?.value || '').trim();
   const traitDesc = selectedDiceTraits.length
     ? selectedDiceTraits.map(t => `${t.name}${t.formTag || ''}`).join(' + ')
-    : 'Custom Pool';
+    : (rollContext?.label || 'Custom Pool');
   const mods = [];
   if (specialty) mods.push('Specialty');
   if (spendWp) mods.push('Willpower +1');
@@ -3761,6 +3988,12 @@ function executeWodRoll() {
   play3dRoll(dice.map(d => ({ value: d.val, tone: toneFor(d.val, difficulty) })));
 }
 
+
+function showReading(lines) {
+  const box = document.getElementById('diceReading');
+  if (!box) return;
+  box.replaceChildren(...lines.map(t => Object.assign(document.createElement('span'), { textContent: t + ' ' })));
+}
 
 function executeInitiativeRoll() {
   const active = document.getElementById('splat-' + currentSplat);
@@ -3780,6 +4013,7 @@ function executeInitiativeRoll() {
   const prefix = charName ? `${charName} — ` : '';
 
   resultBox.style.display = 'block';
+  showReading(init.incapacitated ? [] : ['Initiative is one die + Dexterity + Wits, less any wound penalty. Highest goes first.']);
 
   if (init.incapacitated) {
     const outcomeLabel = 'Incapacitated (Cannot Act)';
@@ -3993,6 +4227,7 @@ function bindQuickStart() {
 
 function applyQuickStart(roleKey, style) {
   const sp = currentSplat;
+  const chosenType = humanType(captureCurrentState())?.key || '';
   if (hasActiveSheetData()) createNewRosterSlot(sp, null, '');
   const container = document.getElementById('splat-' + sp);
   if (!container) return;
@@ -4001,14 +4236,15 @@ function applyQuickStart(roleKey, style) {
   const abiRe = new RegExp(`^${sp}_abi_([012])_(.+)$`);
   container.querySelectorAll('.dots-container[data-id]').forEach(el => {
     const m = el.dataset.id.match(abiRe);
-    if (m) abilities[m[1]].push({ id: el.dataset.id, name: m[2] });
+    if (m) abilities[KNOWLEDGE_WITH_SKILL_ID.includes(el.dataset.id) ? 2 : m[1]].push({ id: el.dataset.id, name: m[2] });
   });
   const virtueIds = (sp === 'mortal' || sp === 'vampire')
     ? Array.from(container.querySelectorAll(`.dots-container[data-id^="${sp}_adv_2_"]`)).map(el => el.dataset.id)
     : [];
 
-  const q = buildQuickStart({ splat: sp, roleKey, style, abilities, virtueIds });
+  const q = buildQuickStart({ splat: sp, roleKey, style, abilities, virtueIds, type: chosenType });
   const state = captureCurrentState();
+  if (chosenType) state.inputs.mortal_char_type = chosenType;
   Object.assign(state.dots, q.dots);
   const conceptKey = `${sp}_char_concept`;
   if (conceptKey in state.inputs && !state.inputs[conceptKey].trim()) state.inputs[conceptKey] = q.role.label;
@@ -4274,7 +4510,7 @@ function bindDiceRoller() {
       if (!dots) return;
       const specInp = row.querySelector('.trait-spec-input');
       const id = dots.dataset.id;
-      const isReflexive = id.includes('_adv_2_') && (id.includes('conscience') || id.includes('self-control') || id.includes('courage'));
+      const isReflexive = id === 'mage_arete_dots' || (id.includes('_adv_2_') && (id.includes('conscience') || id.includes('self-control') || id.includes('courage'))); // no wound penalty
       const isSinglePool = id.includes('_glory_dots') || id.includes('_honor_dots') || id.includes('_wisdom_dots');
       selectTraitForDice({
         id,

@@ -1,16 +1,11 @@
 // Starter samples must fit their game line's creation dots plus Freebie Points.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { SAMPLE_CHARACTERS as S, SAMPLE_TIERS } from '../assets/js/sampleCharacters.js';
 
-const sum = (d, re) => Object.entries(d).filter(([k]) => re.test(k)).reduce((s, [, v]) => s + v, 0);
-const cats = (d, sp, kind, groups) => groups.map(g => g.reduce((s, k) => s + (d[`${sp}_${kind}_${k}`] ?? 0), 0));
-const overspend = (vals, prios) => { // dots above priorities, best assignment
-  const v = [...vals].sort((a, b) => b - a);
-  return v.reduce((s, x, i) => s + Math.max(0, x - prios[i]), 0);
-};
-
-const starters = Object.entries(S).filter(([k, v]) => SAMPLE_TIERS[k] === 'Starter' && ['mortal', 'vampire', 'werewolf', 'mage'].includes(v.splat));
+import { computeCreation } from '../assets/js/creation.js';
+import { humanType, psychicCap } from '../assets/js/human.js';
 
 test('every sample has a tier and fields carry no tier tags', () => {
   assert.deepEqual(Object.keys(SAMPLE_TIERS).sort(), Object.keys(S).sort());
@@ -21,31 +16,47 @@ test('every sample has a tier and fields carry no tier tags', () => {
   }
 });
 
-for (const [key, v] of starters) {
-  test(`starter ${key} fits creation + freebies`, () => {
-    const sp = v.splat, d = v.dots;
-    const attrs = cats(d, sp, 'attr', [['str', 'dex', 'sta'], ['cha', 'man', 'app'], ['per', 'int', 'wit']]).map(x => x - 3);
-    const abil = [0, 1, 2].map(c => sum(d, new RegExp(`^${sp}_abi_${c}_`)));
-    const attrPrio = sp === 'mortal' ? [6, 4, 3] : [7, 5, 3];
-    let freebies = overspend(attrs, attrPrio) * 5 + overspend(abil, [13, 9, 5]) * 2;
-    assert.equal(attrs.reduce((a, b) => a + b, 0) >= attrPrio.reduce((a, b) => a + b, 0), true, 'attribute dots spent');
-    const budget = sp === 'mortal' ? 21 : 15;
-    if (sp === 'mortal') {
-      freebies += sum(d, /^mortal_adv_0_/) * 7 + Math.max(0, sum(d, /^mortal_adv_1_/) - 5);
-      freebies += Math.max(0, d.mortal_humanity_dots - d['mortal_adv_2_conscience'] - d['mortal_adv_2_self-control']);
-      freebies += Math.max(0, d.mortal_wp_dots - d.mortal_adv_2_courage);
-    }
-    if (sp === 'vampire') {
-      freebies += Math.max(0, sum(d, /^vampire_adv_0_/) - 3) * 7 + Math.max(0, sum(d, /^vampire_adv_1_/) - 5);
-      freebies += Math.max(0, d.vampire_path_dots - d['vampire_adv_2_conscience_/_conviction'] - d['vampire_adv_2_self-control_/_instinct']);
-      freebies += Math.max(0, d.vampire_wp_dots - d.vampire_adv_2_courage);
-    }
-    if (sp === 'mage') {
-      freebies += Math.max(0, sum(d, /^mage_adv_0_/) - 6) * 7 + Math.max(0, sum(d, /^mage_adv_1_/) - 7);
-      freebies += (d.mage_arete_dots - 1) * 4 + Math.max(0, d.mage_wp_dots - 5);
-    }
-    const mf = (kind) => Object.entries(v.inputs).filter(([k]) => new RegExp(`^${sp}_${kind}_\\d+_cost$`).test(k)).reduce((s, [, c]) => s + (parseInt(c, 10) || 0), 0);
-    freebies += mf('merit') - Math.min(7, mf('flaw'));
-    assert.ok(freebies <= budget, `${key}: ${freebies} freebies used of ${budget}`);
+for (const [key, v] of Object.entries(S).filter(([k]) => SAMPLE_TIERS[k] === 'Starter')) {
+  test(`starter ${key} spends its creation dots and Freebies exactly`, () => {
+    const c = computeCreation(v);
+    assert.equal(c.freebies.used, c.freebies.budget);
+    assert.equal(c.attributes.left, 0);
+    assert.equal(c.abilities.left, 0);
+    c.traits.forEach(t => assert.equal(t.left, 0, t.label));
+    c.pools.forEach(p => assert.ok(p.value >= p.base, p.label));
   });
 }
+
+test('only samples whose rules allow it go above 5 dots', () => {
+  for (const [key, v] of Object.entries(S)) {
+    if (['vampire_voivode', 'vampire_ventrue', 'wraith_ferryman'].includes(key)) continue; // 5th and 6th Generation; Wraith not checked
+    for (const [id, n] of Object.entries(v.dots)) {
+      if (/_(attr|abi)_|_adv_\d_/.test(id) && id !== 'changeling_attr_app') assert.ok(n <= 5, `${key} ${id}`);
+    }
+  }
+  for (const [key, max] of [['vampire_voivode', 8], ['vampire_ventrue', 7]]) {
+    assert.ok(Math.max(...Object.entries(S[key].dots).filter(([k]) => /_(attr|abi)_|_adv_0_/.test(k)).map(([, n]) => n)) <= max, key);
+  }
+});
+
+test('two samples of each tier per game line, all in the menu', () => {
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const count = {};
+  for (const [k, v] of Object.entries(S)) {
+    const id = `${v.splat} ${SAMPLE_TIERS[k]}`;
+    count[id] = (count[id] || 0) + 1;
+    assert.ok(html.includes(`<option value="${k}">[${SAMPLE_TIERS[k]}] `), k);
+  }
+  assert.equal(Object.keys(count).length, 18);
+  assert.ok(Object.values(count).every(n => n === 2));
+});
+
+test('the Human samples cover every type', () => {
+  assert.equal(humanType(S.mortal_faithful).key, 'True Faith');
+  assert.equal(S.mortal_faithful.dots.mortal_faith_dots, 1);
+  assert.equal(humanType(S.mortal_witch).key, 'Sorcerer');
+  assert.equal(humanType(S.mortal_detective).key, 'Psychic');
+  assert.equal(humanType(S.mortal_operative).key, 'Ordinary');
+  assert.equal(humanType(S.mortal_vanhelsing).key, 'Sorcerer');
+  assert.ok(S.mortal_detective.dots.mortal_adv_0_0_dots <= psychicCap(S.mortal_detective.dots.mortal_wp_dots));
+});

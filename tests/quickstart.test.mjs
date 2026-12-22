@@ -3,13 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { buildQuickStart, QUICK_ROLES, QUICK_STYLES } from '../assets/js/quickstart.js';
-import { computeCreation } from '../assets/js/creation.js';
+import { computeCreation, KNOWLEDGE_WITH_SKILL_ID } from '../assets/js/creation.js';
 
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const SPLATS = ['mortal', 'vampire', 'werewolf', 'mage', 'changeling', 'wraith'];
 const sheetAbilities = (sp) => {
   const out = { 0: [], 1: [], 2: [] };
-  for (const m of html.matchAll(new RegExp(`data-id="(${sp}_abi_([012])_([^"]+))"`, 'g'))) out[m[2]].push({ id: m[1], name: m[3] });
+  for (const m of html.matchAll(new RegExp(`data-id="(${sp}_abi_([012])_([^"]+))"`, 'g'))) out[KNOWLEDGE_WITH_SKILL_ID.includes(m[1]) ? 2 : m[2]].push({ id: m[1], name: m[3] });
   return out;
 };
 const virtueIds = (sp) => [...html.matchAll(new RegExp(`data-id="(${sp}_adv_2_[a-z][^"]*)"`, 'g'))].map(m => m[1]).filter(id => !/_\d+_dots$/.test(id));

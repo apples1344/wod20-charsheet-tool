@@ -2,6 +2,8 @@
 // sheet is above the starting numbers, and an estimate of Freebie Points spent.
 // Pure: takes a captured sheet state, returns numbers. Never blocks anything.
 import { CREATION_LIMITS, POOL_BASES, XP_ESTIMATE } from './rules.js';
+import { rulesKey, unifyFaith, humanType } from './human.js';
+import { startingPools } from './tools.js';
 
 const ATTR_GROUPS = [['Physical', ['str', 'dex', 'sta']], ['Social', ['cha', 'man', 'app']], ['Mental', ['per', 'int', 'wit']]];
 const ABIL_GROUPS = [['Talents', 0], ['Skills', 1], ['Knowledges', 2]];
@@ -15,6 +17,17 @@ export function assignPriorities(spents, priorities) {
   const slots = new Array(spents.length);
   order.forEach((catIdx, rank) => { slots[catIdx] = priorities[rank]; });
   return slots;
+}
+
+/**
+ * Technology is a Knowledge on every line except Mage, where it is a Skill. The Hunter and
+ * Changeling sheets once listed it under Skills, so their saved ids still say `abi_1`.
+ */
+export const KNOWLEDGE_WITH_SKILL_ID = ['mortal_abi_1_technology', 'changeling_abi_1_technology'];
+
+export function inAbilGroup(key, sp, c) {
+  if (KNOWLEDGE_WITH_SKILL_ID.includes(key)) return String(c) === '2';
+  return key.startsWith(`${sp}_abi_${c}_`) || key.startsWith(`${sp}_custom_abi_${c}_`);
 }
 
 function priorityBlock(names, spents, priorities) {
@@ -48,7 +61,7 @@ function priorityBlock(names, spents, priorities) {
 const rungXp = (rate, k) => {
   if (!rate || rate.xp === null) return null;
   if (k <= 1) return rate.new ?? 0;
-  return (k - 1) * rate.mult;
+  return (rate.byNew ? k : k - 1) * rate.mult; // byNew: priced on the rating you are buying
 };
 
 /** Gives `allowance` starting dots to the rungs that would cost the most XP otherwise. */
@@ -59,13 +72,13 @@ function placeStartingDots(items, allowance, rate) {
     let bestCost = -1;
     for (const it of items) {
       const top = Math.min(it.value, it.cap ?? Infinity);
-      if (it.start >= top) continue;
+      if (it.start >= top || (it.weight || 1) > left) continue;
       const cost = rungXp(rate, it.start + 1) ?? 0;
       if (cost > bestCost) { best = it; bestCost = cost; }
     }
     if (!best) break;
     best.start += 1;
-    left -= 1;
+    left -= best.weight || 1;
   }
 }
 
@@ -73,14 +86,27 @@ function placeStartingDots(items, allowance, rate) {
 function ladderUnits(group, items, rate, freebieCost) {
   return items.filter(it => it.value > it.start).map(it => {
     const units = [];
-    for (let k = it.start + 1; k <= it.value; k++) units.push({ group, xp: rungXp(rate, k), fp: freebieCost });
+    const w = it.weight || 1; // Backgrounds that cost double
+    const priced = (xp) => (xp === null ? null : xp * w);
+    for (let k = it.start + 1; k <= it.value; k++) units.push({ group, xp: priced(rungXp(rate, k)), fp: k > (it.freebieMax ?? Infinity) ? Infinity : freebieCost * w });
     return units;
   });
 }
 
+/** Backgrounds marked with a dollar sign in M20 p.253 cost double. */
+const rowWeight = (t, key, inputs) => (t.double && t.double.test(inputs[key.replace(/_dots$/, '_name')] || '') ? 2 : 1);
+
+/** Starting pool values from Breed, Auspice, Tribe or Seeming; the option that fits the sheet best. */
+function poolStarts(state, d, list) {
+  const options = startingPools(state)?.options || [];
+  const over = (o) => list.reduce((s, p) => s + Math.max(0, d(p.id) - (o.dots[p.id] ?? 0)) * p.cost, 0);
+  const best = [...options].sort((a, b) => over(a) - over(b))[0];
+  return (id) => best?.dots[id] ?? null;
+}
+
 function estimateXp(state, limits, attrSlots, abilSlots, pools, merits, flaws) {
   const sp = state.splat;
-  const model = XP_ESTIMATE[sp];
+  const model = XP_ESTIMATE[rulesKey(state)];
   if (!model) return null;
   const dots = state.dots || {};
   const inputs = state.inputs || {};
@@ -95,7 +121,7 @@ function estimateXp(state, limits, attrSlots, abilSlots, pools, merits, flaws) {
 
   ABIL_GROUPS.forEach(([name, c], i) => {
     const items = Object.keys(dots)
-      .filter(k => k.startsWith(`${sp}_abi_${c}_`) || k.startsWith(`${sp}_custom_abi_${c}_`))
+      .filter(k => inAbilGroup(k, sp, c))
       .map(k => ({ value: d(k), start: 0, cap: 3 }));
     placeStartingDots(items, abilSlots[i], model.abil);
     chains.push(...ladderUnits(name, items, model.abil, limits.abilCost));
@@ -118,7 +144,7 @@ function estimateXp(state, limits, attrSlots, abilSlots, pools, merits, flaws) {
       return;
     }
     const baseEach = rate.baseEach || 0;
-    const items = keys.map(k => ({ value: d(k), start: Math.min(baseEach, d(k)) }));
+    const items = keys.map(k => ({ value: d(k), start: Math.min(baseEach, d(k)), freebieMax: t.freebieMax, weight: rowWeight(t, k, inputs) }));
     placeStartingDots(items, Math.max(0, t.limit - baseEach * items.length), rate);
     chains.push(...ladderUnits(t.label, items, rate, t.cost));
   });
@@ -184,9 +210,12 @@ function estimateXp(state, limits, attrSlots, abilSlots, pools, merits, flaws) {
   };
 }
 
-export function computeCreation(state) {
+export function computeCreation(rawState) {
+  const state = unifyFaith(rawState);
   const sp = state && state.splat;
-  const limits = CREATION_LIMITS[sp];
+  const key = rulesKey(state);
+  const typed = humanType(state);
+  const limits = CREATION_LIMITS[key];
   if (!limits) return null;
   const dots = state.dots || {};
   const inputs = state.inputs || {};
@@ -196,7 +225,7 @@ export function computeCreation(state) {
   const attrSpents = ATTR_GROUPS.map(([, keys]) => keys.reduce((s, k) => s + Math.max(0, d(`${sp}_attr_${k}`) - 1), 0));
   const attributes = priorityBlock(ATTR_GROUPS.map(g => g[0]), attrSpents, limits.attributes);
 
-  const abilSpents = ABIL_GROUPS.map(([, c]) => sumWhere(k => k.startsWith(`${sp}_abi_${c}_`) || k.startsWith(`${sp}_custom_abi_${c}_`)));
+  const abilSpents = ABIL_GROUPS.map(([, c]) => sumWhere(k => inAbilGroup(k, sp, c)));
   const abilities = priorityBlock(ABIL_GROUPS.map(g => g[0]), abilSpents, limits.abilities);
   const abilIds = Object.keys(dots).filter(k => k.startsWith(`${sp}_abi_`) || k.startsWith(`${sp}_custom_abi_`));
   abilities.aboveThree = abilIds.filter(k => d(k) > 3).length;
@@ -204,7 +233,7 @@ export function computeCreation(state) {
   // No Ability goes above 3 with starting dots: those dots are always Freebies (or XP), and
   // only the dots up to 3 draw on the group's priority allowance.
   abilities.freebieDots = ABIL_GROUPS.reduce((sum, [, c], i) => {
-    const ids = abilIds.filter(k => k.startsWith(`${sp}_abi_${c}_`) || k.startsWith(`${sp}_custom_abi_${c}_`));
+    const ids = abilIds.filter(k => inAbilGroup(k, sp, c));
     const above = ids.reduce((s, k) => s + Math.max(0, d(k) - 3), 0);
     return sum + above + Math.max(0, abilities.groups[i].spent - above - abilities.groups[i].slot);
   }, 0);
@@ -212,15 +241,18 @@ export function computeCreation(state) {
   const traits = limits.traits.map(t => {
     let spent = 0;
     if (t.prefixes) {
-      spent += sumWhere(k => t.prefixes.some(p => k.startsWith(p)) && (!t.rowName || t.rowName(inputs[k.replace(/_dots$/, '_name')] || '')));
+      spent += Object.keys(dots)
+        .filter(k => t.prefixes.some(p => k.startsWith(p)) && (!t.rowName || t.rowName(inputs[k.replace(/_dots$/, '_name')] || '')))
+        .reduce((s, k) => s + d(k) * rowWeight(t, k, inputs), 0);
     }
     spent += (t.ids || []).reduce((s, id) => s + d(id), 0);
-    return { label: t.label, spent, limit: t.limit, cost: t.cost, over: Math.max(0, spent - t.limit), left: Math.max(0, t.limit - spent) };
-  });
+    return { label: t.label, spent, limit: t.limit, cost: t.cost, freebieMax: t.freebieMax, over: Math.max(0, spent - t.limit), left: Math.max(0, t.limit - spent) };
+  }).filter(t => !(typed && t.limit === 0 && t.spent === 0)); // a chosen Human type hides what it can't buy
 
-  const pools = (POOL_BASES[sp] || []).map(p => {
+  const start = poolStarts(state, d, POOL_BASES[key] || []);
+  const pools = (POOL_BASES[key] || []).map(p => {
     const value = d(p.id);
-    const base = p.base ? p.base(d) : null;
+    const base = p.base(d, start, state);
     return { label: p.label, value, base, cost: p.cost, over: base === null ? null : Math.max(0, value - base) };
   });
 
@@ -234,7 +266,7 @@ export function computeCreation(state) {
   const parts = [
     { label: 'Attributes', pts: attributes.over * limits.attrCost },
     { label: 'Abilities', pts: abilities.freebieDots * limits.abilCost },
-    ...traits.map(t => ({ label: t.label, pts: t.over * t.cost })),
+    ...traits.map(t => ({ label: t.label, pts: Math.min(t.over, t.freebieMax ?? Infinity) * t.cost })),
     ...pools.filter(p => p.over !== null).map(p => ({ label: p.label, pts: p.over * p.cost })),
     { label: 'Merits', pts: merits },
     { label: 'Flaws (bonus, max 7)', pts: -flaws }

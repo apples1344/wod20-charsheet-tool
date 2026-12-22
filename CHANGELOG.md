@@ -1,5 +1,55 @@
 # Changelog
 
+## 1.12.0
+
+- "How this roll works" under the dice roller and every roll helper, and each result is read back step by step. Both are hidden when Beginner Hints is off.
+- "Roll it elsewhere": copy the roll as plain words, for Roll20 or for Avrae, with a one-time !wod setup for Avrae.
+- A Rolling tab in the Guide, with practice dice. Own wording, V20 page references.
+- Fixed: setting up a roll from a helper kept the Specialty and Willpower ticks from the roll before it.
+
+## 1.11.0
+
+- 18 new samples: every game line now has two starters, two developed and two legendary characters. Every Human type has an example, True Faith included.
+
+## 1.10.0
+
+- Human types: Ordinary, Sorcerer, Psychic and True Faith. Each shows its own blocks and uses its own creation and XP numbers. Nothing already filled in is hidden or removed.
+- Path and Phenomenon lists (names and M20 Sorcerer page numbers only), rituals, casting Attribute, and a Numina roll helper.
+- True Faith: 1 dot at most at creation, later dots from the Storyteller, +1 Willpower per dot, repel and resist rolls (Hunters Hunted II p.83-85).
+- Damage and healing helper for every line except Wraith.
+- Fixed: the Freebie counter ignored the True Faith box, and Rage, Gnosis, Glamour and Willpower on Werewolf and Changeling.
+- Fixed: Mage Backgrounds that cost double (Sanctum, Laboratory, Enhancement, Totem) were counted once.
+- Fixed: wound penalties were applied to Arete rolls.
+- Samples corrected: creation totals, Gift levels and names, Merit and Flaw costs, weapons, armor and Trait limits. The Human samples are now a psychic, an investigator and a sorcerer.
+
+## 1.9.1
+
+- "Mortal / Hunter" is now "Human", with its source books listed on the sheet. Saved sheets and links are unaffected.
+
+## 1.9.0
+
+- Fixed: two tabs showing the same character no longer overwrite each other's edits.
+- Auto-Save switch (menu). When off, use Save now or the "Unsaved" badge; the browser warns before closing.
+- "Changed since you shared it" reminder with a one-click new link.
+- XP log on every sheet.
+- Starting-value buttons for Rage, Gnosis, Willpower, Glamour, Banality and Humanity, with page references.
+- Mage: Focus, Resonance and a casting roll helper (M20 p.502-503).
+- Hunter Numina and ritual prices now follow M20 Sorcerer p.105.
+- Screen-reader names for sheet fields, larger touch areas, smaller title on very narrow phones.
+- The new notes are hidden when Beginner Hints is off.
+
+## 1.8.0
+
+Rules checked against the 20th Anniversary books (printed page numbers). Wraith was not re-checked.
+
+- Vampire and Hunter: Humanity / Path costs 2 Freebie Points per dot, not 1 (V20 p.82; Hunters Hunted II p.35).
+- Changeling: Willpower costs 1 Freebie Point per dot, not 2 (C20 p.144).
+- Changeling: Glamour costs current rating x3 in XP, not x2 (C20 p.176).
+- Changeling: starting pools are now Glamour 4, Willpower 4, Banality 3, plus the Seeming bonus (C20 p.148).
+- Hunter and Changeling: Technology moved from Skills to Knowledges and counts as one. Saved characters, files and old share links still work.
+- Vampire: added the Caitiff Discipline XP note (V20 p.124).
+- Marked the Numina XP price as unconfirmed.
+
 ## 1.7.2
 
 - Werewolf colour changed from green (the wyrm's colour) to dark copper-gold. Dark theme: #8f5d2a; parchment theme: #6e4518.

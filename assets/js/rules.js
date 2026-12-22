@@ -2,7 +2,7 @@
  * rules.js: single source of truth for every game-rule number used by the sheet.
  *
  * Scope: World of Darkness 20th Anniversary Edition lines (V20, W20, M20, C20, Wr20)
- * plus the V20 supplement Hunters Hunted II for the Mortal / Hunter sheet.
+ * plus the V20 supplement Hunters Hunted II for the Human sheet.
  *
  * Each splat carries a `book` field. Page references are intentionally not invented:
  * add them to the entries you confirm against your own copies. Anything not yet
@@ -11,9 +11,11 @@
  * Text values are HTML-escaped strings because they are rendered into the guide drawer.
  */
 
+import { faithDots } from './human.js';
+
 export const SPLAT_RULES = {
   "mortal": {
-    "book": "Vampire: The Masquerade 20th Anniversary Edition (V20) supplement: Hunters Hunted II",
+    "book": "Hunters Hunted II, with M20 Sorcerer for Numina",
     "creationTitle": "Creation Process (Hunters Hunted II)",
     "creation": [
       [
@@ -46,11 +48,11 @@ export const SPLAT_RULES = {
       ],
       [
         "Willpower",
-        "Equal to Courage rating"
+        "Equal to Courage, +1 per dot of True Faith"
       ],
       [
-        "Numina / True Faith",
-        "Purchased with Freebie Points (with ST approval)."
+        "True Faith",
+        "At most 1 dot at the start. Later dots are granted by the Storyteller."
       ]
     ],
     "freebieTitle": "Freebie Point Costs (21 pts)",
@@ -64,19 +66,27 @@ export const SPLAT_RULES = {
         "2 / dot"
       ],
       [
-        "Numina / True Faith",
+        "Numina",
         "7 / dot"
+      ],
+      [
+        "True Faith",
+        "7 (first dot only)"
+      ],
+      [
+        "Ritual",
+        "3 each"
       ],
       [
         "Background",
         "1 / dot"
       ],
       [
-        "Virtue",
+        "Virtue / Humanity",
         "2 / dot"
       ],
       [
-        "Humanity / Willpower",
+        "Willpower",
         "1 / dot"
       ],
       [
@@ -99,7 +109,15 @@ export const SPLAT_RULES = {
       ],
       [
         "Numina Path",
-        "current &times; 7 (New: 7)"
+        "new rating &times; 7 (New: 7)"
+      ],
+      [
+        "New Ritual",
+        "rating of the ritual"
+      ],
+      [
+        "Secondary Numina",
+        "21"
       ],
       [
         "Virtue / Humanity",
@@ -110,8 +128,37 @@ export const SPLAT_RULES = {
         "current"
       ]
     ],
-    "xpNote": "Note: True Faith cannot be bought with XP.",
+    "xpNote": "True Faith has no XP price: the Storyteller awards it (Hunters Hunted II p.83). Numina and ritual prices follow M20 Sorcerer p.105. For a Sorcerer or Psychic, pick that Human type to see their own creation rules.",
     "specialties": "Attributes and Abilities rated 4+ gain a Specialty."
+  },
+"mortal_numina": {
+    "book": "M20 Sorcerer",
+    "creationTitle": "Creation Process (M20 Sorcerer)",
+    "creation": [
+      ["Attributes", "+6 / +4 / +3 priority dots", "Starts with 1 dot each (9 / 7 / 6 category totals; 22 total)"],
+      ["Abilities", "11 / 7 / 4 (max 3 before Freebies)"],
+      ["Numina", "5 dots, all Paths or all Phenomena"],
+      ["Backgrounds", "5"],
+      ["Freebie Points", "21"]
+    ],
+    "keyTraits": [
+      ["Willpower", "Starts at 5"],
+      ["Path limit", "No higher than the Ability it is based on"],
+      ["Phenomenon limit", "Half of Willpower, rounded down"],
+      ["Rituals", "One for each Path dot bought at creation, no higher than the Path. Take each lower level first."]
+    ],
+    "freebieTitle": "Freebie Point Costs (21 pts)",
+    "freebie": [
+      ["Attribute", "5 / dot"], ["Ability", "2 / dot"], ["Path / Phenomenon", "7 / dot"], ["Ritual", "3 each"],
+      ["Background", "1 / dot"], ["Willpower", "1 / dot"], ["Merits / Flaws", "Rating (Flaws max +7)"]
+    ],
+    "xp": [
+      ["New Ability", "3"], ["New Path / Phenomenon", "7"], ["Attribute", "new rating &times; 4"], ["Ability", "new rating &times; 2"],
+      ["Path / Phenomenon", "new rating &times; 7"], ["New Ritual", "rating of the ritual"], ["Second kind of Numina", "21"],
+      ["Background", "new rating &times; 3"], ["Willpower", "new rating"]
+    ],
+    "xpNote": "This book prices XP on the new rating, not the current one (M20 Sorcerer p.105).",
+    "specialties": "Attributes, Abilities and Paths rated 4+ gain a Specialty."
   },
   "vampire": {
     "book": "Vampire: The Masquerade 20th Anniversary Edition (V20)",
@@ -182,7 +229,7 @@ export const SPLAT_RULES = {
       ],
       [
         "Humanity / Path",
-        "1 / dot"
+        "2 / dot"
       ],
       [
         "Willpower",
@@ -231,6 +278,7 @@ export const SPLAT_RULES = {
         "current"
       ]
     ],
+    "xpNote": "Note: Caitiff have no Clan Disciplines and pay current &times; 6 for any Discipline.",
     "specialties": "Attributes and Abilities rated 4+ gain a Specialty."
   },
   "werewolf": {
@@ -492,7 +540,7 @@ export const SPLAT_RULES = {
     "keyTraits": [
       [
         "Base Pools",
-        "Childling: G 5 / WP 3 / B 1. Wilder: G 4 / WP 4 / B 3. Grump: G 3 / WP 5 / B 5."
+        "Glamour 4, Willpower 4, Banality 3. Then add your Seeming: Childling +1 Glamour; Wilder +1 Glamour or +1 Willpower; Grump +1 Willpower."
       ],
       [
         "Health",
@@ -527,7 +575,7 @@ export const SPLAT_RULES = {
       ],
       [
         "Willpower",
-        "2 / dot"
+        "1 / dot"
       ],
       [
         "Merits / Flaws",
@@ -561,7 +609,7 @@ export const SPLAT_RULES = {
       ],
       [
         "Glamour",
-        "current &times; 2"
+        "current &times; 3"
       ],
       [
         "Willpower",
@@ -791,9 +839,15 @@ export const UNVERIFIED = [
  */
 export const CREATION_LIMITS = {
   mortal: { attributes: [6, 4, 3], abilities: [13, 9, 5], attrCost: 5, abilCost: 2, freebies: 21, traits: [
-    { label: 'Numina / Faith', prefixes: ['mortal_adv_0_'], limit: 0, cost: 7 },
+    { label: 'Numina', prefixes: ['mortal_adv_0_'], limit: 0, cost: 7 },
+    { label: 'True Faith', ids: ['mortal_faith_dots'], limit: 0, cost: 7, freebieMax: 1 },
     { label: 'Backgrounds', prefixes: ['mortal_adv_1_'], limit: 5, cost: 1 },
     { label: 'Virtues', prefixes: ['mortal_adv_2_'], limit: 10, cost: 2 }
+  ] },
+  mortal_numina: { attributes: [6, 4, 3], abilities: [11, 7, 4], attrCost: 5, abilCost: 2, freebies: 21, traits: [
+    { label: 'Numina', prefixes: ['mortal_adv_0_'], limit: 5, cost: 7 },
+    { label: 'True Faith', ids: ['mortal_faith_dots'], limit: 0, cost: 7, freebieMax: 1 },
+    { label: 'Backgrounds', prefixes: ['mortal_adv_1_'], limit: 5, cost: 1 }
   ] },
   vampire: { attributes: [7, 5, 3], abilities: [13, 9, 5], attrCost: 5, abilCost: 2, freebies: 15, traits: [
     { label: 'Disciplines', prefixes: ['vampire_adv_0_'], limit: 3, cost: 7 },
@@ -806,7 +860,7 @@ export const CREATION_LIMITS = {
   ] },
   mage: { attributes: [7, 5, 3], abilities: [13, 9, 5], attrCost: 5, abilCost: 2, freebies: 15, traits: [
     { label: 'Spheres', prefixes: ['mage_adv_0_'], limit: 6, cost: 7 },
-    { label: 'Backgrounds', prefixes: ['mage_adv_1_'], limit: 7, cost: 1 },
+    { label: 'Backgrounds', prefixes: ['mage_adv_1_'], limit: 7, cost: 1, double: /sanctum|laborator|enhancement|totem/i },
     { label: 'Arete', ids: ['mage_arete_dots'], limit: 1, cost: 4 }
   ] },
   changeling: { attributes: [7, 5, 3], abilities: [13, 9, 5], attrCost: 5, abilCost: 2, freebies: 15, traits: [
@@ -823,29 +877,32 @@ export const CREATION_LIMITS = {
 };
 
 /**
- * Starting value of each pool, for the Freebie estimate. A function of the sheet's dots,
- * or null when it depends on a choice the sheet can't read (Breed, Auspice, Tribe, Seeming).
+ * Starting value of each pool, for the Freebie estimate. `base(d, start, state)` returns the
+ * number, or null while the choice it depends on (Breed, Auspice, Tribe, Seeming) is blank.
  */
 export const POOL_BASES = {
   mortal: [
-    { label: 'Humanity', id: 'mortal_humanity_dots', cost: 1, base: d => d('mortal_adv_2_conscience') + d('mortal_adv_2_self-control') },
-    { label: 'Willpower', id: 'mortal_wp_dots', cost: 1, base: d => d('mortal_adv_2_courage') }
+    { label: 'Humanity', id: 'mortal_humanity_dots', cost: 2, base: d => d('mortal_adv_2_conscience') + d('mortal_adv_2_self-control') },
+    { label: 'Willpower', id: 'mortal_wp_dots', cost: 1, base: (d, start, state) => d('mortal_adv_2_courage') + faithDots(state) }
+  ],
+  mortal_numina: [
+    { label: 'Willpower', id: 'mortal_wp_dots', cost: 1, base: () => 5 }
   ],
   vampire: [
-    { label: 'Humanity / Path', id: 'vampire_path_dots', cost: 1, base: d => d('vampire_adv_2_conscience_/_conviction') + d('vampire_adv_2_self-control_/_instinct') },
+    { label: 'Humanity / Path', id: 'vampire_path_dots', cost: 2, base: d => d('vampire_adv_2_conscience_/_conviction') + d('vampire_adv_2_self-control_/_instinct') },
     { label: 'Willpower', id: 'vampire_wp_dots', cost: 1, base: d => d('vampire_adv_2_courage') }
   ],
   werewolf: [
-    { label: 'Rage', id: 'werewolf_rage_dots', cost: 1, base: null },
-    { label: 'Gnosis', id: 'werewolf_gnosis_dots', cost: 2, base: null },
-    { label: 'Willpower', id: 'werewolf_wp_dots', cost: 1, base: null }
+    { label: 'Rage', id: 'werewolf_rage_dots', cost: 1, base: (d, start) => start('werewolf_rage_dots') },
+    { label: 'Gnosis', id: 'werewolf_gnosis_dots', cost: 2, base: (d, start) => start('werewolf_gnosis_dots') },
+    { label: 'Willpower', id: 'werewolf_wp_dots', cost: 1, base: (d, start) => start('werewolf_wp_dots') }
   ],
   mage: [
     { label: 'Willpower', id: 'mage_wp_dots', cost: 1, base: () => 5 }
   ],
   changeling: [
-    { label: 'Glamour', id: 'changeling_glamour_dots', cost: 3, base: null },
-    { label: 'Willpower', id: 'changeling_wp_dots', cost: 2, base: null }
+    { label: 'Glamour', id: 'changeling_glamour_dots', cost: 3, base: (d, start) => start('changeling_glamour_dots') },
+    { label: 'Willpower', id: 'changeling_wp_dots', cost: 1, base: (d, start) => start('changeling_wp_dots') }
   ],
   wraith: [
     { label: 'Willpower', id: 'wraith_wp_dots', cost: 1, base: () => 5 }
@@ -864,11 +921,22 @@ export const XP_ESTIMATE = {
   mortal: {
     attr: { mult: 4 }, abil: { new: 3, mult: 2 },
     traits: {
-      'Numina / Faith': { new: 7, mult: 7 },
+      'Numina': { new: 7, mult: 7, byNew: true },
+      'True Faith': { xp: null },
       'Backgrounds': { xp: null },
       'Virtues': { mult: 2, baseEach: 1 }
     },
     pools: { 'Humanity': { mult: 2 }, 'Willpower': { mult: 1 } },
+    assumed: []
+  },
+  mortal_numina: {
+    attr: { mult: 4, byNew: true }, abil: { new: 3, mult: 2, byNew: true },
+    traits: {
+      'Numina': { new: 7, mult: 7, byNew: true },
+      'True Faith': { xp: null },
+      'Backgrounds': { new: 3, mult: 3, byNew: true }
+    },
+    pools: { 'Willpower': { mult: 1, byNew: true } },
     assumed: []
   },
   vampire: {
@@ -887,7 +955,7 @@ export const XP_ESTIMATE = {
       'Backgrounds': { xp: null },
       'Gifts': { perItem: 3, startLevel: 1 }
     },
-    pools: {},
+    pools: { 'Rage': { mult: 1 }, 'Gnosis': { mult: 2 }, 'Willpower': { mult: 1 } },
     assumed: ['every Gift priced as in-Breed/Auspice/Tribe (level ×3)']
   },
   mage: {
@@ -907,7 +975,7 @@ export const XP_ESTIMATE = {
       'Arts': { new: 7, mult: 4 },
       'Realms': { new: 5, mult: 3 }
     },
-    pools: {},
+    pools: { 'Glamour': { mult: 3 }, 'Willpower': { mult: 2 } },
     assumed: []
   },
   wraith: {

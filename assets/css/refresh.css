@@ -581,3 +581,84 @@ body[data-theme="parchment"] {
   .start-card-never:hover, .start-card-never:focus-visible { color: var(--text-color); }
   .start-card-never:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 }
+
+/* 1.9: save state, share reminder, play tools */
+.autosave-badge.unsaved { color: #ffd27a; border-color: rgba(255, 190, 80, .6); cursor: pointer; }
+body[data-theme="parchment"] .autosave-badge.unsaved { color: #6b4300; background: #f6e3b4; }
+.reshare-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; max-width: 960px; margin: 0 auto 12px; padding: 10px 14px; border: 1px solid var(--accent-color); border-radius: 12px; font-size: 13px; }
+.reshare-bar[hidden] { display: none; }
+.reshare-bar > div { flex: 1 1 220px; }
+.helper-note { font-size: 11px; line-height: 1.45; opacity: .75; margin: 4px 0; }
+body.hints-off .helper-note, body.hints-off .pool-helper { display: none; }
+.pool-helper { margin-top: 8px; font-size: 12px; }
+.pool-helper summary, #mageCasting summary { cursor: pointer; min-height: 24px; }
+.pool-helper .btn { display: block; margin-top: 4px; white-space: normal; text-align: left; }
+.xp-log-btn { margin-top: 6px; }
+.xp-box { max-width: 460px; width: 100%; max-height: 85vh; overflow: auto; }
+.xp-form { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.xp-form input { min-height: 32px; padding: 4px 8px; }
+.xp-amount { width: 70px; }
+.xp-what { flex: 1 1 200px; }
+.xp-list { list-style: none; padding: 0; margin: 8px 0; }
+.xp-list li { display: flex; gap: 10px; align-items: center; padding: 3px 0; border-bottom: 1px solid rgba(128, 128, 128, .25); }
+.xp-list span { flex: 1; overflow-wrap: anywhere; }
+.cast-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 8px 0; font-size: 12px; }
+.cast-grid input, .cast-grid select { display: block; width: 100%; min-height: 32px; margin-top: 3px; }
+.cast-result { font-weight: bold; margin: 6px 0; }
+
+/* Touch targets: bigger hit areas, same look */
+.term-help, .btn-icon-remove, .dot, .square-box, .health-box { position: relative; }
+@media (pointer: coarse) {
+  .term-help::after { content: ""; position: absolute; inset: -5px; }
+  .dot::after, .square-box::after { content: ""; position: absolute; inset: -6px -2px; }
+  .health-box::after { content: ""; position: absolute; inset: -4px; }
+  .btn-icon-remove, .temp-step-btn, .roll-trait-mini-btn { min-width: 28px; min-height: 28px; }
+}
+@media print { .reshare-bar, .pool-helper, .xp-log-btn { display: none !important; } }
+
+@media screen and (max-width: 360px) {
+  .app-bar h1 { font-size: 13px; letter-spacing: 0; }
+  .autosave-badge { font-size: 9px; padding: 2px 6px; }
+}
+
+.modal-content.xp-box { max-width: 460px; text-align: left; }
+.xp-form input, .cast-grid input, .cast-grid select {
+  background: var(--card-bg); color: var(--text-color); border: 1px solid var(--hairline-strong); border-radius: 8px; padding: 4px 8px;
+}
+.source-note { font-size: 11px; opacity: .75; text-align: center; margin: 2px 0 8px; }
+
+/* Human types, Numina tools, damage helper */
+.type-hidden { display: none !important; }
+.human-type { margin: 4px 0 10px; }
+.human-type-picker { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.human-type-picker .btn { min-height: 32px; }
+.human-type-picker .btn[aria-pressed="true"] { background: var(--accent-color); color: #fff; border-color: transparent; }
+.numina-extra { margin-top: 8px; }
+.numina-helper, .damage-helper, #faithHelper { margin-top: 8px; font-size: 12px; text-align: left; }
+.numina-helper summary, .damage-helper summary { cursor: pointer; min-height: 24px; }
+.numina-helper > select { width: 100%; min-height: 32px; margin: 6px 0; background: var(--card-bg); color: var(--text-color); border: 1px solid var(--hairline-strong); border-radius: 8px; padding: 4px 8px; }
+.damage-helper .btn, #faithHelper .btn, .numina-helper .btn { margin: 4px 6px 0 0; }
+.damage-special { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; }
+.damage-note, .faith-labels { margin: 6px 0; }
+.helper-warn { margin: 6px 0; font-weight: bold; }
+.helper-warn:empty { display: none; }
+@media print { .damage-helper, .numina-helper, #faithHelper, .source-note { display: none !important; } }
+
+/* How a roll works, and rolling elsewhere */
+.how-roll, .roll-elsewhere { margin: 8px 0; font-size: 12px; text-align: left; }
+.how-roll > summary, .roll-elsewhere > summary, .avrae-setup summary { cursor: pointer; min-height: 28px; display: list-item; align-content: center; }
+.how-steps { margin: 4px 0; padding-left: 20px; }
+.how-steps li { margin: 3px 0; overflow-wrap: anywhere; }
+.dice-reading { margin-top: 6px; font-size: 12px; line-height: 1.5; }
+.elsewhere-sites { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.elsewhere-sites .btn { min-height: 32px; min-width: 32px; }
+.elsewhere-sites .btn[aria-pressed="true"] { background: var(--accent-color); color: #fff; border-color: transparent; }
+.elsewhere-line { display: flex; align-items: center; gap: 8px; }
+.elsewhere-text { flex: 1; padding: 6px 8px; border: 1px solid var(--hairline-strong); border-radius: 8px; user-select: all; overflow-wrap: anywhere; }
+.elsewhere-check, .avrae-setup p { margin: 6px 0; }
+.avrae-setup label { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; }
+.rolling-steps { padding-left: 20px; }
+.rolling-steps li { margin: 5px 0; }
+.rolling-dice { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.practice-say { margin: 8px 0; }
+body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }

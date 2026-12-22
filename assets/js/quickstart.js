@@ -5,6 +5,7 @@
 // The roles are this project's own generic types, not archetypes or text from the books.
 // Pure: no DOM access, so it can be unit-tested.
 import { CREATION_LIMITS } from './rules.js';
+import { rulesKey } from './human.js';
 
 const norm = (s) => String(s).toLowerCase().replace(/[^a-z]/g, '');
 
@@ -76,9 +77,9 @@ const ATTR_SHAPES = {
   specialist: { 7: [4, 2, 1], 6: [3, 2, 1], 5: [3, 1, 1], 4: [2, 1, 1], 3: [2, 1, 0] }
 };
 const ABIL_SHAPES = {
-  generalist: { 13: [2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1], 9: [2, 1, 1, 1, 1, 1, 1, 1], 5: [1, 1, 1, 1, 1] },
-  rounded: { 13: [3, 2, 2, 2, 1, 1, 1, 1], 9: [2, 2, 2, 1, 1, 1], 5: [2, 1, 1, 1] },
-  specialist: { 13: [3, 3, 3, 2, 2], 9: [3, 3, 2, 1], 5: [3, 2] }
+  generalist: { 11: [2, 1, 1, 1, 1, 1, 1, 1, 1, 1], 7: [1, 1, 1, 1, 1, 1, 1], 4: [1, 1, 1, 1], 13: [2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1], 9: [2, 1, 1, 1, 1, 1, 1, 1], 5: [1, 1, 1, 1, 1] },
+  rounded: { 11: [3, 2, 2, 1, 1, 1, 1], 7: [2, 2, 1, 1, 1], 4: [2, 1, 1], 13: [3, 2, 2, 2, 1, 1, 1, 1], 9: [2, 2, 2, 1, 1, 1], 5: [2, 1, 1, 1] },
+  specialist: { 11: [3, 3, 3, 2], 7: [3, 3, 1], 4: [3, 1], 13: [3, 3, 3, 2, 2], 9: [3, 3, 2, 1], 5: [3, 2] }
 };
 // Generally useful picks to fill out a column once the role's own list runs out.
 const FALLBACK = ['alertness', 'athletics', 'awareness', 'empathy', 'streetwise', 'drive', 'stealth', 'etiquette', 'crafts',
@@ -102,11 +103,13 @@ function shapeFor(table, budget, n, cap) {
  * @param {string} opts.roleKey
  * @param {'generalist'|'rounded'|'specialist'} opts.style
  * @param {{0:{id:string,name:string}[],1:{id:string,name:string}[],2:{id:string,name:string}[]}} opts.abilities  the sheet's Ability rows per column, in sheet order
+ * @param {string} [opts.type]  Human type (see human.js)
  * @param {string[]} [opts.virtueIds]  Virtue rows (Mortal and Vampire)
  * @returns {{dots:Object<string,number>, role:object, next:string[], notes:string[]}}
  */
-export function buildQuickStart({ splat, roleKey, style = 'rounded', abilities, virtueIds = [] }) {
-  const limits = CREATION_LIMITS[splat];
+export function buildQuickStart({ splat, roleKey, style = 'rounded', abilities, virtueIds = [], type = '' }) {
+  const key = rulesKey({ splat, inputs: { mortal_char_type: type } });
+  const limits = CREATION_LIMITS[key];
   const role = QUICK_ROLES.find(r => r.key === roleKey) || QUICK_ROLES[0];
   const st = ABIL_SHAPES[style] ? style : 'rounded';
   if (!limits) throw new Error('Unknown game line: ' + splat);
@@ -136,7 +139,11 @@ export function buildQuickStart({ splat, roleKey, style = 'rounded', abilities, 
 
   // Virtues (Mortal, Vampire): 1 each plus 7, split by the role's order; pools follow them.
   const notes = [];
-  if (splat === 'mortal' || splat === 'vampire') {
+  if (key === 'mortal_numina') {
+    Object.assign(dots, { mortal_wp_dots: 5, mortal_wp_sq: 5 });
+    notes.push(type === 'Sorcerer' ? 'Pick one ritual for each Path dot.' : 'A Phenomenon can\'t go above half your Willpower.');
+  } else if (splat === 'mortal' || splat === 'vampire') {
+    if (type === 'True Faith') notes.push('Buy your first True Faith dot with Freebie Points (7), then add 1 Willpower for it.');
     const vShape = shapeFor({ 7: [3, 2, 2] }, 7, 3, 4);
     const findV = (v) => virtueIds.find(id => norm(id.slice(id.indexOf('_adv_2_') + 7)).startsWith(v));
     role.virtues.forEach((v, i) => { const id = findV(v); if (id) dots[id] = 1 + vShape[i]; });

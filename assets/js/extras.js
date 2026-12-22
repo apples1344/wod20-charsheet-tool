@@ -1,0 +1,435 @@
+/**
+ * extras.js: XP log, starting-pool helper, Mage casting, Human types, damage helper and screen-reader names.
+ * Everything typed by the player is shown with textContent / value, never as HTML.
+ */
+import {
+  parseXpLog, xpTotals, XP_LOG_MAX, startingPools, CASTING_KINDS, castingRoll,
+  DAMAGE_TYPES, SOAK_SPECIAL, soakPool, damageAfterSoak, markDamage, nextHealing, healsLikeHuman
+} from './tools.js';
+import {
+  HUMAN_TYPES, humanType, PATHS, PHENOMENA, FAITH_LABELS, FAITH_START_MAX, faithDots, faithRoll, pathRoll, psychicRoll, psychicCap
+} from './human.js';
+import { howBox } from './explain-ui.js';
+
+let api; // { splat, capture, applyDots, setDice, changed, toast }
+
+const el = (tag, props = {}, ...kids) => {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids);
+  return n;
+};
+const byId = (id) => document.getElementById(id);
+
+/* ---------- XP log ---------- */
+
+let xpDialog;
+
+function openXpLog(sp) {
+  const store = byId(`${sp}_xplog`);
+  if (!xpDialog) {
+    xpDialog = el('dialog', { className: 'modal-overlay xp-dialog no-print' });
+    xpDialog.setAttribute('aria-label', 'XP log');
+    document.body.append(xpDialog);
+  }
+  const draw = () => {
+    const list = parseXpLog(store.value);
+    const t = xpTotals(list);
+    const save = () => {
+      store.value = JSON.stringify(list);
+      const field = byId(`${sp}_exp_val`);
+      const tot = xpTotals(list);
+      if (field) field.value = list.length ? `${tot.left} left (${tot.earned} earned)` : '';
+      api.changed();
+      draw();
+    };
+    const amount = el('input', { type: 'number', min: 1, max: 999, value: 1, className: 'xp-amount' });
+    amount.setAttribute('aria-label', 'XP amount');
+    const what = el('input', { type: 'text', maxLength: 60, placeholder: 'What for? e.g. Session 3, Brawl 2 to 3', className: 'xp-what' });
+    what.setAttribute('aria-label', 'What the XP was for');
+    const add = (sign) => () => {
+      const n = Math.trunc(Number(amount.value));
+      if (!(n > 0 && n <= 999)) return api.toast('Enter an amount from 1 to 999');
+      if (list.length >= XP_LOG_MAX) return api.toast('The log is full. Remove an old entry first.');
+      list.push([sign, n, what.value.trim()]);
+      save();
+    };
+    const rows = list.map((e, i) => {
+      const del = el('button', { type: 'button', className: 'btn-icon-remove', textContent: '×', onclick: () => { list.splice(i, 1); save(); } });
+      del.setAttribute('aria-label', `Remove entry ${i + 1}`);
+      return el('li', {}, el('b', { textContent: `${e[0] === '+' ? '+' : '−'}${e[1]}` }), el('span', { textContent: e[2] || (e[0] === '+' ? 'Earned' : 'Spent') }), del);
+    }).reverse();
+    xpDialog.replaceChildren(el('div', { className: 'modal-content xp-box' },
+      el('h3', { textContent: 'XP log' }),
+      el('p', { className: 'xp-total', textContent: `Earned ${t.earned} · Spent ${t.spent} · Left ${t.left}` }),
+      el('p', { className: 'helper-note', textContent: 'Add XP when your Storyteller awards it, and log each purchase. The Guide lists what things cost.' }),
+      el('div', { className: 'xp-form' }, amount, what,
+        el('button', { type: 'button', className: 'btn', textContent: '+ Earned', onclick: add('+') }),
+        el('button', { type: 'button', className: 'btn', textContent: '− Spent', onclick: add('-') })),
+      el('ul', { className: 'xp-list' }, ...rows),
+      el('button', { type: 'button', className: 'btn btn-accent', textContent: 'Done', onclick: () => xpDialog.close() })));
+  };
+  draw();
+  if (!xpDialog.open) xpDialog.showModal();
+}
+
+/* ---------- starting pools ---------- */
+
+function drawPoolHelper(sp) {
+  const box = byId(`${sp}_pool_helper`);
+  if (!box) return;
+  const info = startingPools(api.capture());
+  if (!info) return box.replaceChildren();
+  const kids = [el('p', { className: 'helper-note', textContent: info.note })];
+  if (info.missing.length) kids.push(el('p', { className: 'helper-note', textContent: `Fill in ${info.missing.join(', ')} to get your starting numbers.` }));
+  info.options.forEach(o => {
+    kids.push(el('button', {
+      type: 'button', className: 'btn btn-sm', textContent: `Set ${o.label}`,
+      onclick: () => { api.applyDots(o.dots); api.toast('Starting values set. Undo by clicking the dots.'); }
+    }));
+  });
+  box.replaceChildren(el('summary', { textContent: 'Starting values' }), ...kids);
+}
+
+/* ---------- Mage casting ---------- */
+
+function bindCasting() {
+  const root = byId('mageCasting');
+  if (!root) return;
+  const kind = byId('castKind');
+  Object.entries(CASTING_KINDS).forEach(([v, k]) => kind.append(el('option', { value: v, textContent: k.label })));
+  const out = byId('castResult');
+  const read = () => castingRoll({
+    sphere: byId('castSphere').value, kind: kind.value, modifier: byId('castMod').value,
+    arete: api.capture().dots?.mage_arete_dots
+  });
+  const about = (r) => ({
+    parts: [['Arete', r.pool]],
+    why: `It comes from your highest Sphere, the kind of effect and any modifier (M20 p.502–503).`
+  });
+  const how = howBox('casting', { pool: 1, difficulty: 6, noWounds: true, ...about({ pool: 1 }) });
+  out.after(how);
+  const show = () => {
+    const r = read();
+    how.update({ ...r, noWounds: true, ...about(r) });
+    out.textContent = `Roll ${r.pool}d10 (your Arete) at difficulty ${r.difficulty}. ${r.note}`;
+  };
+  root.addEventListener('input', show);
+  root.addEventListener('change', show);
+  root.addEventListener('toggle', show);
+  byId('castRollBtn').addEventListener('click', () => {
+    const r = read();
+    api.setDice(r.pool, r.difficulty, 'Magick (Arete)', { wounds: false, ...about(r) });
+  });
+}
+
+/* ---------- Human types ---------- */
+
+const note = (text, cls = 'helper-note') => el('p', { className: cls, textContent: text });
+const button = (text, onclick, cls = 'btn btn-sm') => el('button', { type: 'button', className: cls, textContent: text, onclick });
+const field = (text, control) => el('label', {}, text, control);
+const pick = (options, value) => {
+  const s = el('select', {});
+  options.forEach(([v, t]) => s.append(el('option', { value: v, textContent: t })));
+  if (options.some(([v]) => String(v) === String(value))) s.value = value;
+  return s;
+};
+const dotsBox = (id) => document.querySelector(`#splat-mortal .dots-container[data-id="${id}"]`);
+
+/** Parts of the sheet each type leaves out. A part that already has something in it always stays. */
+function humanParts() {
+  const col = (n) => n?.closest('.col');
+  return {
+    numina: { nodes: [col(byId('mortal_adv_0_tbody'))], hideFor: ['Ordinary', 'True Faith'], used: (st) => Object.entries(st.inputs).some(([k, v]) => /^mortal_adv_0_/.test(k) && v.trim()) || Object.entries(st.dots).some(([k, v]) => /^mortal_adv_0_/.test(k) && v > 0) },
+    rituals: { nodes: [byId('numinaExtra')], hideFor: ['Ordinary', 'True Faith', 'Psychic', ''], used: (st) => ['mortal_cast_attr', 'mortal_affinity', 'mortal_rituals'].some(k => (st.inputs[k] || '').trim()) },
+    virtues: { nodes: [col(dotsBox('mortal_adv_2_courage'))], hideFor: ['Sorcerer', 'Psychic'], used: (st) => Object.entries(st.dots).some(([k, v]) => /^mortal_adv_2_/.test(k) && v > 1) },
+    humanity: { nodes: [dotsBox('mortal_humanity_dots')?.closest('.pool-box')], hideFor: ['Sorcerer', 'Psychic'], used: (st) => st.dots.mortal_humanity_dots > 0 },
+    faith: { nodes: [dotsBox('mortal_faith_dots')?.closest('.pool-box')], hideFor: ['Ordinary', 'Sorcerer', 'Psychic'], used: (st) => st.dots.mortal_faith_dots > 0 }
+  };
+}
+
+function drawHumanType(st) {
+  const type = humanType(st);
+  const key = type?.key || '';
+  const picker = byId('humanTypePicker');
+  if (!picker) return;
+  if (!picker.childElementCount) {
+    [...HUMAN_TYPES, { key: '', label: 'Show all', blurb: 'Every block, for mixed or older characters.' }].forEach(t => {
+      const b = button(t.label, () => {
+        byId('mortal_char_type').value = t.key;
+        api.changed();
+        refreshExtras();
+        api.refreshGuide();
+      });
+      b.dataset.type = t.key;
+      b.title = t.blurb;
+      picker.append(b);
+    });
+  }
+  picker.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.type === key)));
+  const kept = [];
+  for (const [name, p] of Object.entries(humanParts())) {
+    const unwanted = p.hideFor.includes(key);
+    const used = unwanted && p.used(st);
+    if (used && key) kept.push(name === 'faith' ? 'True Faith' : name[0].toUpperCase() + name.slice(1));
+    p.nodes.forEach(n => n?.classList.toggle('type-hidden', unwanted && !used));
+  }
+  byId('humanTypeNote').textContent = type
+    ? `${type.blurb} Creation rules: ${type.source}.${kept.length ? ` Still shown because it has dots or text: ${kept.join(', ')}.` : ''}`
+    : 'Pick a type to see only the blocks it uses. Nothing you filled in is ever removed.';
+}
+
+const numinaRows = () => [...document.querySelectorAll('#mortal_adv_0_tbody .trait-flex-row')].map(r => ({
+  input: r.querySelector('.trait-name-input'), dots: Number(r.querySelector('.dots-container')?.dataset.val) || 0
+}));
+
+function drawNumina(st) {
+  const box = byId('numinaHelper');
+  if (!box) return;
+  const key = humanType(st)?.key || '';
+  const open = box.open || !box.childElementCount;
+  const sorcerer = key !== 'Psychic', psychic = key !== 'Sorcerer';
+  const kids = [el('summary', { textContent: 'Numina tools' })];
+
+  const add = el('select', {});
+  add.setAttribute('aria-label', 'Add a Path or Phenomenon');
+  add.append(el('option', { value: '', textContent: sorcerer && psychic ? 'Add a Path or Phenomenon…' : (sorcerer ? 'Add a Path…' : 'Add a Phenomenon…') }));
+  const group = (label, list) => {
+    const g = el('optgroup', { label });
+    list.forEach(([n, p]) => g.append(el('option', { value: n, textContent: `${n} (p.${p})` })));
+    add.append(g);
+  };
+  if (sorcerer) group('Paths, M20 Sorcerer', PATHS);
+  if (psychic) group('Phenomena, M20 Sorcerer', PHENOMENA);
+  add.addEventListener('change', () => {
+    const name = add.value;
+    const rows = numinaRows();
+    if (!name) return;
+    if (rows.some(r => r.input.value.trim() === name)) { api.toast(`${name} is already on the sheet`); add.value = ''; return; }
+    const free = rows.find(r => !r.input.value.trim() && !r.dots);
+    if (!free) { api.toast('No empty row. Use + Add Numina first.'); add.value = ''; return; }
+    free.input.value = name;
+    free.input.dispatchEvent(new Event('input', { bubbles: true }));
+    api.changed();
+    refreshExtras();
+  });
+  kids.push(add);
+
+  const known = numinaRows().filter(r => r.input.value.trim() && r.dots);
+  if (known.length) {
+    const find = (list, n) => list.find(([x]) => n.toLowerCase().includes(x.toLowerCase()));
+    const prev = box.dataset;
+    const which = pick(known.map((r, i) => [i, `${r.input.value.trim()} ${r.dots}`]), prev.which);
+    const cur = known[which.value];
+    const name = cur.input.value.trim();
+    const isPhen = Boolean(find(PHENOMENA, name)) && !PATHS.some(([x]) => x.toLowerCase() === name.toLowerCase());
+    const mind = isPhen && /mind shields/i.test(name);
+    const mode = isPhen ? 'psychic' : 'path';
+    const level = pick(Array.from({ length: Math.min(5, cur.dots) }, (_, i) => [i + 1, `Level ${i + 1}`]), prev.level || cur.dots);
+    const out = el('p', { className: 'cast-result' });
+    out.setAttribute('aria-live', 'polite');
+    const grid = el('div', { className: 'cast-grid' }, field('Power', which), ...(mind ? [] : [field('Level used', level)]));
+    let ability;
+    if (mode === 'path') {
+      const list = [...document.querySelectorAll('#splat-mortal .dots-container[data-id]')]
+        .filter(d => /^mortal_(custom_)?abi_/.test(d.dataset.id) && Number(d.dataset.val) > 0)
+        .map(d => [d.dataset.id, `${(d.closest('.trait-row, .trait-flex-row')?.querySelector('.trait-label')?.textContent || d.closest('.trait-row, .trait-flex-row')?.querySelector('.trait-name-input')?.value || 'Ability').trim()} ${d.dataset.val}`]);
+      ability = pick(list.length ? list : [['', 'No Abilities yet']], prev.ability || 'mortal_abi_2_occult');
+      grid.append(field('Based on Ability', ability));
+    }
+    const warn = note('', 'helper-warn');
+    const roll = () => {
+      if (mode === 'psychic') return psychicRoll({ willpower: st.dots.mortal_wp_dots, level: level.value });
+      const a = (byId('mortal_cast_attr')?.value || '').trim().slice(0, 3).toLowerCase();
+      return pathRoll({ attribute: st.dots[`mortal_attr_${a}`] || 0, ability: st.dots[ability.value] || 0, level: level.value });
+    };
+    const about = () => {
+      const lvl = Number(level.value);
+      const first = 'First spend 1 Willpower to use the power. That point adds no success.';
+      if (mode === 'psychic') return { first, parts: [['Willpower', st.dots.mortal_wp_dots || 0]], why: `That is the level used (${lvl}) + 3.` };
+      const a = (byId('mortal_cast_attr')?.value || '').trim();
+      return {
+        first,
+        parts: [[a || 'Casting Attribute', st.dots[`mortal_attr_${a.slice(0, 3).toLowerCase()}`] || 0], [(ability.selectedOptions[0]?.textContent || 'Ability').replace(/ \d+$/, ''), st.dots[ability.value] || 0]],
+        why: `That is the level used (${lvl}) + 4.`
+      };
+    };
+    const how = mind ? null : howBox('numina', { ...roll(), ...about(), wound: api.wound(), applyWound: true });
+    const show = () => {
+      how?.update({ ...roll(), ...about(), wound: api.wound(), applyWound: true });
+      const w = [];
+      if (mode === 'path') {
+        if (!st.dots[`mortal_attr_${(byId('mortal_cast_attr')?.value || '').trim().slice(0, 3).toLowerCase()}`]) w.push('Fill in the Casting Attribute above.');
+        if (cur.dots > (st.dots[ability.value] || 0)) w.push(`A Path can't be rated above its Ability (${cur.dots} against ${st.dots[ability.value] || 0}).`);
+      } else if (cur.dots > psychicCap(st.dots.mortal_wp_dots)) {
+        w.push(`With Willpower ${st.dots.mortal_wp_dots}, a Phenomenon stops at ${psychicCap(st.dots.mortal_wp_dots)}.`);
+      }
+      warn.textContent = w.join(' ');
+      if (mind) { out.textContent = 'Mind Shields uses its own dice (M20 Sorcerer p.65).'; return; }
+      const r = roll();
+      out.textContent = `Spend 1 Willpower, then roll ${r.pool}d10 at difficulty ${r.difficulty}.`;
+    };
+    which.addEventListener('change', () => { box.dataset.which = which.value; delete box.dataset.level; drawNumina(api.capture()); });
+    level.addEventListener('change', () => { box.dataset.level = level.value; show(); });
+    ability?.addEventListener('change', () => { box.dataset.ability = ability.value; show(); });
+    show();
+    kids.push(grid, out, warn);
+    if (!mind) kids.push(button('Set up roll', () => { const r = roll(); api.setDice(r.pool, r.difficulty, name, about()); }, 'btn btn-accent btn-sm'), how);
+    kids.push(note(mode === 'path'
+      ? 'Casting Attribute + Ability, difficulty level + 4 (M20 Sorcerer p.12). Spells take one turn per level, rituals ten minutes per level.'
+      : 'Willpower rating, difficulty level + 3 (M20 Sorcerer p.54). Some Phenomena name their own roll; check the page.'));
+  } else {
+    kids.push(note('Add a power and give it dots to set up its roll. The list gives names and pages only; what each one does is in the book.'));
+  }
+  box.replaceChildren(...kids);
+  box.open = open;
+}
+
+function drawFaith(st) {
+  const box = byId('faithHelper');
+  if (!box) return;
+  const f = faithDots(st);
+  if (!f) {
+    box.replaceChildren(note(`At most ${FAITH_START_MAX} dot at creation (7 Freebies). The Storyteller grants the rest (Hunters Hunted II p.83).`));
+    return;
+  }
+  const wp = el('input', { type: 'number', min: 2, max: 10, value: box.dataset.wp || 6 });
+  wp.addEventListener('change', () => { box.dataset.wp = wp.value; });
+  const about = (kind) => ({
+    first: 'First spend 1 Willpower. That point adds no success.',
+    parts: [['True Faith', f]],
+    why: kind === 'repel' ? 'That is the creature\'s Willpower.' : 'Resisting always uses 7.'
+  });
+  const how = howBox('faith', { ...faithRoll('repel', f, wp.value), ...about('repel'), wound: api.wound(), applyWound: true });
+  wp.addEventListener('change', () => how.update({ ...faithRoll('repel', f, wp.value), ...about('repel'), wound: api.wound(), applyWound: true }));
+  const go = (kind, label) => () => {
+    const r = faithRoll(kind, f, wp.value);
+    api.setDice(r.pool, r.difficulty, label, about(kind));
+  };
+  box.replaceChildren(
+    el('p', { className: 'faith-labels', textContent: FAITH_LABELS.slice(1, f + 1).map((t, i) => `${i + 1} ${t}`).join(' · ') }),
+    el('div', { className: 'cast-grid' }, field('Creature\'s Willpower', wp)),
+    button('Repel (1 Willpower)', go('repel', 'True Faith: repel')),
+    button('Resist a power (1 Willpower)', go('resist', 'True Faith: resist')),
+    how,
+    note('Each dot also adds 1 Willpower. Resisting takes successes off the power used on you. Details: Hunters Hunted II p.84–85.')
+  );
+}
+
+/* ---------- damage, soak and healing ---------- */
+
+const damageUi = {}; // per game line: what the player last typed
+
+function trackIds(sp, chimerical) {
+  const mid = sp === 'changeling' ? (chimerical ? '_hlth_chim_' : '_hlth_real_') : '_hlth_';
+  return Array.from({ length: 7 }, (_, i) => `${sp}${mid}${i}`);
+}
+
+function drawDamage(st) {
+  const sp = st.splat;
+  const card = document.querySelector(`#splat-${sp} .health-card`);
+  if (!card || !soakPool(st, 'bashing')) return;
+  let box = card.querySelector('.damage-helper');
+  if (!box) { box = el('details', { className: 'damage-helper no-print' }); card.append(box); }
+  const ui = (damageUi[sp] ||= { amount: 1, soaked: 0, type: 'bashing', special: false });
+  const refresh = () => drawDamage(api.capture());
+
+  const amount = el('input', { type: 'number', min: 0, max: 30, value: ui.amount });
+  const soaked = el('input', { type: 'number', min: 0, max: 30, value: ui.soaked });
+  const type = pick(Object.entries(DAMAGE_TYPES), ui.type);
+  const chimerical = sp === 'changeling' && ui.special;
+  const ids = trackIds(sp, chimerical);
+  const track = ids.map(id => st.health[id] || 'empty');
+  const soak = soakPool(st, ui.type, ui.special);
+  const setTrack = (boxes) => api.applyHealth(Object.fromEntries(ids.map((id, i) => [id, boxes[i]])));
+
+  amount.addEventListener('input', () => { ui.amount = amount.value; });
+  soaked.addEventListener('input', () => { ui.soaked = soaked.value; });
+  type.addEventListener('change', () => { ui.type = type.value; refresh(); });
+
+  const kids = [el('summary', { textContent: 'Damage and healing' }),
+    el('div', { className: 'cast-grid' }, field('Damage taken', amount), field('Kind', type), field('Soak successes', soaked))];
+  if (SOAK_SPECIAL[sp]) {
+    const tick = el('input', { type: 'checkbox', checked: ui.special });
+    tick.addEventListener('change', () => { ui.special = tick.checked; if (sp === 'werewolf' && tick.checked) ui.type = 'aggravated'; refresh(); });
+    kids.push(el('label', { className: 'damage-special' }, tick, ` ${SOAK_SPECIAL[sp]}`));
+  }
+  kids.push(el('p', { className: 'cast-result', textContent: soak.pool ? `Soak: ${soak.parts.join(' + ')} = ${soak.pool} ${soak.pool === 1 ? 'die' : 'dice'}, difficulty ${soak.difficulty}.` : 'No soak roll against this.' }));
+  if (soak.note) kids.push(el('p', { className: 'damage-note', textContent: soak.note }));
+  if (soak.pool) {
+    const about = { parts: soak.parts.map(t => [t.replace(/ \d+$/, ''), Number(t.match(/\d+$/)[0])]), why: 'Each success removes one level of damage.' };
+    kids.push(button('1. Roll soak', () => api.setDice(soak.pool, soak.difficulty, 'Soak', { wounds: false, ...about })), howBox(`soak-${sp}`, { ...soak, ...about, noWounds: true }));
+  }
+  kids.push(button(soak.pool ? '2. Mark damage' : 'Mark damage', () => {
+    const n = damageAfterSoak(sp, ui.type, ui.amount, soak.pool ? ui.soaked : 0);
+    const r = markDamage(sp, track, ui.type, n);
+    setTrack(r.boxes);
+    ui.soaked = 0;
+    api.toast(`${n ? `${n} ${DAMAGE_TYPES[ui.type].toLowerCase()} marked` : 'Nothing gets through'}${r.status && n ? `. ${r.status}` : ''}`);
+    refresh();
+  }, 'btn btn-sm btn-accent'));
+  const heal = nextHealing(sp, track, { chimerical, human: healsLikeHuman(st) });
+  if (heal) {
+    kids.push(el('p', { className: 'damage-note', textContent: `Next to heal: ${heal.level} (${heal.type}). Takes ${heal.time} (${heal.page}).` }),
+      button('Heal this level', () => { setTrack(heal.boxes); refresh(); }));
+  }
+  kids.push(note(`Damage first, then soak, then mark what is left. Rules: ${soak.pages}.`));
+  const focus = box.contains(document.activeElement) ? [...box.querySelectorAll('input, select, button')].indexOf(document.activeElement) : -1;
+  box.replaceChildren(...kids);
+  if (focus >= 0) box.querySelectorAll('input, select, button')[focus]?.focus();
+}
+
+/* ---------- screen-reader names ---------- */
+
+function nameFields(root = document) {
+  root.querySelectorAll('.splat-container input[type=text], .splat-container textarea, .splat-container select').forEach(f => {
+    if (f.getAttribute('aria-label') && f.getAttribute('aria-label') !== 'Specialty') return;
+    if (f.labels && f.labels.length) return;
+    const clean = (n) => (n ? n.textContent.replace(/[?:]|\+ Add.*$/g, '').trim() : '');
+    let name = '';
+    const textRow = f.closest('.text-row');
+    const traitRow = f.closest('.trait-row');
+    const tr = f.closest('tr');
+    if (f.classList.contains('trait-spec-input') && traitRow) name = `${clean(traitRow.querySelector('.trait-label'))} specialty`;
+    else if (textRow) name = clean(textRow.querySelector('.text-label'));
+    else if (tr && f.closest('table')) {
+      const head = f.closest('table').querySelectorAll('th')[f.closest('td').cellIndex];
+      name = `${clean(head) || 'Entry'}, row ${tr.sectionRowIndex + 1}`;
+    } else {
+      // nearest heading above the field
+      for (let n = f; n && !name && !n.classList.contains('splat-container'); n = n.parentElement) {
+        const h = n.querySelector(':scope > .pool-title, :scope > .section-title-sm, :scope > .sub-col-title, :scope > .section-header-flex > :first-child')
+          || (n.previousElementSibling?.matches('.pool-title, .section-title-sm, .sub-col-title, .section-title') ? n.previousElementSibling : null);
+        name = clean(h);
+      }
+      const row = f.closest('.trait-flex-row, .mf-row');
+      if (row) name = `${name || 'Entry'}, row ${Array.from(row.parentElement.children).indexOf(row) + 1}`;
+    }
+    f.setAttribute('aria-label', name || f.placeholder || 'Sheet field');
+  });
+}
+
+export function refreshExtras() {
+  if (!api) return;
+  drawPoolHelper(api.splat());
+  const st = api.capture();
+  if (st.splat === 'mortal') { drawHumanType(st); drawNumina(st); drawFaith(st); }
+  drawDamage(st);
+}
+
+export function initExtras(options) {
+  api = options;
+  document.querySelectorAll('[data-xplog]').forEach(b => b.addEventListener('click', () => openXpLog(b.dataset.xplog)));
+  bindCasting();
+  nameFields();
+  const sheet = byId('sheetForm');
+  let t = 0;
+  const later = () => { clearTimeout(t); t = setTimeout(refreshExtras, 250); };
+  // Typing inside a helper must not redraw it under the player's cursor.
+  const inHelper = (e) => e.target.closest('.damage-helper, .numina-helper, #faithHelper');
+  sheet.addEventListener('input', (e) => { if (!inHelper(e)) later(); });
+  sheet.addEventListener('click', (e) => { if (e.target.closest('.dot, .dots-container, .health-box, .clearHealthBtn, .removeDynRowBtn, .shift-form-btn')) later(); });
+  new MutationObserver((muts) => {
+    if (muts.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && n.querySelector?.('input, textarea')))) nameFields();
+  }).observe(sheet, { childList: true, subtree: true });
+  refreshExtras();
+}

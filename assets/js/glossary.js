@@ -38,7 +38,7 @@ export const TERMS = [
   { id: 'wound', group: 'play', term: 'Wound penalty', text: 'Dice taken off every pool while the character is hurt. The dice roller here takes them off for you.' },
   { id: 'initiative', group: 'play', term: 'Initiative', text: 'Who acts first in a fight: one die plus Dexterity plus Wits. Highest goes first.' },
   { id: 'humanity', group: 'play', term: 'Humanity / Path', match: ['Humanity / Path', 'Humanity'], text: 'How close the character stays to their conscience. Doing terrible things can lower it, and a low rating changes how they act.' },
-  { id: 'faith', group: 'play', lines: ['mortal'], term: 'Faith', match: ['Faith'], text: 'Belief strong enough to matter against the supernatural. Most mortals have none; the Storyteller decides who does.' },
+  { id: 'faith', group: 'play', lines: ['mortal'], term: 'True Faith', match: ['True Faith'], text: 'Belief strong enough to matter against the supernatural. Most people have none. A character starts with 1 dot at most, and only the Storyteller grants more.' },
 
   // ---- game-line terms ----
   { id: 'disciplines', group: 'line', lines: ['vampire'], term: 'Disciplines', match: ['Disciplines'], text: 'A vampire’s powers, from great strength to bending minds. Your clan decides which three come most easily.' },
@@ -106,6 +106,11 @@ export function termsForLine(splat) {
  * "line:key" entries win over plain ones where a word means something else in that line.
  */
 export const TRAIT_HINTS = {
+  // Resonance (Mage)
+  'dynamic': 'Resonance of change: how much your magick stirs things up and keeps them moving.',
+  'entropic': 'Resonance of endings: how much your magick carries decay, chance and release.',
+  'static': 'Resonance of order: how much your magick steadies, preserves and structures.',
+
   // Attributes
   'strength': 'Raw muscle: lifting, shoving, hitting hard. Adds to damage you deal with bare hands or weapons.',
   'dexterity': 'Speed and coordination: dodging, shooting, sleight of hand, keeping your balance.',
