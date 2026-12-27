@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.1
+
+- A ready-made character opens on its full sheet. Press Play when you want Play.
+- Common rolls checked against V20, W20, M20 and C20: a werewolf's Bite follows the form (not in Homid, harder in Glabro), werewolves Track with Primal-Urge, and changelings Catch a lie with Empathy.
+
 ## 1.16.0
 
 - Finished characters open in Play: traits, health, Willpower, powers and rolls, with one Edit button. Adding, removing, XP and setup are in Edit. Each character reopens the way you left it, and Settings can make every character open in the full sheet.

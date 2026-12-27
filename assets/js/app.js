@@ -223,7 +223,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     finished: isFinished,
     changed: () => { drawSavedRolls(); drawCommonRolls(); drawTapTip(); drawAttackButtons(activeSheet()); drawNextStep(); updateStartCard(); }
   });
-  initCommonRolls({ splat: () => currentSplat, find: findRollTrait, mine: () => activeRolls().length, roll: rollSpecNow });
+  initCommonRolls({ splat: () => currentSplat, form: () => currentWerewolfForm, find: findRollTrait, mine: () => activeRolls().length, roll: rollSpecNow });
   bindTapTip();
   handleLaunchShortcut();
 });
@@ -1191,7 +1191,7 @@ function loadSampleCharacter(key) {
 
   saveNow();
   tagSampleSlot(key);
-  openView();
+  setPlayMode(false); // a ready-made character opens on its full sheet; Play is the player's choice
   const charName = (sample.inputs && sample.inputs[sample.splat + '_char_name']) || key;
   showToast('Loaded Sample: ' + charName);
 }
