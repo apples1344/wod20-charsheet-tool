@@ -11,7 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const jsDir = path.join(root, 'assets/js');
 const list = (dir, re) => fs.readdirSync(path.join(root, dir)).filter(f => re.test(f)).sort().map(f => `${dir}/${f}`);
 const files = [
-  'index.html', 'dice3d.html', 'manifest.json',
+  'index.html', 'dice3d.html', 'storyteller.html', 'manifest.json',
   ...list('assets/css', /\.css$/),
   ...list('assets/img', /^(?!og-card).*\.png$/), // og-card is only for link previews
   ...fs.readdirSync(jsDir).filter(f => f.endsWith('.js')).sort().map(f => 'assets/js/' + f)

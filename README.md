@@ -8,6 +8,9 @@ A free, zero-dependency, client-side interactive character sheet and Storyteller
 
 ## What It Does
 
+* **Easy start:** a first visit shows three choices, then one next step at a time.
+* **Tools where you need them:** Attack on weapons, Use on powers (your own notes), Spend XP, and buttons on Blood, Rage, Paradox and Nightmare.
+* **Storyteller screen** (`storyteller.html`): initiative, health and quick characters.
 * **Six Complete Game Lines:** Switch seamlessly between **Human** (core rulebooks, Hunters Hunted II, M20 Sorcerer), **Vampire (V20)**, **Werewolf (W20)**, **Mage (M20)**, **Changeling (C20)**, and **Wraith (Wr20)**, each with its own color theme and splat-specific traits.
 * **Multi-Character Roster:** Save, switch, rename, duplicate, and delete multiple PC and NPC sheets across any game line in your browser, with full-roster `.json` backup export and import.
 * **On-Screen Classic Parchment & Dark Themes:** Toggle between the default low-light Obsidian Dark theme and a low-glare **Classic Parchment** theme for bright tabletop environments—while keeping Print / PDF exports crisp black ink on white paper.

@@ -1,0 +1,44 @@
+/* Storyteller screen. Uses the sheet's own sizes, corners and colours. */
+.st-page { padding: 0 16px 32px; }
+.st-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; max-width: var(--sheet-width); margin: 0 auto; padding: 16px 0; }
+.st-bar h1 { font: 700 var(--t-22)/1.25 var(--font-serif); }
+.st-bar a, .st-foot a { color: var(--ink-muted); }
+.st-main, .st-foot { max-width: var(--sheet-width); margin: 0 auto; }
+.st-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+.st-tools .btn { min-height: 40px; }
+.st-round { font-weight: 600; margin-left: 8px; }
+.st-clear { margin-left: auto; }
+.st-empty { padding: 32px 0; color: var(--ink-muted); }
+.st-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.st-who { display: grid; grid-template-columns: 56px minmax(140px, 1fr) auto auto; align-items: center; gap: 8px 16px; padding: 12px 16px; background: var(--card-bg); border: 1px solid var(--hairline); border-radius: var(--r-md); }
+.st-who.is-turn { border-color: var(--focus); box-shadow: inset 4px 0 0 var(--focus); }
+.st-who.is-out { opacity: .65; }
+.st-init { width: 56px; height: 40px; text-align: center; font-size: var(--t-18); }
+.st-name strong { display: block; font-size: var(--t-16); overflow-wrap: anywhere; }
+.st-name span { font-size: var(--t-12); color: var(--ink-muted); }
+.st-health { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.st-box { display: inline-grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--ink-muted); border-radius: var(--r-xs); font-size: var(--t-14); line-height: 1; }
+.st-pen { min-width: 96px; margin-left: 4px; font-size: var(--t-12); color: var(--ink-muted); }
+.st-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.st-acts .btn { height: 32px; padding: 0 8px; font-size: var(--t-12); }
+.st-said { grid-column: 2 / -1; font-size: var(--t-14); }
+.st-said:empty { display: none; }
+.st-page input { padding: 4px 8px; background: var(--surface-1); color: var(--text-color); border: 1px solid var(--hairline-strong); border-radius: var(--r-sm); }
+.st-row { display: flex; gap: 8px; }
+.st-row input[type="text"] { flex: 1; min-width: 0; min-height: 40px; }
+.st-row input[type="number"] { width: 64px; }
+.st-kinds, .st-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.st-roster { max-height: 180px; overflow: auto; }
+.st-kinds .start-option, .st-roster .btn { min-height: 44px; }
+.st-roster .btn { height: auto; padding: 4px 12px; text-align: left; white-space: normal; border-radius: var(--r-sm); }
+.st-foot { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--hairline); font-size: var(--t-12); color: var(--ink-muted); text-align: center; }
+.st-foot p { margin-bottom: 8px; }
+
+@media (max-width: 768px) {
+  .st-page { padding: 0 8px 32px; }
+  .st-who { grid-template-columns: 56px minmax(0, 1fr); padding: 12px; }
+  .st-health, .st-acts, .st-said { grid-column: 1 / -1; justify-content: flex-start; }
+  .st-acts .btn { height: 44px; padding: 0 12px; }
+  .st-tools .btn { min-height: 44px; }
+  .st-clear { margin-left: 0; }
+}

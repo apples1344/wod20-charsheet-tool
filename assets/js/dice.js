@@ -20,11 +20,12 @@ export function woundForIndex(idx) {
  *   pool, difficulty        base pool and target number
  *   specialty               10s count as two successes
  *   willpower               spend Willpower: one automatic success, cannot botch
+ *   noBotch                 damage and soak rolls can fail but never botch
  *   wound                   { penalty, incapacitated } or null
  *   applyWound              whether the wound penalty is applied to this roll
  *   rng                     injectable d10 source (for tests)
  */
-export function resolveRoll({ pool, difficulty, specialty = false, willpower = false, wound = null, applyWound = false, rng = rollD10 }) {
+export function resolveRoll({ pool, difficulty, specialty = false, willpower = false, noBotch = false, wound = null, applyWound = false, rng = rollD10 }) {
   const basePool = Math.max(0, Math.min(DICE_RULES.maxPool, parseInt(pool, 10) || 0));
   const diff = Math.max(DICE_RULES.minDifficulty, Math.min(DICE_RULES.maxDifficulty, parseInt(difficulty, 10) || DICE_RULES.defaultDifficulty));
   const wounded = Boolean(applyWound && wound && wound.penalty < 0);
@@ -42,7 +43,7 @@ export function resolveRoll({ pool, difficulty, specialty = false, willpower = f
     else if (val >= diff) rawSuccesses += (specialty && val === 10) ? DICE_RULES.specialtyTenCountsAs : 1;
   }
 
-  const isBotch = effectivePool > 0 && rawSuccesses === 0 && ones > 0 && !willpower;
+  const isBotch = effectivePool > 0 && rawSuccesses === 0 && ones > 0 && !willpower && !noBotch;
   const rolledNet = rawSuccesses - ones;
   const netSuccesses = willpower ? Math.max(0, rolledNet) + DICE_RULES.willpowerAutoSuccesses : rolledNet;
 

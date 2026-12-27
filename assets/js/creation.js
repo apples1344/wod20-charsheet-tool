@@ -302,11 +302,22 @@ export function computeCreation(rawState) {
   return { splat: sp, attributes, abilities, traits, pools, freebies, xp, steps };
 }
 
-/**
- * One plain sentence naming the next thing to do, for the Creation guide.
- * Follows the usual order (Attributes, Abilities, Advantages, Freebies) and leaves the
- * name for last. Empty once creation is finished or the sheet has gone past it into XP.
- */
+/** The next thing to do while making a character, or null when creation is finished. */
+export function nextStep(c) {
+  if (!c || (c.xp && c.xp.beyond)) return null;
+  const dots = (n) => `${n} ${n === 1 ? 'dot' : 'dots'}`;
+  for (const [b, name] of [[c.attributes, 'Attributes'], [c.abilities, 'Abilities']]) {
+    if (!b.started) return { target: name, text: `Next: place ${b.priorities.join(', ')} dots in the three ${name} groups, in any order.` };
+    if (b.left > 0) return { target: name, text: `Next: place ${dots(b.left)} in ${name}.` };
+  }
+  const t = c.traits.find(x => x.left > 0);
+  if (t) return { target: t.label, text: `Next: place ${dots(t.left)} in ${t.label}.` };
+  const f = c.freebies;
+  if (f.used < f.budget) return { target: 'freebies', text: `Last step: spend ${f.left} Freebie ${f.left === 1 ? 'Point' : 'Points'} on anything you like.` };
+  return null;
+}
+
+/** The same thing in one sentence, for the Guide. */
 export function nextStepText(c) {
   if (!c) return '';
   if (c.xp && c.xp.beyond) return '';

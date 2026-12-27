@@ -1,15 +1,17 @@
-const CACHE_NAME = 'wod20-sheet-9cafbb5fce';
+const CACHE_NAME = 'wod20-sheet-24e9bca3fe';
 const CORE_ASSETS = [
   './',
   './index.html'
 ];
 const OPTIONAL_ASSETS = [
   './dice3d.html',
+  './storyteller.html',
   './manifest.json',
   './assets/css/style.css',
   './assets/css/refresh.css',
   './assets/css/print.css',
   './assets/css/dice3d.css',
+  './assets/css/storyteller.css',
   './assets/js/app.js',
   './assets/js/rules.js',
   './assets/js/guide.js',
@@ -23,7 +25,9 @@ const OPTIONAL_ASSETS = [
   './assets/js/quickstart.js',
   './assets/js/glossary.js',
   './assets/js/hints.js',
-  './assets/js/ux.js',
+  './assets/js/ux.js', './assets/js/play.js', './assets/js/saved-rolls.js',
+  './assets/js/share-link.js', './assets/js/combat.js', './assets/js/actions.js', './assets/js/power-cards.js', './assets/js/buy.js',
+  './assets/js/history.js', './assets/js/flow.js', './assets/js/fight.js', './assets/js/storyteller.js',
   './assets/js/hydrate.js',
   './assets/js/import-guard.js',
   './assets/js/share-codec.js',

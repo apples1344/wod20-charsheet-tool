@@ -59,9 +59,9 @@ function initMiniHeader(api) {
     if (!root) return;
     const sp = api.getSplat();
     // visibility: once the character's identity block has scrolled under the app bar
-    const idBlock = root.querySelector('.row');
+    const idBlock = document.body.classList.contains('mode-play') ? $('playBar') : root.querySelector('.row');
     const barH = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--app-bar-height'), 10) || 0;
-    const show = idBlock ? idBlock.getBoundingClientRect().bottom < barH : false;
+    const show = idBlock && !document.body.classList.contains('has-next-step') && !document.body.classList.contains('is-fresh') ? idBlock.getBoundingClientRect().bottom < barH : false;
     if (bar.hidden === show) {
       bar.hidden = !show;
       document.body.classList.toggle('has-mini-header', show);
@@ -226,6 +226,7 @@ function initSearch(api) {
     dlg.close();
     if (!item) return;
     const target = item.el;
+    if (!roll) api.reveal(target);
     target.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
     target.classList.remove('search-flash');
     void target.offsetWidth;
@@ -271,6 +272,7 @@ function initRollMenu(api) {
   const TARGET = '.trait-row > .trait-label, .pool-box.rollable-pool .pool-title, .roll-trait-mini-btn';
   let current = null;
   let returnFocus = null;
+  let raise = null;
 
   function openAt(el, x, y) {
     current = el;
@@ -288,6 +290,10 @@ function initRollMenu(api) {
     }
     menu.querySelector('[data-act="spec"]').hidden = !spec;
     if (spec) menu.querySelector('[data-act="spec"]').textContent = `Roll with Specialty (${spec})`;
+    raise = api.raiseOffer(row);
+    const up = menu.querySelector('[data-act="raise"]');
+    up.hidden = !raise;
+    if (raise) up.textContent = raise.text;
     menu.hidden = false;
     const r = menu.getBoundingClientRect();
     menu.style.left = Math.min(x, window.innerWidth - r.width - 8) + 'px';
@@ -353,6 +359,7 @@ function initRollMenu(api) {
     const el = current;
     close(false);
     const act = b.dataset.act;
+    if (act === 'raise') { raise?.run(); return; }
     if (act === 'add') api.addToPool(el);
     else api.rollNow(el, { specialty: act === 'spec', willpower: act === 'wp' });
   });

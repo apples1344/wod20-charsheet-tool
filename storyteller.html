@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Storyteller screen</title>
+  <meta name="description" content="Free, unofficial Storyteller screen for World of Darkness 20th Anniversary Edition: initiative, health and quick characters on one page.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#121212">
+  <link rel="icon" href="./assets/img/icon-192.png">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="stylesheet" href="./assets/css/style.css">
+  <link rel="stylesheet" href="./assets/css/refresh.css">
+  <link rel="stylesheet" href="./assets/css/storyteller.css">
+</head>
+<body data-splat="mortal" class="st-page">
+  <header class="st-bar">
+    <a href="./index.html">&larr; Character sheet</a>
+    <h1>Storyteller screen</h1>
+  </header>
+
+  <main class="st-main">
+    <div class="st-tools">
+      <button type="button" class="btn btn-accent" id="stAddBtn">+ Add someone</button>
+      <button type="button" class="btn" id="stRollBtn">Roll initiative</button>
+      <button type="button" class="btn" id="stNextBtn">Next</button>
+      <span class="st-round" id="stRound" aria-live="polite"></span>
+      <button type="button" class="btn st-clear" id="stClearBtn">Clear all</button>
+    </div>
+    <p class="st-empty" id="stEmpty">Add the players' characters and anyone they might meet. Then press Roll initiative when a fight starts.</p>
+    <ol class="st-list" id="stList"></ol>
+  </main>
+
+  <footer class="st-foot">
+    <p>Portions of the materials are the copyrights and trademarks of Paradox Interactive AB, and are used with permission. All rights reserved. For more information please visit <a href="https://www.worldofdarkness.com" target="_blank" rel="noopener noreferrer">worldofdarkness.com</a>.</p>
+    <p>This is an unofficial fan creation and not official World of Darkness material. Everything here stays in this browser.</p>
+    <img src="./assets/img/dark_pack_logo.png" alt="World of Darkness Dark Pack" width="96" height="96">
+  </footer>
+
+  <dialog id="stAddDialog" class="modal-overlay" aria-labelledby="stAddTitle">
+    <div class="modal-content dialog-list st-add">
+      <h3 id="stAddTitle">Add someone</h3>
+      <h4>Quick character</h4>
+      <div class="st-row">
+        <input type="text" id="stNpcName" maxlength="60" placeholder="Name, e.g. Bouncer" aria-label="Name">
+        <input type="number" id="stNpcCount" min="1" max="10" value="1" aria-label="How many">
+      </div>
+      <div class="st-kinds" id="stKinds"></div>
+      <h4>A player's character</h4>
+      <div id="stRoster" class="st-roster"></div>
+      <label for="stLink">Or paste their share link</label>
+      <div class="st-row">
+        <input type="text" id="stLink" autocomplete="off" placeholder="https://&hellip;">
+        <button type="button" class="btn" id="stLinkBtn">Add</button>
+      </div>
+      <p class="helper-note" id="stLinkNote" role="status"></p>
+      <button type="button" class="btn btn-accent" id="stAddDone">Done</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="./assets/js/storyteller.js"></script>
+</body>
+</html>

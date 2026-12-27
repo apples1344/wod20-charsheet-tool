@@ -621,7 +621,6 @@ body.hints-off .helper-note, body.hints-off .pool-helper { display: none; }
 .xp-form input, .cast-grid input, .cast-grid select {
   background: var(--card-bg); color: var(--text-color); border: 1px solid var(--hairline-strong); border-radius: var(--r-sm); padding: 4px 8px;
 }
-.source-note { font-size: var(--t-12); opacity: .75; text-align: center; margin: 2px 0 8px; }
 
 /* Human types, Numina tools, damage helper */
 .type-hidden { display: none !important; }
@@ -638,7 +637,7 @@ body.hints-off .helper-note, body.hints-off .pool-helper { display: none; }
 .damage-note, .faith-labels { margin: 6px 0; }
 .helper-warn { margin: 6px 0; font-weight: bold; }
 .helper-warn:empty { display: none; }
-@media print { .damage-helper, .numina-helper, #faithHelper, .source-note { display: none !important; } }
+@media print { .damage-helper, .numina-helper, #faithHelper { display: none !important; } }
 
 /* How a roll works, and rolling elsewhere */
 .how-roll, .roll-elsewhere { margin: 8px 0; font-size: var(--t-12); text-align: left; }
@@ -759,7 +758,7 @@ body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }
   }
 
   /* ---------- helpers ---------- */
-  .helper-note, .source-note, .privacy-note { opacity: 1; color: var(--ink-muted); }
+  .helper-note, .privacy-note { opacity: 1; color: var(--ink-muted); }
   .pool-helper, .damage-helper, .numina-helper, #faithHelper, .how-roll, .roll-elsewhere, .cast-grid, .dice-reading { font-size: var(--t-14); }
   .pool-helper, .damage-helper, .numina-helper, #faithHelper { width: 100%; text-align: left; }
   summary { min-height: 28px; }
@@ -876,6 +875,171 @@ body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }
   :is(.quickstart-roles, .quickstart-styles), :is(.quickstart-roles, .quickstart-styles) :is(label, legend, span, strong, small) { text-align: left; }
   dialog:has(.quickstart-roles), dialog:has(.quickstart-roles) :is(h2, h3, p) { text-align: left; }
   body[data-theme="parchment"] .square-box:not(.filled), body[data-theme="parchment"] .health-box { border-color: #8c7d65; }
+}
+/* ---------- 1.14: Play Mode, saved rolls, less clutter (screen only) ---------- */
+@media screen {
+  .row-spare, .btn[hidden] { display: none !important; }
+  .row-blank :is(.roll-trait-mini-btn, .btn-icon-remove) { visibility: hidden; }
+  .dice-roll-btn, .dice-init-btn { font-family: var(--font-sans); }
+  .mage-wheel-title { letter-spacing: 0; }
+  @media (hover: hover) and (pointer: fine) {
+    .trait-flex-row .btn-icon-remove, .sheet-table .btn-icon-remove { opacity: 0; }
+    :is(.trait-flex-row, .sheet-table tr):is(:hover, :focus-within) .btn-icon-remove { opacity: 1; }
+  }
+  .dice-toggle-row:has(#diceWillpowerToggle:not(:checked)) #spendWpBoxBtn { display: none; }
+  .dice-display > .dice-toggle-row { margin-top: 8px; }
+  .play-btn { font-weight: 600; }
+  .play-btn[aria-pressed="true"] { background: var(--accent-color); color: #fff; }
+
+  .saved-rolls-title { margin: 0 0 8px; font: 600 var(--t-14)/1.25 var(--font-sans); }
+  .saved-rolls-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  [data-saved-rolls="play"] .saved-rolls-list { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .saved-roll { display: flex; align-items: center; min-width: 0; background: var(--surface-2); border: 1px solid var(--hairline); border-radius: var(--r-sm); }
+  .saved-roll-go { flex: 1; min-width: 0; min-height: 44px; padding: 4px 12px; border: 0; background: none; color: var(--text-color); text-align: left; cursor: pointer; border-radius: var(--r-sm); }
+  .saved-roll-go strong, .saved-roll-go span { display: block; overflow-wrap: anywhere; line-height: 1.3; }
+  .saved-roll-go strong { font-size: var(--t-14); }
+  .saved-roll-go span { font-size: var(--t-12); color: var(--ink-muted); }
+  .saved-roll-go:hover:not(:disabled) { background: var(--surface-3); }
+  .saved-roll-go:disabled { cursor: not-allowed; }
+  .saved-roll-go:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .saved-rolls-empty { grid-column: 1 / -1; margin: 0; font-size: var(--t-14); color: var(--ink-muted); }
+  .dice-action-row { flex-wrap: wrap; }
+  .save-roll-form { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
+  .save-roll-form[hidden] { display: none; }
+  .save-roll-form label { grid-column: 1 / -1; font-size: var(--t-12); color: var(--ink-muted); }
+  .save-roll-form input { min-width: 0; height: 32px; padding: 0 8px; background: var(--surface-1); color: var(--text-color); border: 1px solid var(--hairline-strong); border-radius: var(--r-sm); font-size: var(--t-14); }
+  .dice-result-header .dice-outcome { flex: 1; }
+  .dice-result-header { gap: 8px; }
+  .full-text-tip { overflow-wrap: anywhere; }
+
+  .play-bar { max-width: var(--sheet-width); margin: 16px auto 0; padding: 16px; background: var(--card-bg); border: 1px solid var(--hairline); border-radius: var(--r-md); }
+  .play-bar[hidden] { display: none; }
+  .play-bar-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .play-bar h2 { margin: 0; font-size: var(--t-22); font-family: var(--font-serif, Georgia, serif); overflow-wrap: anywhere; }
+
+  body.mode-play :is([data-play="hide"], .play-empty, .start-card, .reshare-bar, .splat-context, .sample-context, .context-divider, #shareUrlBtn, #newRosterSlotBtn, #manageRosterBtn, .quick-nav, .pool-helper, .row-blank, .btn-icon-remove.removeDynRowBtn, .removeTraitRowBtn, .removeCombatRowBtn, .removeCustomAbiBtn, .addTraitRowBtn, .addDynRowBtn, .addCombatRowBtn, .addCustomAbiBtn, .numina-helper > select, .term-help) { display: none !important; }
+  body.mode-play:not(.play-traits) [data-play="traits"] { display: none !important; }
+  body.mode-play [data-play="traits"] .trait-row:has(.dots-container[data-val="0"]) { display: none; }
+  body.mode-play .dots-container .dot { cursor: default; }
+  body.mode-play .sheet-wrapper { margin-top: 16px; }
+  body.mode-play .splat-container > .section-title[data-play] { margin-top: 0; }
+  body.mode-play .splat-container > .row[data-play="traits"] { margin-bottom: 20px; }
+  body.mode-play .play-pools > .col { gap: 0; }
+  body.mode-play .play-pools .pool-box + .pool-box[data-play="show"] { margin-top: 12px; }
+}
+@media screen and (min-width: 769px) and (max-width: 1263px) { .play-bar { margin-left: 16px; margin-right: 104px; } }
+@media screen and (max-width: 768px) { body.mode-play .floating-dock { right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); padding: 4px 8px; background: var(--card-bg); border: 1px solid var(--hairline-strong); border-radius: var(--r-md); box-shadow: var(--shadow-1); } .play-bar { margin: 8px; padding: 12px; } .save-roll-form input { height: 44px; font-size: var(--t-16); } }
+
+/* ---------- 1.15: easy first, powerful second (screen only) ---------- */
+@media screen {
+  /* a first visit shows the start choices and nothing else */
+  body.is-fresh :is(.app-bar-bottom, .sheet-wrapper, .floating-dock, .quick-nav, .mini-header, .play-bar, .next-step, #playModeBtn, #searchBtn, #shareUrlBtn, #undoDotBtn, .start-card-close, #startCardNever, #autosaveIndicator) { display: none !important; }
+  body.is-fresh .start-card { margin-top: 32px; }
+  .start-step { margin: 12px 0 8px; font-weight: 600; font-size: var(--t-14); }
+  .start-lines { display: flex; flex-wrap: wrap; gap: 8px; }
+  .start-lines .btn { min-height: 40px; }
+  .start-lines .btn[aria-pressed="true"], body[data-theme="parchment"] .start-lines .btn[aria-pressed="true"] { background: var(--accent-color); color: #fff; }
+  .start-samples { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 12px; }
+  .start-samples[hidden] { display: none; }
+  .start-card-foot { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+
+  .next-step { position: sticky; top: var(--app-bar-height, 56px); z-index: 900; display: flex; align-items: center; gap: 8px; max-width: var(--sheet-width); margin: 12px auto 0; padding: 8px 12px 8px 16px;
+    background: var(--card-bg); border: 1px solid var(--accent-border); border-radius: var(--r-md); box-shadow: var(--shadow-1); font-size: var(--t-14); }
+  .next-step[hidden] { display: none; }
+  .next-step > span { flex: 1; }
+
+  .dropdown-menu { min-width: 200px; }
+  a.dropdown-item { text-decoration: none; }
+  .modal-content.dialog-list { display: grid; gap: 8px; width: 100%; max-width: 420px; text-align: left; }
+  .modal-content.dialog-list h3 { margin: 0 0 4px; }
+  .modal-content.dialog-list h4, .xp-box h4 { margin: 12px 0 0; font: 600 var(--t-14)/1.3 var(--font-sans); }
+  .modal-content.dialog-list p { margin: 0; }
+  .dialog-item { display: flex; justify-content: flex-start; gap: 12px; width: 100%; height: auto; min-height: 44px; border-radius: var(--r-sm); text-align: left; }
+  .dialog-item .hotkey { margin-left: auto; font-size: var(--t-12); }
+  .btn.text-danger { color: #ff8f8f; }
+  body[data-theme="parchment"] .btn.text-danger { color: #a32222; }
+  .version-list { display: grid; gap: 4px; max-height: 220px; overflow: auto; }
+  .version-list > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: var(--t-14); }
+
+  .fold-btn { display: none; }
+  .dropdown-item[hidden] { display: none; }
+  .modal-content h3 { font-size: var(--t-18); }
+  .toast:not(:nth-last-child(-n + 2)) { display: none; }
+  /* a tall window starts at its title instead of being centred off the top */
+  dialog.modal-overlay[open] { align-items: flex-start; overflow: auto; }
+  dialog.modal-overlay > .modal-content { margin: auto; max-height: none; }
+  #diceMoreBtn { display: none; }
+  .roll-next { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; padding: 8px 12px; background: var(--surface-2); border-radius: var(--r-sm); font-size: var(--t-14); }
+  .roll-next[hidden] { display: none; }
+  .roll-next p { flex: 1 1 160px; margin: 0; }
+  .die-badge.die-nightmare { outline: 2px dashed var(--ink-muted); outline-offset: 2px; }
+
+  .pool-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; justify-content: flex-start; }
+  .moon-pick { height: 28px; padding: 0 8px; font-size: var(--t-12); background: var(--surface-2); color: var(--text-color); border: 1px solid var(--hairline-strong); border-radius: var(--r-sm); }
+  .combat-table .td-action { width: auto; white-space: nowrap; text-align: right; }
+  .combat-table th:last-child { width: 104px !important; }
+  .combat-table td:has(.attack-btn) { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+
+  .modal-content.card-box { display: grid; gap: 12px; width: 100%; max-width: 480px; text-align: left; }
+  .modal-content.card-box h3 { margin: 0; }
+  .modal-content.card-box p { margin: 0; }
+  .power-card { padding: 12px; background: var(--surface-2); border-radius: var(--r-sm); }
+  .power-card-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+  .power-card-head span { font-size: var(--t-12); color: var(--ink-muted); }
+  .modal-content .power-card-notes { margin-top: 8px; color: var(--text-color); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .power-card-acts, .card-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .card-form { display: grid; gap: 12px; }
+  .card-form label { display: grid; gap: 4px; font-size: var(--t-12); color: var(--ink-muted); min-width: 0; }
+  .card-form :is(input, select, textarea), .xp-shop input { width: 100%; min-width: 0; min-height: 36px; padding: 4px 8px; font-size: var(--t-14); background: var(--surface-1); color: var(--text-color); border: 1px solid var(--hairline-strong); border-radius: var(--r-sm); }
+  .card-form select option { background: var(--card-bg); }
+  .card-form fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; border: 0; }
+  .card-form legend { margin-bottom: 4px; font-weight: 600; font-size: var(--t-14); }
+
+  .xp-shop { display: grid; gap: 8px; }
+  .xp-buy { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow: auto; }
+  .xp-buy li { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: var(--t-14); }
+  .xp-buy li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+}
+@media screen and (min-width: 769px) and (max-width: 1263px) { .next-step { margin-left: 16px; margin-right: 104px; } }
+@media screen and (max-width: 768px) {
+  .next-step { margin: 8px; }
+  .start-samples { grid-template-columns: 1fr; }
+
+  /* folding sections: the whole heading is the button */
+  .fold-head { position: relative; padding-right: 44px; }
+  .fold-head .term-help { position: relative; z-index: 1; }
+  .fold-btn { display: block; position: absolute; inset: 0; width: 100%; min-height: 44px; border: 0; background: none; cursor: pointer; }
+  .fold-btn::after { content: ""; position: absolute; right: 8px; top: 50%; width: 10px; height: 10px; border: solid var(--ink-muted); border-width: 0 2px 2px 0; transform: translateY(-75%) rotate(45deg); }
+  .fold-btn[aria-expanded="false"]::after { transform: translateY(-50%) rotate(-45deg); }
+  .fold-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  body:not(.mode-play) .folded-away { display: none !important; }
+
+  /* the roll bar: what you are rolling, the difficulty, Roll, and the answer */
+  .dice-panel.mini { left: 8px; right: 8px; width: auto; padding: 0; }
+  .dice-panel.mini .dice-body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding: 8px 12px; }
+  .dice-panel.mini :is([data-saved-rolls], .dice-toggles, #rollInitiativeBtn, #saveRollBtn, .save-roll-form, .roll-help, .dice-history-wrap, .diff-presets, #diceEffectiveNote, .dice3d-canvas, .dice-reading, .dice-legend, #copyLastRollBtn, #rollAgainBtn) { display: none !important; }
+  .dice-panel.mini .dice-control-group:first-child { display: none; }
+  .dice-panel.mini .guide-header { position: absolute; top: 4px; right: 4px; padding: 0; border: 0; background: none; z-index: 1; }
+  .dice-panel.mini .guide-header h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .dice-panel.mini .dice-trait-bar { grid-column: 1 / -1; padding: 4px 40px 4px 0; border: 0; background: none; min-height: 36px; }
+  .dice-panel.mini #clearDiceTraitsBtn { display: none !important; }
+  .dice-panel.mini .dice-controls-grid { display: block; margin: 0; }
+  .dice-panel.mini .dice-control-group { display: flex; flex-direction: row; justify-content: space-between; align-items: center; gap: 8px; padding: 0; border: 0; background: none; }
+  .dice-panel.mini .dice-stepper { gap: 4px; }
+  .dice-panel.mini .dice-num-input { width: 32px; padding: 0; text-align: center; }
+  .dice-panel.mini .dice-step-btn { width: 36px; }
+  .dice-panel.mini #diceMoreBtn { display: inline-flex; order: 2; padding: 0 12px; }
+  .dice-panel.mini .dice-action-row { grid-column: 1 / -1; display: flex; flex-wrap: nowrap; gap: 8px; margin: 0; }
+  .dice-panel.mini .dice-roll-btn { flex: 1; }
+  .dice-panel.mini .dice-result-card { grid-column: 1 / -1; margin: 0; padding: 8px 0 0; border: 0; border-top: 1px solid var(--hairline); border-radius: 0; background: none; order: -1; }
+  .dice-panel.mini .dice-trait-bar { order: -2; }
+  .dice-panel.mini .dice-tray { justify-content: flex-start; }
+  body.dice-open .toast-container { bottom: auto !important; top: 96px; }
+}
+
+@media screen and (max-width: 768px) {
+  .start-card-never { min-height: 44px; }
+  .app-bar .quick-nav .quick-nav-btn { min-height: 44px; }
 }
 /* Paper keeps the exact sizes it had before the screen design was unified. */
 @media print {

@@ -41,6 +41,7 @@ export function explainRoll(r) {
   out.push(`Difficulty ${difficulty}: each die showing ${difficulty === 10 ? '10' : `${difficulty} or more`} is a success.${r.why ? ` ${r.why}` : ''}`);
   if (r.specialty) out.push('Specialty: each 10 counts as 2 successes.');
   out.push('Each 1 cancels one success.');
+  if (r.noBotch) { out.push('This kind of roll can fail but never botch.'); return out; }
   out.push(r.willpower
     ? 'Willpower: add 1 success at the end. Nothing cancels it, so you can\'t botch.'
     : 'No die reached the difficulty and a 1 is showing? That is a botch.');

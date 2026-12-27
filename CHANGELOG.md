@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.15.0
+
+Easier:
+
+- A first visit shows only the start choices: pick a game, then Quick Start, a ready-made character or a blank sheet.
+- One line says what to do next while you make a character, and takes you there. The Guide no longer opens by itself.
+- Phones: tapping traits opens a small roll bar with the difficulty, Roll and the answer. Options opens the full roller. Tap a heading to fold a section.
+- The menu is five entries. Settings and Backup have their own windows.
+
+More powerful, each on the thing it belongs to:
+
+- Attack on every weapon: rolls to hit, then offers the damage roll. Soak offers to mark what gets through.
+- Use on every power: your own cards with notes, page, cost and roll. Rotes for Mage. Kept on the device and in backups, never in share links.
+- Blood: wake, heal, resist frenzy. Rage: moonrise, Rage roll, extra action. Mage: cast, backlash, Paradox from castings. Changeling: Nightmare dice.
+- Spend XP lists what you can afford, raises the dot and writes the log. Also in the menu on a trait.
+- Earlier versions of each character, one per session, under Backup and files.
+- Storyteller screen: initiative, health and quick characters, with players added from share links.
+
+Fixed: tall windows were cut off at the top on phones.
+
+## 1.14.0
+
+- Play Mode: shows Health, the line's pools, weapons and your saved rolls, with dots locked. "Show traits" adds the rated Attributes, Abilities and powers.
+- Saved rolls: name a roll and tap it later. It uses your current dots and wounds. Kept on the device and in backup and JSON files, never in share links.
+- Roll again: repeats the last roll or Initiative with the same settings.
+- A field too narrow for its text shows all of it when you tap or point at it.
+- Less clutter: one blank row instead of many (+ Add shows the next), Blood Pool shows only the boxes your Generation can hold, and seldom-used buttons stay out of the way.
+- Corrected against the books: werewolf claws are Strength +1 (W20), sample Legacies, Archetypes and one Flaw, the Health note (penalties do not add up), Mage's Willpower counter was on Arete.
+- Added: shapeshifting and Perception difficulties by form, highest rating by Generation, Totem and double-cost Background XP, nine Glossary terms.
+
 ## 1.13.0
 
 - One look for the whole site: six text sizes (none under 12px), four corner styles, five gaps, two fonts, one heading style and one button family.

@@ -10,6 +10,8 @@ import {
   HUMAN_TYPES, humanType, PATHS, PHENOMENA, FAITH_LABELS, FAITH_START_MAX, faithDots, faithRoll, pathRoll, psychicRoll, psychicCap
 } from './human.js';
 import { howBox } from './explain-ui.js';
+import { afterCasting } from './actions.js';
+import { purchases } from './buy.js';
 
 let api; // { splat, capture, applyDots, setDice, changed, toast }
 
@@ -23,8 +25,53 @@ const byId = (id) => document.getElementById(id);
 /* ---------- XP log ---------- */
 
 let xpDialog;
+let lastBuy = null; // { sp, id, from, entry } so one purchase can be taken back
 
-function openXpLog(sp) {
+/** What is left in the XP log of the sheet on screen. */
+const xpLeft = (sp) => xpTotals(parseXpLog(byId(`${sp}_xplog`)?.value)).left;
+
+function buy(sp, p, price) {
+  const store = byId(`${sp}_xplog`);
+  const list = parseXpLog(store.value);
+  if (list.length >= XP_LOG_MAX) { api.toast('The log is full. Remove an old entry first.'); return; }
+  const entry = ['-', price.xp, `${p.name} ${p.from} to ${p.to}`.slice(0, 60)];
+  list.push(entry);
+  saveXp(sp, list);
+  api.setDot(p.id, p.to);
+  lastBuy = { sp, id: p.id, from: p.from, entry: JSON.stringify(entry) };
+  api.toast(`${p.name} is now ${p.to}. ${price.xp} XP spent.`);
+}
+
+function undoBuy() {
+  const { sp, id, from, entry } = lastBuy;
+  const list = parseXpLog(byId(`${sp}_xplog`).value);
+  const at = list.map(e => JSON.stringify(e)).lastIndexOf(entry);
+  if (at >= 0) list.splice(at, 1);
+  saveXp(sp, list);
+  api.setDot(id, from);
+  lastBuy = null;
+}
+
+function saveXp(sp, list) {
+  byId(`${sp}_xplog`).value = JSON.stringify(list);
+  const field = byId(`${sp}_exp_val`);
+  const tot = xpTotals(list);
+  if (field) field.value = list.length ? `${tot.left} left (${tot.earned} earned)` : '';
+  api.changed();
+}
+
+/** "Raise to 3 for 4 XP", for the menu on a trait. Null when it can't be afforded. */
+export function raiseOffer(id) {
+  const sp = api.splat();
+  const left = xpLeft(sp);
+  if (left <= 0) return null;
+  const p = purchases(api.capture(), api.traits()).find(x => x.id === id);
+  const price = p?.prices.find(x => x.xp <= left);
+  if (!price || p.prices.length > 1) return p && price ? { text: `Raise to ${p.to}\u2026`, run: () => openXpLog(sp, p.name) } : null;
+  return { text: `Raise to ${p.to} for ${price.xp} XP`, run: () => buy(sp, p, price) };
+}
+
+function openXpLog(sp, find = '') {
   const store = byId(`${sp}_xplog`);
   if (!xpDialog) {
     xpDialog = el('dialog', { className: 'modal-overlay xp-dialog no-print' });
@@ -34,14 +81,7 @@ function openXpLog(sp) {
   const draw = () => {
     const list = parseXpLog(store.value);
     const t = xpTotals(list);
-    const save = () => {
-      store.value = JSON.stringify(list);
-      const field = byId(`${sp}_exp_val`);
-      const tot = xpTotals(list);
-      if (field) field.value = list.length ? `${tot.left} left (${tot.earned} earned)` : '';
-      api.changed();
-      draw();
-    };
+    const save = () => { saveXp(sp, list); draw(); };
     const amount = el('input', { type: 'number', min: 1, max: 999, value: 1, className: 'xp-amount' });
     amount.setAttribute('aria-label', 'XP amount');
     const what = el('input', { type: 'text', maxLength: 60, placeholder: 'What for? e.g. Session 3, Brawl 2 to 3', className: 'xp-what' });
@@ -58,10 +98,26 @@ function openXpLog(sp) {
       del.setAttribute('aria-label', `Remove entry ${i + 1}`);
       return el('li', {}, el('b', { textContent: `${e[0] === '+' ? '+' : '−'}${e[1]}` }), el('span', { textContent: e[2] || (e[0] === '+' ? 'Earned' : 'Spent') }), del);
     }).reverse();
+    const shop = el('div', { className: 'xp-shop' });
+    if (t.left > 0) {
+      const all = purchases(api.capture(), api.traits()).filter(p => p.prices.some(x => x.xp <= t.left));
+      const search = el('input', { type: 'text', value: find, placeholder: `Find among ${all.length} you can afford` });
+      search.setAttribute('aria-label', 'Find a trait to raise');
+      const rowsOf = () => all.filter(p => p.name.toLowerCase().includes(search.value.trim().toLowerCase())).map(p => el('li', {},
+        el('span', { textContent: `${p.name} ${p.from} \u2192 ${p.to}` }),
+        ...p.prices.map(x => el('button', { type: 'button', className: 'btn btn-sm', disabled: x.xp > t.left, textContent: `${x.label ? `${x.label}: ` : ''}${x.xp} XP`, onclick: () => { find = ''; buy(sp, p, x); draw(); } }))));
+      const ul = el('ul', { className: 'xp-buy' }, ...rowsOf());
+      search.addEventListener('input', () => ul.replaceChildren(...rowsOf()));
+      shop.append(el('h4', { textContent: 'You can afford' }), search, ul);
+      if (sp === 'werewolf') shop.append(el('p', { className: 'helper-note', textContent: 'A new Gift costs its level \u00d7 3, or \u00d7 5 outside your breed, auspice and tribe. Log it below.' }));
+    }
+    if (lastBuy?.sp === sp) shop.append(el('button', { type: 'button', className: 'btn btn-sm', textContent: 'Undo the last purchase', onclick: () => { undoBuy(); draw(); } }));
     xpDialog.replaceChildren(el('div', { className: 'modal-content xp-box' },
-      el('h3', { textContent: 'XP log' }),
+      el('h3', { textContent: 'XP' }),
       el('p', { className: 'xp-total', textContent: `Earned ${t.earned} · Spent ${t.spent} · Left ${t.left}` }),
-      el('p', { className: 'helper-note', textContent: 'Add XP when your Storyteller awards it, and log each purchase. The Guide lists what things cost.' }),
+      ...(t.earned ? [] : [el('p', { className: 'helper-note', textContent: 'Add the XP your Storyteller gives you. What you can afford then shows up here.' })]),
+      shop,
+      el('h4', { textContent: 'Log' }),
       el('div', { className: 'xp-form' }, amount, what,
         el('button', { type: 'button', className: 'btn', textContent: '+ Earned', onclick: add('+') }),
         el('button', { type: 'button', className: 'btn', textContent: '− Spent', onclick: add('-') })),
@@ -118,7 +174,7 @@ function bindCasting() {
   root.addEventListener('toggle', show);
   byId('castRollBtn').addEventListener('click', () => {
     const r = read();
-    api.setDice(r.pool, r.difficulty, 'Magick (Arete)', { wounds: false, ...about(r) });
+    api.setDice(r.pool, r.difficulty, 'Magick (Arete)', { wounds: false, ...about(r), after: afterCasting(kind.value, byId('castSphere').value) });
   });
 }
 
@@ -347,7 +403,7 @@ function drawDamage(st) {
   type.addEventListener('change', () => { ui.type = type.value; refresh(); });
 
   const kids = [el('summary', { textContent: 'Damage and healing' }),
-    el('div', { className: 'cast-grid' }, field('Damage taken', amount), field('Kind', type), field('Soak successes', soaked))];
+    el('div', { className: 'cast-grid' }, field('Damage taken', amount), field('Kind', type), field('Soaked (if rolled elsewhere)', soaked))];
   if (SOAK_SPECIAL[sp]) {
     const tick = el('input', { type: 'checkbox', checked: ui.special });
     tick.addEventListener('change', () => { ui.special = tick.checked; if (sp === 'werewolf' && tick.checked) ui.type = 'aggravated'; refresh(); });
@@ -355,18 +411,23 @@ function drawDamage(st) {
   }
   kids.push(el('p', { className: 'cast-result', textContent: soak.pool ? `Soak: ${soak.parts.join(' + ')} = ${soak.pool} ${soak.pool === 1 ? 'die' : 'dice'}, difficulty ${soak.difficulty}.` : 'No soak roll against this.' }));
   if (soak.note) kids.push(el('p', { className: 'damage-note', textContent: soak.note }));
-  if (soak.pool) {
-    const about = { parts: soak.parts.map(t => [t.replace(/ \d+$/, ''), Number(t.match(/\d+$/)[0])]), why: 'Each success removes one level of damage.' };
-    kids.push(button('1. Roll soak', () => api.setDice(soak.pool, soak.difficulty, 'Soak', { wounds: false, ...about })), howBox(`soak-${sp}`, { ...soak, ...about, noWounds: true }));
-  }
-  kids.push(button(soak.pool ? '2. Mark damage' : 'Mark damage', () => {
-    const n = damageAfterSoak(sp, ui.type, ui.amount, soak.pool ? ui.soaked : 0);
-    const r = markDamage(sp, track, ui.type, n);
+  const mark = (soaked) => {
+    const n = damageAfterSoak(sp, ui.type, ui.amount, soaked);
+    const r = markDamage(sp, trackIds(sp, chimerical).map(id => api.capture().health[id] || 'empty'), ui.type, n);
     setTrack(r.boxes);
     ui.soaked = 0;
     api.toast(`${n ? `${n} ${DAMAGE_TYPES[ui.type].toLowerCase()} marked` : 'Nothing gets through'}${r.status && n ? `. ${r.status}` : ''}`);
     refresh();
-  }, 'btn btn-sm btn-accent'));
+  };
+  if (soak.pool) {
+    const about = { parts: soak.parts.map(t => [t.replace(/ \d+$/, ''), Number(t.match(/\d+$/)[0])]), why: 'Each success removes one level of damage.' };
+    kids.push(button('Roll soak', () => api.rollPool(soak.pool, soak.difficulty, 'Soak', { ...about, noBotch: true, after: (res) => {
+      const got = Math.max(0, res.netSuccesses);
+      const left = damageAfterSoak(sp, ui.type, ui.amount, got);
+      return left ? { text: `You soak ${got}.`, label: `Mark ${left} ${DAMAGE_TYPES[ui.type].toLowerCase()}`, run: () => mark(got) } : { text: 'You soak all of it.' };
+    } }), 'btn btn-sm btn-accent'), howBox(`soak-${sp}`, { ...soak, ...about, noWounds: true }));
+  }
+  kids.push(button(soak.pool ? 'Mark without rolling' : 'Mark damage', () => mark(soak.pool ? ui.soaked : 0)));
   const heal = nextHealing(sp, track, { chimerical, human: healsLikeHuman(st) });
   if (heal) {
     kids.push(el('p', { className: 'damage-note', textContent: `Next to heal: ${heal.level} (${heal.type}). Takes ${heal.time} (${heal.page}).` }),

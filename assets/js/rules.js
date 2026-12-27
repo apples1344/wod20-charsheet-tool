@@ -128,7 +128,7 @@ export const SPLAT_RULES = {
         "current"
       ]
     ],
-    "xpNote": "True Faith has no XP price: the Storyteller awards it (Hunters Hunted II p.83). Numina and ritual prices follow M20 Sorcerer p.105. For a Sorcerer or Psychic, pick that Human type to see their own creation rules.",
+    "xpNote": "True Faith has no XP price: the Storyteller awards it (Hunters Hunted II p.83). Numina and ritual prices follow M20 Sorcerer p.105. For a Sorcerer or Psychic, pick that Human type to see their own creation rules. Sources for the Human sheet: the 20th Anniversary core rulebooks, Hunters Hunted II and M20 Sorcerer.",
     "specialties": "Attributes and Abilities rated 4+ gain a Specialty."
   },
 "mortal_numina": {
@@ -203,6 +203,10 @@ export const SPLAT_RULES = {
       [
         "Blood Pool",
         "13th Gen starts with Max 10, Spend 1/turn (adjusted by Generation Background)."
+      ],
+      [
+        "Highest rating",
+        "5 dots down to 8th Generation, then 6 (7th), 7 (6th), 8 (5th) and 9 (4th). Willpower and Humanity / Path go to 10 for everyone."
       ]
     ],
     "freebieTitle": "Freebie Point Costs (15 pts)",
@@ -278,7 +282,7 @@ export const SPLAT_RULES = {
         "current"
       ]
     ],
-    "xpNote": "Note: Caitiff have no Clan Disciplines and pay current &times; 6 for any Discipline.",
+    "xpNote": "Caitiff have no Clan Disciplines and pay current &times; 6 for any Discipline. Raising a Virtue with XP does not raise Humanity, Path or Willpower (V20 p.124).",
     "specialties": "Attributes and Abilities rated 4+ gain a Specialty."
   },
   "werewolf": {
@@ -388,6 +392,10 @@ export const SPLAT_RULES = {
       [
         "Willpower",
         "current"
+      ],
+      [
+        "Totem Background",
+        "2 per point"
       ]
     ],
     "specialties": "Attributes and Abilities rated 4+ gain a Specialty."
@@ -498,7 +506,7 @@ export const SPLAT_RULES = {
       ],
       [
         "Background (ST approval)",
-        "current &times; 3"
+        "current &times; 3 (&times; 6 for double-cost ones)"
       ],
       [
         "Willpower",
@@ -745,22 +753,22 @@ export const WEREWOLF_FORMS = {
   glabro: {
     label: 'Glabro',
     str: 2, dex: 0, sta: 2, man: -2, app: -1,
-    summary: 'Str +2 · Sta +2 · Man -2 · App -1'
+    summary: 'Str +2 · Sta +2 · Man -2 · App -1 · Shift diff. 7'
   },
   crinos: {
     label: 'Crinos',
     str: 4, dex: 1, sta: 3, man: 'zero', app: 'zero',
-    summary: 'Str +4 · Dex +1 · Sta +3 · Man 0 · App 0 · Claws Str+2 Agg / Bite Str+1 Agg'
+    summary: 'Str +4 · Dex +1 · Sta +3 · Man 0 · App 0 · Claws, Bite Str+1 Agg · Shift diff. 6'
   },
   hispo: {
     label: 'Hispo',
     str: 3, dex: 2, sta: 3, man: 'zero', app: 0,
-    summary: 'Str +3 · Dex +2 · Sta +3 · Man 0 · Bite Str+2 Agg / Claws Str+1 Agg'
+    summary: 'Str +3 · Dex +2 · Sta +3 · Man 0 · Bite Str+2, Claws Str+1 Agg · Perception diff. -1 · Shift diff. 7'
   },
   lupus: {
     label: 'Lupus',
     str: 1, dex: 2, sta: 2, man: 'zero', app: 0,
-    summary: 'Str +1 · Dex +2 · Sta +2 · Man 0 · Bite Str+1 Agg'
+    summary: 'Str +1 · Dex +2 · Sta +2 · Man 0 · Bite Str+1 Agg · Perception diff. -2 · Shift diff. 6'
   }
 };
 

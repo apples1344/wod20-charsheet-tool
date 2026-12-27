@@ -2,6 +2,8 @@
 // This does not judge game rules; it only rejects files that are malformed, oversized,
 // or carry fields the sheet would never write.
 import { V3_SPLATS, V3_WEREWOLF_FORMS } from './share-codec.js';
+import { cleanRolls } from './saved-rolls.js';
+import { cleanCards } from './power-cards.js';
 
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 export const MAX_ROSTER_SLOTS = 200;
@@ -81,12 +83,15 @@ export function sanitizeImport(parsed) {
   if (parsed.type === 'wod20_roster_backup') {
     if (!Array.isArray(parsed.roster)) return { kind: 'invalid', reason: 'Backup has no roster' };
     const slots = parsed.roster.slice(0, MAX_ROSTER_SLOTS);
-    const states = slots.map(s => (isPlainObject(s) ? sanitizeState(s.state) : null)).filter(Boolean);
+    const good = slots.map(s => [isPlainObject(s) ? sanitizeState(s.state) : null, s]).filter(([st]) => st);
+    const states = good.map(([st]) => st);
+    const rolls = good.map(([st, s]) => cleanRolls(s.rolls, st.splat));
+    const cards = good.map(([st, s]) => cleanCards(s.cards, st.splat));
     if (!states.length) return { kind: 'invalid', reason: 'No valid character slots in backup' };
-    return { kind: 'roster', states, skipped: parsed.roster.length - states.length };
+    return { kind: 'roster', states, rolls, cards, skipped: parsed.roster.length - states.length };
   }
   const state = sanitizeState(parsed);
-  return state ? { kind: 'single', state } : { kind: 'invalid', reason: 'Unknown or missing game line' };
+  return state ? { kind: 'single', state, rolls: cleanRolls(parsed.savedRolls, state.splat), cards: cleanCards(parsed.powerCards, state.splat) } : { kind: 'invalid', reason: 'Unknown or missing game line' };
 }
 
 /**
