@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.15.1
+
+- The next-step line counts each group: "Physical: 1 more, Social: done, Mental: done". It flags a group with too many dots, and Show me goes to the group that still needs some.
+- Starting values is open only while you make a character. Otherwise it is folded, and it goes away once the numbers are on the sheet.
+- Fixed: after sharing, editing and refreshing, the sheet showed the older shared version.
+- Fixed: a share link pasted into a tab that already had the site open did nothing.
+- Fixed: damaged saved data could be overwritten by the next save. It is now set aside, and one bad entry no longer stops the site.
+- Fixed: the dice boxes accept only numbers that can be rolled, and an empty pool says "No dice to roll" instead of "Failure".
+- Fixed: a blocked clipboard now says so. Tapping Show me twice keeps the highlight.
+- Wraith: the next-step line explains how a row is counted as a Fetter.
+
 ## 1.15.0
 
 Easier:

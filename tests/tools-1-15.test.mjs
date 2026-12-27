@@ -135,3 +135,20 @@ test('one next step at a time, and none on finished samples', () => {
   assert.equal(nextStep(computeCreation(blank)).target, 'Attributes');
   for (const k of ['vampire_brujah', 'mage_archmage']) assert.equal(nextStep(computeCreation(SAMPLE_CHARACTERS[k])), null, k);
 });
+
+test('the next step names the group that still needs dots', () => {
+  const at = (p, s, m) => ({ splat: 'vampire', inputs: {}, health: {}, dots: Object.fromEntries([['str', p[0]], ['dex', p[1]], ['sta', p[2]], ['cha', s[0]], ['man', s[1]], ['app', s[2]], ['per', m[0]], ['int', m[1]], ['wit', m[2]]].map(([k, v]) => [`vampire_attr_${k}`, v])) });
+  const notes = (st) => nextStep(computeCreation(st)).parts.map(x => `${x.name} ${x.note}`);
+  assert.deepEqual(notes(at([3, 1, 1], [1, 1, 1], [1, 1, 1])), ['Physical 5 more', 'Social 5 more', 'Mental 3 more']);
+  const last = at([4, 4, 1], [1, 4, 1], [1, 4, 3]);
+  assert.deepEqual(notes(last), ['Physical 1 more', 'Social done', 'Mental done']);
+  assert.equal(nextStep(computeCreation(last)).group, 'Physical');
+  assert.deepEqual(notes(at([4, 4, 1], [2, 4, 1], [1, 4, 3])), ['Physical 1 more', 'Social 1 too many', 'Mental done']);
+  assert.equal(nextStep(computeCreation(at([4, 4, 2], [1, 4, 1], [1, 4, 3]))).target, 'Abilities');
+});
+
+test('an empty dice pool is not called a failure', async () => {
+  const { resolveRoll } = await import('../assets/js/dice.js');
+  assert.equal(resolveRoll({ pool: 0, difficulty: 6 }).outcomeLabel, 'No dice to roll');
+  assert.match(resolveRoll({ pool: 0, difficulty: 6, willpower: true }).outcomeLabel, /1 Success/);
+});

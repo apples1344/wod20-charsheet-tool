@@ -65,6 +65,9 @@ const guided = () => get(GUIDED_KEY, []);
 export function startGuiding(id) { if (id) set(GUIDED_KEY, [...new Set([...guided(), id])].slice(-50)); }
 const stopGuiding = (id) => set(GUIDED_KEY, guided().filter(x => x !== id));
 
+/** True while the next-step line is still walking this character through creation. */
+export const creating = () => Boolean(api) && guided().includes(api.slot()) && Boolean(api.next());
+
 let step = null;
 export function drawNextStep() {
   const bar = byId('nextStep');
@@ -73,7 +76,13 @@ export function drawNextStep() {
   const show = Boolean(step);
   bar.hidden = !show;
   document.body.classList.toggle('has-next-step', show);
-  if (show && byId('nextStepText').textContent !== step.text) byId('nextStepText').textContent = step.text;
+  const text = byId('nextStepText');
+  if (!show || text.dataset.said === step.text) return;
+  text.dataset.said = step.text;
+  const span = (cls, t) => Object.assign(document.createElement('span'), { className: cls, textContent: t });
+  text.parentElement.classList.toggle('has-parts', step.parts.length > 0);
+  if (!step.parts.length) { text.replaceChildren(step.lead || step.text, ' ', span('next-tail', step.tail || '')); return; }
+  text.replaceChildren(span('next-lead', step.lead), ' ', ...step.parts.flatMap(p => { const chip = span(`next-part is-${p.state}`, p.name); chip.append(span('next-note', `: ${p.note}`)); return [chip, ' ']; }), span('next-tail', step.tail));
 }
 
 /* ---------- windows ---------- */

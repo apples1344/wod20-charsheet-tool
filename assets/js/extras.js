@@ -12,6 +12,8 @@ import {
 import { howBox } from './explain-ui.js';
 import { afterCasting } from './actions.js';
 import { purchases } from './buy.js';
+import { creating } from './flow.js';
+import { computeCreation } from './creation.js';
 
 let api; // { splat, capture, applyDots, setDice, changed, toast }
 
@@ -130,17 +132,25 @@ function openXpLog(sp, find = '') {
 
 /* ---------- starting pools ---------- */
 
+let poolsShownFor = '';
+
+/** Open while a character is being made, folded otherwise, and gone once the numbers are on the sheet. */
 function drawPoolHelper(sp) {
   const box = byId(`${sp}_pool_helper`);
   if (!box) return;
-  const info = startingPools(api.capture());
-  if (!info) return box.replaceChildren();
+  const state = api.capture();
+  const info = startingPools(state);
+  const set = info && !info.missing.length && info.options.some(o => Object.keys(o.dots).filter(id => id.endsWith('_dots')).every(id => (Number(state.dots?.[id]) || 0) >= o.dots[id]));
+  box.hidden = !info || set || Boolean(computeCreation(state)?.xp?.beyond);
+  if (box.hidden) return box.replaceChildren();
+  const making = creating();
+  if (poolsShownFor !== `${sp}${making}`) { poolsShownFor = `${sp}${making}`; box.open = making; }
   const kids = [el('p', { className: 'helper-note', textContent: info.note })];
   if (info.missing.length) kids.push(el('p', { className: 'helper-note', textContent: `Fill in ${info.missing.join(', ')} to get your starting numbers.` }));
   info.options.forEach(o => {
     kids.push(el('button', {
       type: 'button', className: 'btn btn-sm', textContent: `Set ${o.label}`,
-      onclick: () => { api.applyDots(o.dots); api.toast('Starting values set. Undo by clicking the dots.'); }
+      onclick: () => { api.applyDots(o.dots); api.toast(/then (mark .*)$/.test(o.label) ? `Willpower set. Now ${o.label.match(/then (mark .*)$/)[1]}.` : 'Starting values set. Undo by clicking the dots.'); }
     }));
   });
   box.replaceChildren(el('summary', { textContent: 'Starting values' }), ...kids);

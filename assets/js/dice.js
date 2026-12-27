@@ -52,6 +52,8 @@ export function resolveRoll({ pool, difficulty, specialty = false, willpower = f
   if (isBotch) {
     outcomeLabel = `BOTCH! (${ones} ${ones === 1 ? 'One' : 'Ones'})`;
     outcomeClass = 'outcome-botch';
+  } else if (effectivePool === 0 && !willpower) {
+    outcomeLabel = 'No dice to roll';
   } else if (netSuccesses <= 0) {
     outcomeLabel = `Failure (${Math.max(0, netSuccesses)} Net Successes)`;
   } else {

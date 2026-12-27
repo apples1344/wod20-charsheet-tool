@@ -1,7 +1,7 @@
 import { SAMPLE_CHARACTERS, SAMPLE_TIERS } from './sampleCharacters.js';
 import { preparePrintMirrors, clearPrintMirrors } from './print-prep.js';
 import { buildQuickStart, QUICK_ROLES, QUICK_STYLES } from './quickstart.js';
-import { WEREWOLF_FORMS, WOUND_LEVELS, HEALTH_PENALTIES, VAMPIRE_GENERATION } from './rules.js';
+import { DICE_RULES, WEREWOLF_FORMS, WOUND_LEVELS, HEALTH_PENALTIES, VAMPIRE_GENERATION } from './rules.js';
 import { computeCreation, nextStepText, nextStep, KNOWLEDGE_WITH_SKILL_ID } from './creation.js';
 import { SPLAT_GUIDES, DOT_SCALE_GUIDE_HTML } from './guide.js';
 import { resolveRoll, resolveInitiative } from './dice.js';
@@ -30,6 +30,7 @@ import { explainResult, ROLLING_GUIDE_HTML } from './explain.js';
 import { initRollHelp, refreshRollHelp, drawPractice } from './explain-ui.js';
 
 const STORAGE_KEY = 'wod_1to1_sheet_v3';
+const DAMAGED_STORE_KEY = 'wod_1to1_sheet_v3_damaged';
 const THEME_STORAGE_KEY = 'wod_sheet_theme_v1';
 const COMPACT_STORAGE_KEY = 'wod_sheet_compact_v1';
 const INIT_WOUND_STORAGE_KEY = 'wod_sheet_init_wound_v1';
@@ -2077,6 +2078,17 @@ function stateHasAnyData(st) {
   return false;
 }
 
+/** Unreadable saved data is set aside, never silently overwritten by the next save. */
+function keepDamagedStore() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    localStorage.setItem(DAMAGED_STORE_KEY, raw);
+    localStorage.removeItem(STORAGE_KEY);
+    setTimeout(() => showToast('Your saved characters could not be read. The data is kept in this browser; load your last backup to carry on.'), 800);
+  } catch (e) { /* storage unavailable */ }
+}
+
 function loadGlobalStore() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -2087,7 +2099,7 @@ function loadGlobalStore() {
       return {
         activeSplat: parsed.activeSplat || 'mortal',
         activeSlotId: parsed.activeSlotId || (parsed.roster[0] ? parsed.roster[0].id : null),
-        roster: parsed.roster
+        roster: parsed.roster.filter(s => s && typeof s === 'object' && s.id && s.state && typeof s.state === 'object' && V3_SPLATS.includes(s.splat))
       };
     }
 
@@ -2116,7 +2128,7 @@ function loadGlobalStore() {
       saveGlobalStore(migratedStore);
       return migratedStore;
     }
-  } catch (e) {}
+  } catch (e) { keepDamagedStore(); }
   return { activeSplat: 'mortal', activeSlotId: null, roster: [] };
 }
 
@@ -2332,6 +2344,7 @@ function switchToRosterSlot(slotId) {
 
   activeSlotId = slot.id;
   store.activeSlotId = slot.id;
+  dropOldLink();
   store.activeSplat = slot.splat;
   saveGlobalStore(store);
 
@@ -2355,6 +2368,7 @@ function createNewRosterSlot(targetSplat = currentSplat, initialState = null, to
   flushAutoSave();
   const newId = generateSlotId();
   activeSlotId = newId;
+  dropOldLink();
   syncBase = null;
   document.getElementById('sampleCharSelect').value = '';
 
@@ -2739,7 +2753,7 @@ function hardResetWebsite() {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(THEME_STORAGE_KEY);
     localStorage.removeItem(COMPACT_STORAGE_KEY);
-    ['wod_storyteller_v1', 'wod_sheet_history_v1', 'wod_sheet_guided_v1'].forEach(k => localStorage.removeItem(k));
+    [DAMAGED_STORE_KEY, 'wod_storyteller_v1', 'wod_sheet_history_v1', 'wod_sheet_guided_v1'].forEach(k => localStorage.removeItem(k));
   } catch (e) {}
 
   applyTheme('dark', false);
@@ -2834,8 +2848,14 @@ function flushAutoSave() {
   }
 }
 
+/** After an edit or a change of character, a refresh must open the saved sheet, not the link made earlier. */
+function dropOldLink() {
+  if (/^#v\d/.test(window.location.hash)) window.history.replaceState(null, '', window.location.pathname + window.location.search);
+}
+
 function scheduleAutoSave() {
   if (isRestoring) return;
+  dropOldLink();
   clearTimeout(autoSaveTimer);
   autoSaveTimer = null;
   const badge = document.getElementById('autosaveIndicator');
@@ -2946,6 +2966,12 @@ function bindSaveControls() {
     document.getElementById('reshareBar').hidden = true;
   });
   window.addEventListener('storage', onStorageFromOtherTab);
+  // A share link pasted into a tab that already has the site open only changes the hash.
+  window.addEventListener('hashchange', () => {
+    if (!/^#v\d/.test(window.location.hash)) return;
+    if (autoSaveOn && !isFreshVisit()) saveNow();
+    window.location.reload();
+  });
   window.addEventListener('beforeunload', (e) => {
     if (!autoSaveOn && hasUnsaved) { e.preventDefault(); e.returnValue = ''; }
     else flushAutoSave();
@@ -4077,8 +4103,11 @@ function escapeHtmlForDice(str) {
   return String(str).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 }
 
+let tidyDiceInputs = () => {};
+
 function executeWodRoll() {
   lastRoll = { spec: captureRollSpec(), willpower: document.getElementById('diceWillpowerToggle').checked, context: rollContext };
+  tidyDiceInputs();
   document.getElementById('rollAgainBtn').hidden = false;
   const specialty = document.getElementById('diceSpecialtyToggle').checked;
   const spendWp = document.getElementById('diceWillpowerToggle').checked;
@@ -4356,6 +4385,7 @@ function bindStartCard() {
       saveNow();
       startGuiding(activeSlotId);
       drawNextStep();
+      refreshExtras();
       window.scrollTo({ top: 0 });
       document.getElementById(currentSplat + '_char_name')?.focus({ preventScroll: true });
     }
@@ -4370,13 +4400,16 @@ function showStep(step) {
   const group = CREATION_LIMITS[rulesKey(captureCurrentState())]?.traits.find(t => t.label === step.target);
   const el = group
     ? root.querySelector(group.prefixes ? `[data-id^="${group.prefixes[0]}"]` : `[data-id="${group.ids[0]}"]`)?.closest('.col, .pool-box')
-    : [...root.querySelectorAll('.section-title')].find(t => t.textContent.trim().startsWith(step.target));
+    : [...root.querySelectorAll('.sub-col-title')].find(t => step.group && t.textContent.trim().startsWith(step.group))?.closest('.col')
+      || [...root.querySelectorAll('.section-title')].find(t => t.textContent.trim().startsWith(step.target));
   if (!el) return;
   unfold(el);
   const top = document.getElementById('nextStep').getBoundingClientRect().height + syncAppBarOffset() + 16;
   window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  document.querySelectorAll('.search-flash').forEach(x => x.classList.remove('search-flash'));
   el.classList.add('search-flash');
-  setTimeout(() => el.classList.remove('search-flash'), 1600);
+  clearTimeout(showStep.timer);
+  showStep.timer = setTimeout(() => el.classList.remove('search-flash'), 1600);
 }
 
 function openQuickStart() {
@@ -4476,6 +4509,7 @@ function applyQuickStart(roleKey, style) {
   startGuiding(activeSlotId);
   updateStartCard();
   drawNextStep();
+  refreshExtras();
   window.scrollTo({ top: 0 });
   showToast(`${q.role.label} filled in.${q.notes.length ? ' ' + q.notes.join(' ') : ''}`);
 }
@@ -4640,6 +4674,15 @@ function bindDiceRoller() {
     updateEffectivePoolNote();
   });
   poolInput.addEventListener('input', updateEffectivePoolNote);
+  // Typing is free; leaving the box (or rolling) turns it into a number that can be rolled.
+  tidyDiceInputs = () => {
+    poolInput.value = Math.max(0, Math.min(DICE_RULES.maxPool, parseInt(poolInput.value, 10) || 0));
+    diffInput.value = Math.max(DICE_RULES.minDifficulty, Math.min(DICE_RULES.maxDifficulty, parseInt(diffInput.value, 10) || DICE_RULES.defaultDifficulty));
+    syncDiffPresets();
+    updateEffectivePoolNote();
+  };
+  poolInput.addEventListener('change', () => tidyDiceInputs());
+  diffInput.addEventListener('change', () => tidyDiceInputs());
 
   document.getElementById('diceDiffMinus').addEventListener('click', () => {
     diffInput.value = Math.max(2, (parseInt(diffInput.value, 10) || 6) - 1);
@@ -4681,7 +4724,7 @@ function bindDiceRoller() {
 
   document.getElementById('copyLastRollBtn').addEventListener('click', () => {
     if (lastRollClipboardText && navigator.clipboard) {
-      navigator.clipboard.writeText(lastRollClipboardText).then(() => showToast('Copied roll to clipboard!'));
+      navigator.clipboard.writeText(lastRollClipboardText).then(() => showToast('Copied roll to clipboard!'), () => showToast('Couldn\'t copy. Your browser blocked it.'));
     }
   });
   document.getElementById('diceHistoryList').addEventListener('click', (e) => {
@@ -4689,7 +4732,7 @@ function bindDiceRoller() {
     if (!btn) return;
     const item = diceRollHistory[parseInt(btn.dataset.idx, 10)];
     if (item && navigator.clipboard) {
-      navigator.clipboard.writeText(item.summary).then(() => showToast('Copied roll to clipboard!'));
+      navigator.clipboard.writeText(item.summary).then(() => showToast('Copied roll to clipboard!'), () => showToast('Couldn\'t copy. Your browser blocked it.'));
     }
   });
   document.getElementById('clearRollLogBtn').addEventListener('click', () => {

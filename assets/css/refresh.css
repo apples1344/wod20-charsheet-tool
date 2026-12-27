@@ -946,7 +946,15 @@ body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }
   .next-step { position: sticky; top: var(--app-bar-height, 56px); z-index: 900; display: flex; align-items: center; gap: 8px; max-width: var(--sheet-width); margin: 12px auto 0; padding: 8px 12px 8px 16px;
     background: var(--card-bg); border: 1px solid var(--accent-border); border-radius: var(--r-md); box-shadow: var(--shadow-1); font-size: var(--t-14); }
   .next-step[hidden] { display: none; }
-  .next-step > span { flex: 1; }
+  .next-step > span { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .next-lead { font-weight: 600; }
+  .next-part { padding: 0 8px; line-height: 24px; border: 1px solid var(--hairline-strong); border-radius: var(--r-sm); }
+  .next-part.is-left { font-weight: 600; background: var(--surface-3); }
+  .next-part.is-done { color: var(--ink-muted); }
+  .next-part.is-done::before { content: "\2713  "; }
+  .next-part.is-over { font-weight: 600; border: 1px dashed var(--focus); }
+  .next-tail { font-size: var(--t-12); color: var(--ink-muted); }
+  .next-tail:empty { display: none; }
 
   .dropdown-menu { min-width: 200px; }
   a.dropdown-item { text-decoration: none; }
@@ -1003,6 +1011,13 @@ body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }
 @media screen and (min-width: 769px) and (max-width: 1263px) { .next-step { margin-left: 16px; margin-right: 104px; } }
 @media screen and (max-width: 768px) {
   .next-step { margin: 8px; }
+  .next-step.has-parts { flex-wrap: wrap; padding: 4px 8px 8px; gap: 4px; }
+  .next-step.has-parts > span { display: contents; }
+  .next-step.has-parts :is(.next-part, .next-tail) { order: 2; }
+  .next-part { padding: 0 4px; font-size: var(--t-12); }
+  .next-part.is-done .next-note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .next-step.has-parts .next-lead { flex: 1 0 calc(100% - 150px); }
+  .next-tail { display: none; }
   .start-samples { grid-template-columns: 1fr; }
 
   /* folding sections: the whole heading is the button */

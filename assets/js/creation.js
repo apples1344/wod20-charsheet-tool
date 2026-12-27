@@ -302,18 +302,32 @@ export function computeCreation(rawState) {
   return { splat: sp, attributes, abilities, traits, pools, freebies, xp, steps };
 }
 
-/** The next thing to do while making a character, or null when creation is finished. */
+/**
+ * The next thing to do while making a character, or null when creation is finished.
+ * `parts` says how many dots each group still needs, so a player never has to work it out:
+ * [{ name, note, state: 'left' | 'done' | 'over' }]. `target` and `group` are where to go.
+ */
 export function nextStep(c) {
   if (!c || (c.xp && c.xp.beyond)) return null;
-  const dots = (n) => `${n} ${n === 1 ? 'dot' : 'dots'}`;
-  for (const [b, name] of [[c.attributes, 'Attributes'], [c.abilities, 'Abilities']]) {
-    if (!b.started) return { target: name, text: `Next: place ${b.priorities.join(', ')} dots in the three ${name} groups, in any order.` };
-    if (b.left > 0) return { target: name, text: `Next: place ${dots(b.left)} in ${name}.` };
+  const say = (lead, parts, tail = '') => [`${lead}${parts.length ? ' ' : ''}${parts.map(p => `${p.name}: ${p.note}`).join(', ')}${parts.length ? '.' : ''}`, tail].filter(Boolean).join(' ');
+  for (const [b, name, tip] of [[c.attributes, 'Attributes', 'First dots are free.'], [c.abilities, 'Abilities', 'None above 3 for now.']]) {
+    const [hi, mid, lo] = b.priorities;
+    if (!b.started) return { target: name, parts: [], lead: `Next: ${name}. Put ${hi} dots in your best group, ${mid} in the second and ${lo} in the third.`, tail: tip, text: `Next: ${name}. Put ${hi} dots in your best group, ${mid} in the second and ${lo} in the third. ${tip}` };
+    if (b.left > 0) {
+      const parts = b.groups.map(g => (g.over ? { name: g.name, note: `${g.over} too many`, state: 'over' } : (g.left ? { name: g.name, note: `${g.left} more`, state: 'left' } : { name: g.name, note: 'done', state: 'done' })));
+      const tail = b.over ? 'Extra dots cost Freebie Points.' : (name === 'Abilities' ? tip : `Biggest group gets ${hi}.`);
+      return { target: name, group: b.groups.find(g => g.left > 0).name, lead: `${name}:`, parts, tail, text: say(`${name}:`, parts, tail) };
+    }
   }
-  const t = c.traits.find(x => x.left > 0);
-  if (t) return { target: t.label, text: `Next: place ${dots(t.left)} in ${t.label}.` };
+  const open = c.traits.filter(x => x.left > 0);
+  if (open.length) {
+    const parts = open.map(t => ({ name: t.label, note: `${t.left} more`, state: 'left' }));
+    const tail = open.some(t => t.label === 'Virtues') ? 'Virtues include the free first dot in each.'
+      : (open.some(t => t.label === 'Fetters') ? 'Start a row with “Fetter” to count it as a Fetter.' : '');
+    return { target: open[0].label, lead: 'Next:', parts, tail, text: say('Next:', parts, tail) };
+  }
   const f = c.freebies;
-  if (f.used < f.budget) return { target: 'freebies', text: `Last step: spend ${f.left} Freebie ${f.left === 1 ? 'Point' : 'Points'} on anything you like.` };
+  if (f.used < f.budget) return { target: 'freebies', parts: [], text: `Last step: spend ${f.left} Freebie ${f.left === 1 ? 'Point' : 'Points'} on anything you like.` };
   return null;
 }
 
