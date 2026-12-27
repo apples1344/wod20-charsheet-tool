@@ -2,7 +2,8 @@
 // folded away, and the full text of fields that are too narrow. Screen only: printing, saving
 // and share links always see the whole sheet.
 
-const PLAY_KEY = 'wod_sheet_play_v1';
+const OPEN_KEY = 'wod_sheet_open_play_v1'; // '0': always open the full sheet
+const VIEW_KEY = 'wod_sheet_view_v1'; // how each character was last left: { id: 'play' | 'edit' }
 const TRAITS_KEY = 'wod_sheet_play_traits_v1';
 const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* this visit only */ } };
@@ -44,9 +45,23 @@ export function setPlayMode(on, remember = true) {
   btn.querySelector('span').textContent = on ? 'Edit' : 'Play';
   btn.title = on ? 'Back to the full sheet' : 'Show only what you need at the table. Dots are locked.';
   byId('playBar').hidden = !on;
-  if (remember) set(PLAY_KEY, on ? '1' : '0');
+  if (remember) keepView(on ? 'play' : 'edit');
   refreshPlay();
   api.relayout();
+}
+
+const views = () => { try { const v = JSON.parse(get(VIEW_KEY)); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } };
+export function keepView(view) {
+  const { [api.slot()]: old, ...rest } = views();
+  set(VIEW_KEY, JSON.stringify(Object.fromEntries([...Object.entries(rest).slice(-80), [api.slot(), view]])));
+}
+
+/** Opens a character the way it was left. A finished one nobody has edited yet opens ready to play. */
+export function openView() {
+  if (!api) return;
+  const left = views()[api.slot()];
+  const play = api.hasData() && (left ? left === 'play' : get(OPEN_KEY) !== '0' && api.finished());
+  if (play !== playModeOn()) setPlayMode(play, false);
 }
 
 function setPlayTraits(on) {
@@ -61,7 +76,7 @@ function setPlayTraits(on) {
 export function revealInPlay(el) {
   if (!playModeOn() || !el || el.offsetParent) return;
   if (el.closest('[data-play="traits"]') && !el.closest('[data-play="hide"]')) setPlayTraits(true);
-  if (!el.offsetParent) setPlayMode(false);
+  if (!el.offsetParent) setPlayMode(false, false);
 }
 
 /* ---------- blank rows ---------- */
@@ -146,7 +161,7 @@ export function refreshPlay() {
     tidyRows(root);
     const name = byId(`${api.splat()}_char_name`)?.value.trim();
     byId('playName').textContent = name || 'Unnamed character';
-        // nothing to show: no weapons or armour written down
+    // nothing to show: no weapons or armour written down
     root?.querySelectorAll('.combat-table, .armor-block').forEach(t => {
       const block = t.closest('[data-play]');
       if (block) block.classList.toggle('play-empty', ![...t.querySelectorAll('input')].some(i => !/^(|none|n\/a|0|-|—)$/i.test(i.value.trim())));
@@ -179,7 +194,11 @@ export function initPlay(options) {
   // building tools make no sense on a locked sheet
   ['quickStartMenuBtn', 'showStartTipsBtn'].forEach(id => byId(id)?.addEventListener('click', () => { if (playModeOn()) setPlayMode(false); }, true));
   initFullText();
-  setPlayTraits(get(TRAITS_KEY) === '1');
-  if (get(PLAY_KEY) === '1' && api.hasData()) setPlayMode(true, false);
+  setPlayTraits(get(TRAITS_KEY) !== '0');
+  const openBtn = byId('openPlayToggleBtn');
+  const drawOpen = () => { const on = get(OPEN_KEY) !== '0'; openBtn.setAttribute('aria-pressed', String(on)); byId('openPlayToggleLabel').textContent = `Open finished characters in: ${on ? 'Play' : 'the full sheet'}`; };
+  openBtn.addEventListener('click', () => { set(OPEN_KEY, get(OPEN_KEY) === '0' ? '1' : '0'); set(VIEW_KEY, '{}'); drawOpen(); });
+  drawOpen();
+  openView();
   refreshPlay();
 }

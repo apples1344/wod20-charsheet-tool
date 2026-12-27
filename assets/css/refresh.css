@@ -917,7 +917,7 @@ body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }
   .play-bar-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
   .play-bar h2 { margin: 0; font-size: var(--t-22); font-family: var(--font-serif, Georgia, serif); overflow-wrap: anywhere; }
 
-  body.mode-play :is([data-play="hide"], .play-empty, .start-card, .reshare-bar, .splat-context, .sample-context, .context-divider, #shareUrlBtn, #newRosterSlotBtn, #manageRosterBtn, .quick-nav, .pool-helper, .row-blank, .btn-icon-remove.removeDynRowBtn, .removeTraitRowBtn, .removeCombatRowBtn, .removeCustomAbiBtn, .addTraitRowBtn, .addDynRowBtn, .addCombatRowBtn, .addCustomAbiBtn, .numina-helper > select, .term-help) { display: none !important; }
+  body.mode-play :is([data-play="hide"], .play-empty, .start-card, .reshare-bar, .splat-context, .sample-context, .context-divider, #shareUrlBtn, #manageRosterBtn, .quick-nav, .pool-helper, .row-blank, .btn-icon-remove.removeDynRowBtn, .removeTraitRowBtn, .removeCombatRowBtn, .removeCustomAbiBtn, .addTraitRowBtn, .addDynRowBtn, .addCombatRowBtn, .addCustomAbiBtn, .numina-helper > select, .term-help) { display: none !important; }
   body.mode-play:not(.play-traits) [data-play="traits"] { display: none !important; }
   body.mode-play [data-play="traits"] .trait-row:has(.dots-container[data-val="0"]) { display: none; }
   body.mode-play .dots-container .dot { cursor: default; }
@@ -1056,6 +1056,42 @@ body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }
   .start-card-never { min-height: 44px; }
   .app-bar .quick-nav .quick-nav-btn { min-height: 44px; }
 }
+/* ---------- 1.16: play first, edit when asked (screen only) ---------- */
+@media screen {
+  .roll-tabs-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+  .roll-tabs { display: flex; gap: 4px; padding: 4px; background: var(--surface-1); border: 1px solid var(--hairline); border-radius: var(--r-pill); }
+  .roll-tabs button { min-height: 36px; padding: 0 16px; border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-muted); font: 600 var(--t-14)/1 var(--font-sans); cursor: pointer; }
+  .roll-tabs button:hover { color: var(--text-color); }
+  .roll-tabs button[aria-pressed="true"] { background: var(--accent-color); color: #fff; }
+  .roll-tabs button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .roll-diff { display: flex; align-items: center; gap: 8px; font-size: var(--t-14); color: var(--ink-muted); }
+  .roll-diff b { min-width: 20px; text-align: center; color: var(--text-color); }
+  .roll-diff[hidden], .saved-rolls-list[hidden] { display: none; }
+  .common-rolls { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .common-rolls .saved-roll-go:disabled { opacity: 1; color: var(--ink-muted); }
+
+  .tap-tip { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: var(--sheet-width); margin: 12px auto 0; padding: 4px 8px 4px 16px; background: var(--card-bg); border: 1px solid var(--focus); border-radius: var(--r-md); font-size: var(--t-14); }
+  .tap-tip[hidden] { display: none; }
+
+  /* what can be rolled looks like it */
+  .trait-row > .trait-label, .pool-box.rollable-pool .pool-title-text { text-decoration: underline dotted 1px; text-decoration-color: var(--ink-muted); text-underline-offset: 4px; }
+  .trait-row > .trait-label:hover, .pool-box.rollable-pool .pool-title:hover .pool-title-text { text-decoration-style: solid; text-decoration-color: currentColor; }
+  .roll-trait-mini-btn { opacity: 1; }
+  body.mode-play :is(.trait-row, .trait-flex-row):has(.dots-container) { cursor: pointer; border-radius: var(--r-xs); }
+  body.mode-play :is(.trait-row, .trait-flex-row):has(.dots-container):hover { background: var(--surface-3); }
+  body.mode-play .trait-row .dots-container .dot { cursor: pointer; }
+  body.mode-play .play-btn { border: 1px solid var(--hairline-strong); }
+}
+@media screen and (min-width: 769px) and (max-width: 1263px) { .tap-tip { margin-left: 16px; margin-right: 104px; } }
+@media screen and (max-width: 768px) {
+  .nav-more { display: none; }
+  .tap-tip { margin: 8px; }
+  .roll-tabs { width: 100%; }
+  .roll-tabs button { flex: 1; min-height: 44px; padding: 0 4px; }
+  .common-rolls { grid-template-columns: 1fr 1fr; }
+  .roll-diff .mini-step { min-width: 44px; min-height: 44px; }
+}
+
 /* Paper keeps the exact sizes it had before the screen design was unified. */
 @media print {
   :root { --r-xs: 3px; --r-md: 10px; }

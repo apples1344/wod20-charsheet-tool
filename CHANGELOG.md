@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.16.0
+
+- Finished characters open in Play: traits, health, Willpower, powers and rolls, with one Edit button. Adding, removing, XP and setup are in Edit. Each character reopens the way you left it, and Settings can make every character open in the full sheet.
+- Common rolls in Play, with names: Fight, Notice, Talk and Do, for all six games. One tap rolls. Each shows its two traits, dice and difficulty. With no dots, Skills are 1 harder and Knowledges cannot be rolled. Your saved rolls are under Mine.
+- "Tap a trait to roll it" shows until the first roll. In Play, tapping anywhere on a trait's row works.
+- Plain labels: Roll, Details, Roll Willpower, Share, Saved, and Combat & Merits (was Mechanics).
+- After the last creation step, one button opens the character in Play.
+
 ## 1.15.1
 
 - The next-step line counts each group: "Physical: 1 more, Social: done, Mental: done". It flags a group with too many dots, and Show me goes to the group that still needs some.

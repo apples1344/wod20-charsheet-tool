@@ -153,7 +153,7 @@ const setRows = (doc) => (sp, counts) => {
 async function addFromLink() {
   const text = byId('stLink').value.trim();
   const at = text.indexOf('#v');
-  if (at < 0) { note('That does not look like a share link. In the sheet, press Share URL and copy it from there.'); return; }
+  if (at < 0) { note('That does not look like a share link. In the sheet, press Share and copy it from there.'); return; }
   note('Reading…');
   try {
     const doc = await sheetMarkup();

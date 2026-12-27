@@ -63,7 +63,7 @@ export function unfold(el) {
 
 const guided = () => get(GUIDED_KEY, []);
 export function startGuiding(id) { if (id) set(GUIDED_KEY, [...new Set([...guided(), id])].slice(-50)); }
-const stopGuiding = (id) => set(GUIDED_KEY, guided().filter(x => x !== id));
+export const stopGuiding = (id) => set(GUIDED_KEY, guided().filter(x => x !== id));
 
 /** True while the next-step line is still walking this character through creation. */
 export const creating = () => Boolean(api) && guided().includes(api.slot()) && Boolean(api.next());
@@ -72,10 +72,12 @@ let step = null;
 export function drawNextStep() {
   const bar = byId('nextStep');
   if (!bar || !api) return;
-  step = !api.playing() && !api.fresh() && guided().includes(api.slot()) ? api.next() : null;
+  step = !api.playing() && !api.fresh() && guided().includes(api.slot())
+    ? api.next() || { target: 'play', parts: [], lead: 'Your character is ready.', tail: 'You can still change anything with Edit.', text: 'Your character is ready.' } : null;
   const show = Boolean(step);
   bar.hidden = !show;
   document.body.classList.toggle('has-next-step', show);
+  if (show) byId('nextStepGo').textContent = step.target === 'play' ? 'Play' : 'Show me';
   const text = byId('nextStepText');
   if (!show || text.dataset.said === step.text) return;
   text.dataset.said = step.text;

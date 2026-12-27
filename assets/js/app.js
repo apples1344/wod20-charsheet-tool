@@ -8,7 +8,8 @@ import { resolveRoll, resolveInitiative } from './dice.js';
 import { createDiceStage, toneFor, bindDiceMotionToggle } from './dice3d.js';
 import { initUx, noteSaved, noteBackedUp } from './ux.js';
 import { initHints, renderGlossaryHtml } from './hints.js';
-import { initPlay, playModeOn, revealInPlay, refreshPlay } from './play.js';
+import { initPlay, playModeOn, revealInPlay, refreshPlay, openView, setPlayMode } from './play.js';
+import { initCommonRolls, drawCommonRolls } from './common-rolls.js';
 import { cleanRolls, resolveRollSpec, initSavedRolls, drawSavedRolls } from './saved-rolls.js';
 import { hydrateContainers } from './hydrate.js';
 import { sanitizeImport, MAX_IMPORT_BYTES, holdRemotePortrait } from './import-guard.js';
@@ -22,7 +23,7 @@ import { mergeStates, shareSignature } from './tools.js';
 import { initExtras, refreshExtras, raiseOffer } from './extras.js';
 import { initActions, afterRoll, drawAttackButtons, spendable, spend } from './actions.js';
 import { initPowerCards, openCards, cleanCards } from './power-cards.js';
-import { initFlow, startGuiding, drawNextStep, unfold } from './flow.js';
+import { initFlow, startGuiding, drawNextStep, unfold, creating, stopGuiding } from './flow.js';
 import { noteSave, pruneVersions } from './history.js';
 import { CREATION_LIMITS } from './rules.js';
 import { rulesKey, humanType } from './human.js';
@@ -218,8 +219,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       return Math.max(typeof max === 'number' ? max : 40, getPairedBoxTotal('vampire_blood_sq'));
     },
     relayout: () => { window.dispatchEvent(new Event('scroll')); autoResizeTextareas(document.getElementById('splat-' + currentSplat) || undefined); },
-    changed: () => { drawSavedRolls(); drawAttackButtons(activeSheet()); drawNextStep(); updateStartCard(); }
+    slot: () => activeSlotId,
+    finished: isFinished,
+    changed: () => { drawSavedRolls(); drawCommonRolls(); drawTapTip(); drawAttackButtons(activeSheet()); drawNextStep(); updateStartCard(); }
   });
+  initCommonRolls({ splat: () => currentSplat, find: findRollTrait, mine: () => activeRolls().length, roll: rollSpecNow });
+  bindTapTip();
   handleLaunchShortcut();
 });
 
@@ -765,7 +770,7 @@ function getSectionHeaderMap(activeContainer) {
   const headers = Array.from(activeContainer.querySelectorAll('.wod-header'));
   return {
     traits: headers[0] || null,
-    mechanics: headers.find(h => h.textContent.trim().toLowerCase() === 'mechanics') || headers[1] || null,
+    mechanics: headers.find(h => h.textContent.trim().toLowerCase() === 'combat & merits') || headers[1] || null,
     gear: headers.find(h => h.textContent.trim().toLowerCase() === 'backgrounds & gear') || headers[2] || null,
     bio: headers.find(h => h.textContent.trim().toLowerCase() === 'description & history') || headers[3] || null
   };
@@ -823,6 +828,32 @@ function jumpToSection(section) {
   };
   if ('onscrollend' in window) window.addEventListener('scrollend', settle, { once: true });
   else setTimeout(settle, 700);
+}
+
+/** Ready to play: Attributes and Abilities are placed and the next-step line has nothing left to say. */
+function isFinished() {
+  const c = computeCreation(captureCurrentState());
+  return Boolean(c) && !creating() && (Boolean(c.xp?.beyond) || (c.attributes.left === 0 && c.abilities.left === 0));
+}
+
+const ROLLED_KEY = 'wod_sheet_has_rolled_v1';
+let hasRolled = false;
+try { hasRolled = localStorage.getItem(ROLLED_KEY) === '1'; } catch (e) { /* show the tip */ }
+
+/** "Tap a trait to roll it", until the first roll. */
+function drawTapTip() {
+  document.getElementById('tapTip').hidden = hasRolled || isFreshVisit() || creating() || !hasActiveSheetData();
+}
+function learnedToRoll() {
+  if (hasRolled) return;
+  hasRolled = true;
+  try { localStorage.setItem(ROLLED_KEY, '1'); } catch (e) { /* this visit only */ }
+  drawTapTip();
+}
+function bindTapTip() {
+  if (diceRollHistory.length) learnedToRoll();
+  document.getElementById('tapTipClose').addEventListener('click', learnedToRoll);
+  drawTapTip();
 }
 
 function hasActiveSheetData() {
@@ -886,7 +917,7 @@ function bindDotContainer(container) {
   const applyValue = (next) => {
     const prev = currentValue();
     if (next === prev) return;
-    if (!isSquare && playModeOn()) { showToast('Dots are locked in Play Mode. Press Edit to change them.'); return; }
+    if (!isSquare && playModeOn()) return; // locked: a tap on the row rolls it instead
     pushUndo({ container, childClass, isSquare, paired: paired ? paired.baseId : null, prev, label: contextLabel });
     writeDotValue(container, childClass, isSquare, paired ? paired.baseId : null, next);
   };
@@ -1063,7 +1094,7 @@ function addCustomAbiRow(splat, catIdx) {
     html += `<span class="dot${i > 5 ? ' dot-scalable-10' : ''}" data-idx="${i}"></span>`;
   }
   html += `</div>`;
-  html += `<button type="button" class="roll-trait-mini-btn no-print" title="Roll Trait" aria-label="Roll Trait">d10</button>`;
+  html += `<button type="button" class="roll-trait-mini-btn no-print" title="Roll this trait" aria-label="Roll this trait">Roll</button>`;
   html += `<button type="button" class="btn-icon-remove removeCustomAbiBtn no-print" style="margin-left:4px;" title="Remove Ability" aria-label="Remove Ability">&times;</button>`;
 
   tr.innerHTML = html;
@@ -1160,6 +1191,7 @@ function loadSampleCharacter(key) {
 
   saveNow();
   tagSampleSlot(key);
+  openView();
   const charName = (sample.inputs && sample.inputs[sample.splat + '_char_name']) || key;
   showToast('Loaded Sample: ' + charName);
 }
@@ -2361,6 +2393,7 @@ function switchToRosterSlot(slotId) {
   checkReshare(store.roster.find(s => s.id === activeSlotId));
   refreshExtras?.();
   renderRosterUI();
+  openView();
   showToast(`Loaded: ${slot.name}`);
 }
 
@@ -2369,6 +2402,7 @@ function createNewRosterSlot(targetSplat = currentSplat, initialState = null, to
   const newId = generateSlotId();
   activeSlotId = newId;
   dropOldLink();
+  document.getElementById('startSamples').hidden = true;
   syncBase = null;
   document.getElementById('sampleCharSelect').value = '';
 
@@ -2383,6 +2417,7 @@ function createNewRosterSlot(targetSplat = currentSplat, initialState = null, to
   rosterDeleteConfirmId = null;
 
   saveNow();
+  openView();
   if (toastMsg) showToast(toastMsg);
 }
 
@@ -2833,11 +2868,11 @@ function saveNow() {
 
   renderRosterUI();
   if (badge && ok) {
-    badge.textContent = 'Saved Locally';
+    badge.textContent = 'Saved';
     badge.classList.remove('failed', 'unsaved');
     badge.removeAttribute('role');
     badge.removeAttribute('tabindex');
-    badge.title = '';
+    badge.title = 'Saved in this browser, on this device';
     badge.classList.add('saved');
   }
 }
@@ -3361,7 +3396,7 @@ function addDynRow(splat, kind) {
     html += `<span class="dot${i > 5 ? ' dot-scalable-10' : ''}" data-idx="${i}"></span>`;
   }
   html += `</div>`;
-  html += `<button type="button" class="roll-trait-mini-btn no-print" title="Roll Trait" aria-label="Roll Trait">d10</button>`;
+  html += `<button type="button" class="roll-trait-mini-btn no-print" title="Roll this trait" aria-label="Roll this trait">Roll</button>`;
   html += `<button type="button" class="btn-icon-remove removeDynRowBtn no-print" style="margin-left:4px;" title="Remove Row" aria-label="Remove Row">&times;</button>`;
 
   tr.innerHTML = html;
@@ -3376,9 +3411,9 @@ function addDynRow(splat, kind) {
 function labelRowButton(row) {
   const b = row.querySelector('.roll-trait-mini-btn');
   if (!b || !POWER_ROW.test(row.querySelector('.dots-container')?.dataset.id || '')) return;
-  b.textContent = 'Use';
+  b.textContent = 'Details';
   b.title = 'Your notes, cost and roll for this power';
-  b.setAttribute('aria-label', 'Use this power');
+  b.setAttribute('aria-label', 'Details of this power');
 }
 
 function reindexDynRows(tbody) {
@@ -3960,7 +3995,7 @@ function updateEffectivePoolNote() {
   const rollBtn = document.getElementById('rollDiceBtn');
   if (rollBtn) rollBtn.textContent = `Roll ${effective} ${effective === 1 ? 'die' : 'dice'}`;
   if (dockBadge) {
-    dockBadge.textContent = `${effective}d10`;
+    dockBadge.textContent = `${effective} ${effective === 1 ? 'die' : 'dice'}`;
     dockBadge.classList.remove('incap');
   }
   if (applyWound && wound.penalty < 0) {
@@ -4106,6 +4141,7 @@ function escapeHtmlForDice(str) {
 let tidyDiceInputs = () => {};
 
 function executeWodRoll() {
+  learnedToRoll();
   lastRoll = { spec: captureRollSpec(), willpower: document.getElementById('diceWillpowerToggle').checked, context: rollContext };
   tidyDiceInputs();
   document.getElementById('rollAgainBtn').hidden = false;
@@ -4395,6 +4431,7 @@ function bindStartCard() {
 
 /** "Show me" on the next-step line. */
 function showStep(step) {
+  if (step.target === 'play') { stopGuiding(activeSlotId); setPlayMode(true); window.scrollTo({ top: 0 }); return; }
   if (step.target === 'freebies') { setGuideTab('creation'); if (!document.getElementById('guidePanel').classList.contains('open')) toggleGuide(); return; }
   const root = activeSheet();
   const group = CREATION_LIMITS[rulesKey(captureCurrentState())]?.traits.find(t => t.label === step.target);
@@ -4757,21 +4794,26 @@ function bindDiceRoller() {
       const rBtn = document.createElement('button');
       rBtn.type = 'button';
       rBtn.className = 'roll-trait-mini-btn no-print';
-      rBtn.title = 'Roll Trait';
-      rBtn.setAttribute('aria-label', 'Roll Trait');
-      rBtn.textContent = 'd10';
+      rBtn.title = 'Roll this trait';
+      rBtn.setAttribute('aria-label', 'Roll this trait');
+      rBtn.textContent = 'Roll';
       row.insertBefore(rBtn, removeBtn);
     }
     labelRowButton(row);
   });
 
   document.getElementById('sheetForm').addEventListener('click', (e) => {
-    const src = e.target.closest('.trait-row .trait-label, .pool-box.rollable-pool .pool-title, .roll-trait-mini-btn');
+    let src = e.target.closest('.trait-row .trait-label, .pool-box.rollable-pool .pool-title, .roll-trait-mini-btn');
+    // the dots are locked in Play Mode, so the whole row is the button
+    if (!src && playModeOn() && !e.target.closest('input, button, select, textarea, .boxes-container, .specialty-pill')) src = e.target.closest('.trait-row, .trait-flex-row')?.querySelector('.roll-trait-mini-btn, .trait-label');
     const dots = src?.closest('.trait-row, .trait-flex-row, .pool-box')?.querySelector('.dots-container');
     if (!dots) return;
     const t = describeTrait(dots);
     if (src.matches('.roll-trait-mini-btn') && POWER_ROW.test(t.id)) openCards(t.name);
-    else selectTraitForDice(t);
+    else {
+      if (rollContext?.title) clearDiceSelection(); // a named roll is finished: this tap starts a new one
+      selectTraitForDice(t);
+    }
   });
 }
 
