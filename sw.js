@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wod20-sheet-a4b40753ca';
+const CACHE_NAME = 'wod20-sheet-9cafbb5fce';
 const CORE_ASSETS = [
   './',
   './index.html'

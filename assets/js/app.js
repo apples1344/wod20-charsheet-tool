@@ -2191,7 +2191,7 @@ function renderRosterUI() {
   if (!listEl) return;
 
   if (!store.roster.length) {
-    listEl.innerHTML = '<p style="color:#9e9e9e; font-size:12px; text-align:center; padding:16px 0;">No saved character slots yet.</p>';
+    listEl.innerHTML = '<p style="color:var(--ink-muted); text-align:center; padding:16px 0;">No saved character slots yet.</p>';
     return;
   }
 
@@ -2317,7 +2317,11 @@ function handleSplatDropdownChange(targetSplat) {
 }
 
 function openModal(el) {
-  if (el && !el.open) el.showModal();
+  if (el && !el.open) {
+    el.showModal();
+    el.scrollTop = 0; // small screens: start at the title, not at the focused control
+    for (const c of el.children) c.scrollTop = 0;
+  }
 }
 
 function closeModal(el) {
@@ -3781,7 +3785,7 @@ function updateEffectivePoolNote() {
 
   if (applyWound && wound.incapacitated) {
     noteEl.textContent = 'Incapacitated (0 dice)';
-    noteEl.style.color = '#ff7b7b';
+    noteEl.dataset.tone = 'bad';
     if (dockBadge) {
       dockBadge.textContent = 'Incap';
       dockBadge.classList.add('incap');
@@ -3795,10 +3799,10 @@ function updateEffectivePoolNote() {
   }
   if (applyWound && wound.penalty < 0) {
     noteEl.textContent = `Rolling ${effective}d10 (${base} ${wound.penalty} wound)`;
-    noteEl.style.color = '#f5c96b';
+    noteEl.dataset.tone = 'warn';
   } else {
     noteEl.textContent = `Rolling ${effective}d10`;
-    noteEl.style.color = '#9e9e9e';
+    noteEl.dataset.tone = '';
   }
 }
 
@@ -3813,13 +3817,13 @@ function syncDiceWoundPenalty() {
   if (initRow && initLabel) {
     initRow.style.display = wound.penalty < 0 ? 'flex' : 'none';
     initLabel.innerHTML = wound.incapacitated
-      ? 'Apply Wound Status to Initiative <strong style="color:#ff7b7b;">(Incapacitated)</strong>'
+      ? 'Apply Wound Status to Initiative <strong class="tone-bad">(Incapacitated)</strong>'
       : `Apply Wound Penalty to Initiative <strong>(${wound.penalty})</strong>`;
   }
   if (wound.penalty < 0) {
     woundRow.style.display = 'flex';
     woundLabel.innerHTML = wound.incapacitated
-      ? `Apply Wound Status <strong style="color:#ff7b7b;">(Incapacitated)</strong>`
+      ? `Apply Wound Status <strong class="tone-bad">(Incapacitated)</strong>`
       : `Apply Wound Penalty <strong>(${wound.penalty})</strong>`;
   } else {
     woundRow.style.display = 'none';
@@ -3965,7 +3969,7 @@ function executeWodRoll() {
         else if (d.val === 1) { cls = 'die-one'; mark = '✗'; what = 'a 1: cancels one success'; }
         return `<span class="die-badge ${cls}" title="${d.val}, ${what}" aria-label="${d.val}, ${what}">${d.val}${mark ? `<span class="die-mark" aria-hidden="true">${mark}</span>` : ''}${bonusTag}</span>`;
       }).join('')
-    : '<span style="font-size:11px; color:#888;">No dice rolled (0 effective pool)</span>';
+    : '<span class="dice-empty">No dice rolled (0 effective pool)</span>';
 
   showReading(explainResult(result, { specialty, willpower: spendWp }));
 
@@ -4019,7 +4023,7 @@ function executeInitiativeRoll() {
     const outcomeLabel = 'Incapacitated (Cannot Act)';
     outcomeEl.textContent = outcomeLabel;
     outcomeEl.className = 'dice-outcome outcome-botch';
-    trayEl.innerHTML = '<span style="font-size:11px; color:#888;">Incapacitated — cannot roll Initiative</span>';
+    trayEl.innerHTML = '<span class="dice-empty">Incapacitated — cannot roll Initiative</span>';
     play3dRoll([]);
     const summary = `${prefix}Initiative: ${outcomeLabel}`;
     lastRollClipboardText = summary;
@@ -4038,7 +4042,7 @@ function executeInitiativeRoll() {
   outcomeEl.className = 'dice-outcome ' + outcomeClass;
 
   const dieCls = die === 10 ? 'die-ten' : (die === 1 ? 'die-one' : 'die-success');
-  trayEl.innerHTML = `<span class="die-badge ${dieCls}">${die}</span><span style="font-size:11.5px; color:#bbb; align-self:center; margin-left:4px;">(${breakdown})</span>`;
+  trayEl.innerHTML = `<span class="die-badge ${dieCls}">${die}</span><span style="color:var(--ink-muted); align-self:center; margin-left:4px;">(${breakdown})</span>`;
 
   const modStr = woundMod < 0 ? `, Wound ${woundMod}` : '';
   const summary = `${prefix}Initiative (1d10 + Dex ${dex} + Wits ${wit}${modStr}): [${die}] → ${total}`;
@@ -4370,7 +4374,7 @@ function renderRollHistory() {
       <span class="dice-history-text" title="${escapeHtmlForDice(item.summary)}">
         ${item.at ? `<time class="dice-history-time" datetime="${new Date(item.at).toISOString()}">${new Date(item.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>` : ''}<strong>${escapeHtmlForDice(item.traitDesc)}:</strong> <span class="${item.outcomeClass}">${escapeHtmlForDice(item.outcomeLabel)}</span>
       </span>
-      <button type="button" class="btn btn-sm copy-hist-btn" data-idx="${idx}" style="padding:1px 6px; font-size:10px;">Copy</button>
+      <button type="button" class="btn btn-sm copy-hist-btn" data-idx="${idx}">Copy</button>
     </div>
   `).join('');
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.13.0
+
+- One look for the whole site: six text sizes (none under 12px), four corner styles, five gaps, two fonts, one heading style and one button family.
+- Fixed: hard-to-read specialties and a colourless Share button in Parchment, off-centre X marks on phones, faint d10 and ? buttons, and the Dice/Guide buttons covering the sheet on laptops.
+- Phones: larger controls, the dice panel, roster and bottom bar no longer cut anything off.
+- The empty Spec box now appears at 4 dots, where a specialty is allowed, or when you point at a row.
+- Printed pages are unchanged.
+
 ## 1.12.0
 
 - "How this roll works" under the dice roller and every roll helper, and each result is read back step by step. Both are hidden when Beginner Hints is off.
