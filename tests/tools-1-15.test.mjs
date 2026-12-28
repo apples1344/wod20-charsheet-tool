@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { guessAbility, parseDamage, damagePool, rageDifficulty, rageAtMoonrise, castingParadox, backlash, nightmare } from '../assets/js/combat.js';
+import { attackKind, guessAbility, parseDamage, damagePool, rageDifficulty, rageAtMoonrise, castingParadox, backlash, nightmare } from '../assets/js/combat.js';
 import { purchases } from '../assets/js/buy.js';
 import { cleanCards } from '../assets/js/power-cards.js';
 import { withVersion, isNewSession, GAP_MS, KEEP } from '../assets/js/history.js';
@@ -151,4 +151,14 @@ test('an empty dice pool is not called a failure', async () => {
   const { resolveRoll } = await import('../assets/js/dice.js');
   assert.equal(resolveRoll({ pool: 0, difficulty: 6 }).outcomeLabel, 'No dice to roll');
   assert.match(resolveRoll({ pool: 0, difficulty: 6, willpower: true }).outcomeLabel, /1 Success/);
+});
+
+test('magick and powers in the Combat table are not treated as weapons', () => {
+  const list = [{ name: 'Brawl' }, { name: 'Melee' }, { name: 'Firearms' }];
+  const kind = (name, range, splat = 'vampire') => attackKind({ name, range }, splat, list);
+  assert.deepEqual(kind('Tempest Command (Forces 5/Prime 2)', 'Sight', 'mage'), { kind: 'magick', sphere: 5 });
+  assert.deepEqual(kind('Dodge into Yesterday (Time 4)', 'Self', 'mage'), { kind: 'magick', sphere: 4 });
+  assert.equal(kind('Shattering Note (Keening 4)', 'Hearing', 'wraith').kind, 'power');
+  assert.equal(kind('Rosary, held out', 'Sight', 'mortal').kind, 'power');
+  for (const [n, r] of [['Staff of Abjuration', 'Melee'], ['Brawl (Potence Strike)', 'Close'], ['.38 Snub Revolver', '12 yds'], ['Hunting Rifle', 'Line of sight'], ['Crinos Claws', 'Close']]) assert.equal(kind(n, r, 'mage').kind, 'weapon', n);
 });

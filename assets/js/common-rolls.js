@@ -94,14 +94,20 @@ export function drawCommonRolls() {
   byId('commonRolls').hidden = shown === 'Mine';
   if (shown === 'Mine') return;
   const weapons = shown === 'Fight' ? api.weapons().map(w => {
-    const go = el('button', { type: 'button', className: 'saved-roll-go is-weapon' },
+    const go = el('button', { type: 'button', className: 'saved-roll-go' },
       el('strong', { textContent: w.name }),
-      el('span', { textContent: `Dexterity${w.ability ? ` + ${w.ability.name}` : ''}` }),
-      el('span', { textContent: `${w.dice} ${w.dice === 1 ? 'die' : 'dice'}${w.damage ? `, damage ${w.damage}` : ''}` }));
+      el('span', { textContent: { magick: 'Magick: roll Arete', power: 'Pick the traits its book names' }[w.kind] || `Dexterity${w.ability ? ` + ${w.ability.name}` : ''}` }),
+      el('span', { textContent: [w.kind === 'weapon' ? `${w.dice} ${w.dice === 1 ? 'die' : 'dice'}` : '', w.damage ? (/^(str|\d)/i.test(w.damage) ? `damage ${w.damage}` : w.damage) : ''].filter(Boolean).join(', ') }));
     go.addEventListener('click', w.run);
     return el('div', { className: 'saved-roll' }, go);
   }) : [];
-  byId('commonRolls').replaceChildren(...weapons, ...commonRolls(api.splat(), id => Boolean(api.find({ id }))).filter(r => r.group === shown).map(r => {
+  const own = shown === 'Do' ? api.own() : { list: [] };
+  const ownCards = own.list.map(o => {
+    const go = el('button', { type: 'button', className: 'saved-roll-go', onclick: o.run }, el('strong', { textContent: o.name }), el('span', { textContent: o.text }));
+    return el('div', { className: 'saved-roll' }, go);
+  });
+  const heading = (text) => el('h3', { className: 'roll-heading', textContent: text });
+  byId('commonRolls').replaceChildren(...(weapons.length ? [heading('From your Combat table'), ...weapons, heading('Common moves')] : []), ...(ownCards.length ? [heading(own.heading), ...ownCards, heading('Everyday actions')] : []), ...commonRolls(api.splat(), id => Boolean(api.find({ id }))).filter(r => r.group === shown).map(r => {
     const a = api.find({ id: r.attr }), b = api.find({ id: r.ability });
     const note = commonNote(r, b.val, b.name, api.form());
     const pool = a.val + b.val;

@@ -34,7 +34,7 @@ export const TERMS = [
   { id: 'successes', group: 'play', term: 'Successes', text: 'Every die at or above the difficulty is a success, and each 1 rolled takes one away. One success is enough to manage; more means a better result.' },
   { id: 'botch', group: 'play', term: 'Botch', text: 'No successes and at least one 1 showing. Instead of simply failing, something goes wrong.' },
   { id: 'willpower', group: 'play', term: 'Willpower', match: ['Willpower', 'Psyche Willpower'], text: 'The character’s grit. Spend a point before a roll for one automatic success, or to hold out against fear or temptation. Points come back over time; the dots rarely change.' },
-  { id: 'health', group: 'play', term: 'Health', match: ['Health'], text: 'Seven levels from Bruised to Incapacitated. The lowest level you have marked sets the penalty to your dice pools; penalties do not add up.' },
+  { id: 'health', group: 'play', term: 'Health', match: ['Health'], text: 'Seven levels from Bruised to Incapacitated. The lowest one marked sets your dice penalty; they do not add up. Extra Bruised levels are set under Damage and healing.' },
   { id: 'wound', group: 'play', term: 'Wound penalty', text: 'Dice taken off every pool while the character is hurt. The dice roller here takes them off for you.' },
   { id: 'initiative', group: 'play', term: 'Initiative', text: 'Who acts first in a fight: one die plus Dexterity plus Wits. Highest goes first.' },
   { id: 'humanity', group: 'play', term: 'Humanity / Path', match: ['Humanity / Path', 'Humanity'], text: 'How close the character stays to their conscience. Doing terrible things can lower it, and a low rating changes how they act.' },

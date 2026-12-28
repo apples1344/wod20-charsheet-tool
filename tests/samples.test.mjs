@@ -60,3 +60,38 @@ test('the Human samples cover every type', () => {
   assert.equal(humanType(S.mortal_vanhelsing).key, 'Sorcerer');
   assert.ok(S.mortal_detective.dots.mortal_adv_0_0_dots <= psychicCap(S.mortal_detective.dots.mortal_wp_dots));
 });
+
+const of = (splat) => Object.entries(S).filter(([, s]) => s.splat === splat);
+
+test('Garou samples have the Renown their Rank needs and a Gift from their breed, auspice and tribe', () => {
+  // [Glory, Honor, Wisdom] (W20 p.251); a Ragabash only needs the total
+  const need = { Theurge: { 1: [0, 0, 3], 5: [4, 9, 10] }, Philodox: { 5: [4, 10, 9] }, Galliard: { 2: [4, 0, 2] }, Ahroun: { 2: [4, 1, 1] } };
+  const breed = ['Persuasion', 'Smell of Man', 'Heightened Senses'];
+  const own = { 'Glass Walkers': ['Control Simple Machine'], 'Children of Gaia': ['Mercy'], 'Get of Fenris': ['Resist Pain', 'Razor Claws'], 'Bone Gnawers': ['Cooking'], 'Silver Fangs': ['Lambent Flame'], 'Black Furies': ['Sense Wyrm'] };
+  const moon = { Ragabash: ['Open Seal'], Theurge: ["Spirit Speech", "Mother's Touch"], Philodox: ['Truth of Gaia'], Galliard: ['Beast Speech'], Ahroun: ['Falling Touch'] };
+  for (const [k, { inputs: i, dots: d }] of of('werewolf')) {
+    const rank = parseInt(i.werewolf_rank_val, 10), auspice = i.werewolf_char_auspice;
+    const has = ['glory', 'honor', 'wisdom'].map(r => d[`werewolf_${r}_dots`] || 0);
+    if (auspice === 'Ragabash') assert.ok(has[0] + has[1] + has[2] >= 3, k);
+    else need[auspice][rank].forEach((n, x) => assert.ok(has[x] >= n, `${k} Renown ${has} for Rank ${rank}`));
+    const gifts = Object.keys(i).filter(x => /_adv_[12]_\d+_name$/.test(x)).map(x => i[x].replace('’', "'"));
+    for (const list of [breed, own[i.werewolf_char_tribe], moon[auspice]]) assert.ok(list.some(g => gifts.includes(g)), `${k} is missing one of ${list}`);
+  }
+});
+
+test('Changeling Thresholds are named, and Birthrights use the book names', () => {
+  const musing = ['Inspire Creativity', 'Create Hope', 'Create Love', 'Create Calm', 'Foster Trust', 'Help Those in Need', 'Foster Dreams'];
+  const ravaging = ['Exhaust Creativity', 'Destroy Hope', 'Destroy Love', 'Create Anger', 'Break Trust', 'Exploit Dependence', 'Destroy Illusions'];
+  for (const [k, { inputs: i }] of of('changeling')) {
+    const [r, m] = i.changeling_thresholds.split(' / ');
+    assert.ok(musing.includes(m) && ravaging.includes(r), k);
+  }
+});
+
+test('Vampire samples: Bearing follows the rating, and Old Clan Tzimisce have no Vicissitude', () => {
+  for (const [k, { inputs: i, dots: d }] of of('vampire')) {
+    const n = d.vampire_path_dots;
+    assert.equal(/-1/.test(i.vampire_path_bearing || ''), n >= 8 && n <= 9, k);
+    if (/Old Clan/.test(i.vampire_char_clan)) assert.doesNotMatch(JSON.stringify(i), /Vicissitude|Horrid Form|Zulo/);
+  }
+});

@@ -3,9 +3,10 @@
  * leads to next. Every offer is a button the player presses; nothing changes by itself.
  */
 import {
-  guessAbility, parseDamage, damagePool, MOONS, rageDifficulty, rageAtMoonrise, castingParadox, backlash, nightmare
+  attackKind, guessAbility, parseDamage, damagePool, MOONS, rageDifficulty, rageAtMoonrise, castingParadox, backlash, nightmare
 } from './combat.js';
-import { nextHealing } from './tools.js';
+import { nextHealing, healthIds, formSteps, sidewaysResult } from './tools.js';
+import { WEREWOLF_FORMS } from './rules.js';
 import { openCards } from './power-cards.js';
 
 const MOON_KEY = 'wod_sheet_moon_v1';
@@ -50,50 +51,60 @@ export const setPoolByName = setAmount;
 
 /* ---------- what a finished roll leads to ---------- */
 
-function offer(text, label, run) {
+/** Each offer is { text, label, run } or, with several choices, { text, picks: [[label, run]] }. Using one leaves the others. */
+function offer(...list) {
   const host = document.getElementById('rollNext');
-  host.hidden = !text;
-  host.replaceChildren(...(text ? [el('p', { textContent: text })] : []));
-  if (label) host.append(el('button', { type: 'button', className: 'btn btn-accent', textContent: label, onclick: () => { host.hidden = true; run(); } }));
+  const shown = list.filter(o => o?.text);
+  host.hidden = !shown.length;
+  host.replaceChildren(...shown.map(o => {
+    const part = el('div', { className: 'roll-offer' }, el('p', { textContent: o.text }));
+    (o.picks || (o.label ? [[o.label, o.run]] : [])).forEach(([label, run]) => part.append(el('button', {
+      type: 'button', className: 'btn btn-accent', textContent: label,
+      onclick: () => { part.remove(); host.hidden = !host.childElementCount; run(); }
+    })));
+    return part;
+  }));
 }
 
 /** Called after every roll. `after` comes from whatever set the roll up. */
 export function afterRoll(result, { after, usesNightmare }) {
-  offer('');
+  offer();
+  const next = after?.(result);
   if (usesNightmare) {
     const rating = amount('nightmare');
     const n = nightmare(result, rating);
     if (n.dice) result.dice.slice(0, n.dice).forEach(d => { d.nightmare = true; });
     if (n.gain) {
       const why = [n.tens ? `${plural(n.tens, 'Nightmare die', 'Nightmare dice')} rolled 10` : '', result.isBotch ? 'the roll botched' : ''].filter(Boolean).join(' and ');
-      offer(`${why[0].toUpperCase()}${why.slice(1)}.`, `Add ${n.gain} Nightmare`, () => {
+      offer(next, { text: `${why[0].toUpperCase()}${why.slice(1)}.`, label: `Add ${n.gain} Nightmare`, run: () => {
         const now = Math.min(10, rating + n.gain);
         setAmount('nightmare', now);
         api.toast(now === 10 ? 'Nightmare is full: clear it and mark an Imbalance on Willpower (C20 p.275).' : `Nightmare is now ${now}.`);
-      });
+      } });
       return;
     }
   }
-  const next = after?.(result);
-  if (next) offer(next.text, next.label, next.run);
+  offer(next);
 }
 
 /* ---------- Attack ---------- */
 
 function readWeapon(row) {
   const [name, diff, damage, range] = [...row.querySelectorAll('input[type="text"]')].map(i => i.value.trim());
-  const ability = guessAbility({ name, range }, api.traits().filter(t => /_(custom_)?abi_/.test(t.id)));
-  return { name, diff, damage, ability };
+  const abilities = api.traits().filter(t => /_(custom_)?abi_/.test(t.id));
+  return { name, diff, damage, ability: guessAbility({ name, range }, abilities), ...attackKind({ name, range }, api.splat(), abilities) };
 }
 
 /** The named weapons on the sheet, as rolls for the Fight tab. */
 export const weaponRolls = (root) => [...(root?.querySelectorAll('[id$="_combat_tbody"] > tr') || [])].map(row => {
   const w = readWeapon(row);
-  return w.name ? { name: w.name, ability: w.ability, dice: api.attribute('dex') + (w.ability?.val || 0), damage: w.damage, run: () => attack(row) } : null;
+  return w.name ? { name: w.name, kind: w.kind, ability: w.ability, dice: api.attribute('dex') + (w.ability?.val || 0), damage: w.damage, run: () => attack(row) } : null;
 }).filter(Boolean);
 
 function attack(row) {
-  const { name, diff, damage: dmgText, ability } = readWeapon(row);
+  const { name, diff, damage: dmgText, ability, kind: how, sphere } = readWeapon(row);
+  if (how === 'magick') { api.openCasting(sphere); return; }
+  if (how === 'power') { api.setUpPool(0, null, name, { hint: 'Tap the traits your book names for this, then pick a difficulty.' }); return; }
   const sp = api.splat();
   const dmg = parseDamage(dmgText);
   const kind = dmg ? TYPE[dmg.type] : '';
@@ -130,23 +141,28 @@ export function drawAttackButtons(root) {
     const named = Boolean(row.querySelector('input')?.value.trim());
     let b = cell?.querySelector('.attack-btn');
     if (!named) { b?.remove(); return; }
-    if (b || !cell) return;
-    b = chip('Attack', () => attack(row), 'Roll to hit, then damage');
-    b.classList.add('attack-btn');
-    cell.prepend(b);
+    if (!cell) return;
+    if (!b) {
+      b = chip('Attack', () => attack(row));
+      b.classList.add('attack-btn');
+      cell.prepend(b);
+    }
+    const [text, title] = { magick: ['Cast', 'Opens the casting helper'], power: ['Use', 'Opens the roller, so you can pick its traits'], weapon: ['Attack', 'Roll to hit, then damage'] }[readWeapon(row).kind];
+    if (b.textContent !== text) b.textContent = text;
+    b.title = title;
   });
 }
 
 /* ---------- buttons on the pools ---------- */
 
-const trackOf = (st) => Array.from({ length: 7 }, (_, i) => st.health[`${st.splat}_hlth_${i}`] || 'empty');
+const trackOf = (st) => healthIds(st).map(id => st.health[id] || 'empty');
 
 function healWithBlood() {
   const st = api.capture();
   const h = nextHealing('vampire', trackOf(st));
   if (!h) { api.toast('Nothing to heal'); return; }
   if (h.type === 'aggravated') { api.toast('Aggravated wounds take a full day of rest and 5 Blood. Use Damage and healing.'); return; }
-  if (spend('blood')) { api.setHealth(Object.fromEntries(h.boxes.map((v, i) => [`vampire_hlth_${i}`, v]))); api.toast(`Healed ${h.level} for 1 Blood.`); }
+  if (spend('blood')) { const ids = healthIds(st); api.setHealth(Object.fromEntries(h.boxes.map((v, i) => [ids[i], v]))); api.toast(`Healed ${h.level} for 1 Blood.`); }
 }
 
 function frenzyRoll() {
@@ -192,6 +208,56 @@ export const afterCasting = (kind, sphere) => (r) => {
   return n ? { text: r.isBotch ? 'A botched casting.' : 'Vulgar magick draws Paradox.', label: `Take ${n} Paradox`, run: () => setAmount('para', Math.min(20, amount('para') + n)) } : null;
 };
 
+/** The cost of a power, offered beside the result so it is not forgotten. */
+export const afterCost = (pool, n) => () => (n ? { text: 'Paid for it yet?', label: `Spend ${n} ${POOLS[api.splat()][pool][0]}`, run: () => spend(pool, n) } : null);
+
+/* ---------- Werewolf: changing form, stepping sideways ---------- */
+
+function shiftRoll() {
+  const from = api.form();
+  const name = (f) => WEREWOLF_FORMS[f].label;
+  const steps = formSteps(from);
+  api.setUp({
+    name: 'Change form', traits: [{ id: 'werewolf_attr_sta', name: 'Stamina' }, { id: 'werewolf_abi_0_primal-urge', name: 'Primal-Urge' }],
+    mod: 0, difficulty: WEREWOLF_FORMS[from].shift, specialty: false, wounds: true
+  }, {
+    title: 'Change form',
+    hint: `From ${name(from)}. Successes needed: ${steps.map(s => `${name(s.form)} ${s.need}`).join(', ')}. No roll if you spend 1 Rage or go back to your breed form.`,
+    after: (r) => {
+      const can = steps.filter(s => s.need <= r.netSuccesses);
+      return can.length ? { text: 'You can change to:', picks: can.map(s => [name(s.form), () => api.setForm(s.form)]) } : { text: r.isBotch ? 'A botch: the change goes wrong.' : `You stay in ${name(from)}.` };
+    }
+  });
+}
+
+function sidewaysRoll() {
+  const g = api.traits().find(x => x.id === 'werewolf_gnosis_dots')?.val || 0;
+  api.setUpPool(g, null, 'Step sideways', {
+    parts: [['Gnosis', g]],
+    hint: 'The difficulty is the Gauntlet here. Usually 9 in a lab, 8 downtown, 7 on a city street, 6 in the country, 5 in deep wilderness, 4 or less at a strong caern (W20 p.309).',
+    after: (r) => ({ text: sidewaysResult(r) })
+  });
+}
+
+/** Rolls only this game has, for the Do tab: { heading, list: [{ name, text, run }] }. */
+export function ownRolls() {
+  const sp = api.splat();
+  const dots = (re) => api.traits().some(t => re.test(t.id) && t.val > 0);
+  if (sp === 'werewolf') {
+    return { heading: 'Garou', list: [
+      { name: 'Change form', text: 'Stamina + Primal-Urge', run: shiftRoll },
+      { name: 'Step sideways', text: 'Gnosis against the Gauntlet', run: sidewaysRoll }] };
+  }
+  if (sp === 'mage') return { heading: 'Magick', list: [{ name: 'Cast an effect', text: 'Arete. Opens the casting helper', run: () => api.openCasting() }] };
+  if (sp === 'changeling') return { heading: 'Arts', list: dots(/^changeling_adv_1_/) ? [{ name: 'Cast a cantrip', text: 'Art + Realm. Opens the cantrip helper', run: () => api.openHelper('cantripCasting') }] : [] };
+  if (sp === 'mortal') {
+    return { heading: 'Your powers', list: [
+      ...(dots(/^mortal_adv_0_/) ? [{ name: 'Use a Path or psychic power', text: 'Opens Numina tools', run: () => api.openHelper('numinaHelper') }] : []),
+      ...(dots(/^mortal_faith_dots/) ? [{ name: 'Call on True Faith', text: 'Repel, or resist a power', run: () => api.openHelper('faithHelper') }] : [])] };
+  }
+  return { heading: '', list: [] };
+}
+
 function chipsFor(sp) {
   if (sp === 'vampire') {
     return [['vampire_blood_sq1', [
@@ -221,6 +287,7 @@ function chipsFor(sp) {
     return [['mage_arete_dots', [chip('Cast', () => api.openCasting(), 'Set up a casting roll'), chip('My rotes', () => openCards('rotes', 'Rotes'))]],
       ['mage_para_sq1', [chip('Backlash roll', backlashRoll)]]];
   }
+  if (sp === 'changeling') return [['changeling_glamour_sq', [chip('Cast a cantrip', () => api.openHelper('cantripCasting'), 'Works out the dice, difficulty and Glamour')]]];
   return [];
 }
 

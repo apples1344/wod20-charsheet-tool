@@ -746,27 +746,27 @@ export const SPLAT_RULES = {
 /** Werewolf form attribute modifiers (quoted from the W20 form tables by the maintainer). */
 export const WEREWOLF_FORMS = {
   homid: {
-    label: 'Homid',
+    label: 'Homid', shift: 6,
     str: 0, dex: 0, sta: 0, man: 0, app: 0,
     summary: 'Base Form · No attribute modifiers'
   },
   glabro: {
-    label: 'Glabro',
+    label: 'Glabro', shift: 7,
     str: 2, dex: 0, sta: 2, man: -2, app: -1,
     summary: 'Str +2 · Sta +2 · Man -2 · App -1 · Shift diff. 7'
   },
   crinos: {
-    label: 'Crinos',
+    label: 'Crinos', shift: 6,
     str: 4, dex: 1, sta: 3, man: 'zero', app: 'zero',
     summary: 'Str +4 · Dex +1 · Sta +3 · Man 0 · App 0 · Claws, Bite Str+1 Agg · Shift diff. 6'
   },
   hispo: {
-    label: 'Hispo',
+    label: 'Hispo', shift: 7,
     str: 3, dex: 2, sta: 3, man: 'zero', app: 0,
     summary: 'Str +3 · Dex +2 · Sta +3 · Man 0 · Bite Str+2, Claws Str+1 Agg · Perception diff. -1 · Shift diff. 7'
   },
   lupus: {
-    label: 'Lupus',
+    label: 'Lupus', shift: 6,
     str: 1, dex: 2, sta: 2, man: 'zero', app: 0,
     summary: 'Str +1 · Dex +2 · Sta +2 · Man 0 · Bite Str+1 Agg · Perception diff. -2 · Shift diff. 6'
   }

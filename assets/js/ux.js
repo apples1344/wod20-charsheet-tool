@@ -51,7 +51,7 @@ function initMiniHeader(api) {
   const activeRoot = () => document.getElementById('splat-' + api.getSplat());
   const healthBoxes = (root) => {
     const sp = api.getSplat();
-    return Array.from(root.querySelectorAll(`.health-box[data-id^="${sp}_hlth"]`)).slice(0, 7);
+    return Array.from(root.querySelectorAll(`.health-box[data-id^="${sp}_hlth"]`)).filter(b => !b.closest('tr').hidden && !/_chim_/.test(b.dataset.id));
   };
 
   function render() {

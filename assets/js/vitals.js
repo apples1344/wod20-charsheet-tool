@@ -3,7 +3,7 @@
 
 let api = null;
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
-const boxesOf = () => [...(api.root()?.querySelectorAll('.health-box') || [])];
+const boxesOf = () => [...(api.root()?.querySelectorAll('tr:not([hidden]) .health-box') || [])];
 const nameOf = (box) => box.closest('tr')?.querySelector('.ht-label')?.textContent.trim() || 'Health level';
 
 function step(label, sign, off, run) {

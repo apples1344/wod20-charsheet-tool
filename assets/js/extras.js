@@ -3,14 +3,14 @@
  * Everything typed by the player is shown with textContent / value, never as HTML.
  */
 import {
-  parseXpLog, xpTotals, XP_LOG_MAX, startingPools, CASTING_KINDS, castingRoll,
+  cantripRoll, healthIds, extraBruised, hasHugeSize, parseXpLog, xpTotals, XP_LOG_MAX, startingPools, CASTING_KINDS, castingRoll,
   DAMAGE_TYPES, SOAK_SPECIAL, soakPool, damageAfterSoak, markDamage, nextHealing, healsLikeHuman
 } from './tools.js';
 import {
   HUMAN_TYPES, humanType, PATHS, PHENOMENA, FAITH_LABELS, FAITH_START_MAX, faithDots, faithRoll, pathRoll, psychicRoll, psychicCap
 } from './human.js';
 import { howBox } from './explain-ui.js';
-import { afterCasting } from './actions.js';
+import { afterCasting, afterCost } from './actions.js';
 import { purchases } from './buy.js';
 import { creating } from './flow.js';
 import { computeCreation } from './creation.js';
@@ -188,6 +188,62 @@ function bindCasting() {
   });
 }
 
+/* ---------- Changeling cantrips ---------- */
+
+const cantrip = { art: '', realms: new Set(), missing: 0, wyrd: 'wyrd', bunk: 0, affinity: false, mod: 0 };
+
+function drawCantrip() {
+  const box = byId('cantripBody');
+  if (!box) return;
+  const traits = api.traits();
+  const arts = traits.filter(t => /^changeling_adv_1_/.test(t.id) && t.val > 0);
+  const realms = traits.filter(t => /^changeling_adv_2_/.test(t.id) && t.val > 0);
+  if (!arts.length) { box.replaceChildren(note('Give an Art and a Realm some dots first. Then this works out the dice, the difficulty and the Glamour.')); return; }
+  const key = (t) => t.id.replace(/^changeling_adv_2_/, '');
+  const c = cantrip;
+  if (!arts.some(a => a.id === c.art)) c.art = arts[0].id;
+  [...c.realms].forEach(k => { if (!realms.some(t => key(t) === k)) c.realms.delete(k); });
+  const num = (min, max, prop) => { const i = el('input', { type: 'number', min, max, value: c[prop] }); i.addEventListener('input', () => { c[prop] = i.value; show(); }); return i; };
+  const sel = (options, prop) => { const s = pick(options, c[prop]); s.addEventListener('change', () => { c[prop] = s.value; show(); }); return s; };
+  const out = el('p', { className: 'cast-result' });
+  out.setAttribute('aria-live', 'polite');
+  const go = button('Set up roll', () => {
+    const r = read(), art = arts.find(a => a.id === c.art), realm = realms.find(t => key(t) === r.realm);
+    api.setUp({
+      name: `Cantrip: ${art.name}`, traits: [art, ...(realm ? [realm] : [])].map(t => ({ id: t.id, name: t.name })),
+      mod: 0, difficulty: r.difficulty, specialty: false, wounds: true
+    }, { title: `Cantrip: ${art.name}`, hint: 'Worked out in the cantrip helper. Change it if your Storyteller says so.', after: afterCost('glamour', r.glamour) });
+  }, 'btn btn-accent');
+  const read = () => cantripRoll({
+    art: arts.find(a => a.id === c.art)?.val, realms: Object.fromEntries(realms.filter(t => c.realms.has(key(t))).map(t => [key(t), t.val])),
+    missing: c.missing, wyrd: c.wyrd === 'wyrd', bunk: c.bunk, affinity: c.affinity, modifier: c.mod
+  });
+  const show = () => {
+    const r = read(), art = arts.find(a => a.id === c.art), realm = realms.find(t => key(t) === r.realm);
+    go.disabled = !r.ready;
+    out.textContent = r.ready
+      ? `Roll ${r.pool} ${r.pool === 1 ? 'die' : 'dice'} (${art.name} ${art.val}${realm ? ` + ${realm.name} ${realm.val}` : ''}) at difficulty ${r.difficulty}. ${r.glamour ? `Costs ${r.glamour} Glamour.` : 'Costs no Glamour.'}`
+      : 'Tap the Realm that covers your target: Actor, Fae, Nature or Prop.';
+  };
+  const chips = el('div', { className: 'realm-picks', role: 'group' }, ...realms.map(t => {
+    const b = button(`${t.name} ${t.val}`, () => { const k = key(t); if (c.realms.has(k)) c.realms.delete(k); else c.realms.add(k); b.setAttribute('aria-pressed', String(c.realms.has(k))); show(); });
+    b.setAttribute('aria-pressed', String(c.realms.has(key(t))));
+    return b;
+  }));
+  chips.setAttribute('aria-label', 'Realms used');
+  const tick = el('input', { type: 'checkbox', checked: c.affinity });
+  tick.addEventListener('change', () => { c.affinity = tick.checked; show(); });
+  box.replaceChildren(
+    el('div', { className: 'cast-grid' }, field('Art', sel(arts.map(a => [a.id, `${a.name} ${a.val}`]), 'art')), field('Type', sel([['wyrd', 'Wyrd: 1 Glamour'], ['chimerical', 'Chimerical: free']], 'wyrd'))),
+    el('p', { className: 'realm-label', textContent: 'Realms used' }), chips,
+    el('div', { className: 'cast-grid' }, field('Realms you lack', num(0, 6, 'missing')), field('Bunk', sel([[0, 'None'], ...[1, 2, 3, 4, 5].map(n => [n, `${n} easier`])], 'bunk')), field('Other modifier', num(-5, 5, 'mod'))),
+    el('label', { className: 'damage-special' }, tick, ' Uses your kith\'s affinity Realm (1 easier)'),
+    out, go,
+    note('Art + your lowest Realm used, difficulty 8 (C20 p.194-196). Scene and Time add no dice and make it 1 harder each. Every Realm you lack costs 1 Glamour (p.232). Your Storyteller rates the bunk.')
+  );
+  show();
+}
+
 /* ---------- Human types ---------- */
 
 const note = (text, cls = 'helper-note') => el('p', { className: cls, textContent: text });
@@ -339,7 +395,7 @@ function drawNumina(st) {
     ability?.addEventListener('change', () => { box.dataset.ability = ability.value; show(); });
     show();
     kids.push(grid, out, warn);
-    if (!mind) kids.push(button('Set up roll', () => { const r = roll(); api.setDice(r.pool, r.difficulty, name, about()); }, 'btn btn-accent btn-sm'), how);
+    if (!mind) kids.push(button('Set up roll', () => { const r = roll(); api.setDice(r.pool, r.difficulty, name, { ...about(), after: afterCost('wp', 1) }); }, 'btn btn-accent btn-sm'), how);
     kids.push(note(mode === 'path'
       ? 'Casting Attribute + Ability, difficulty level + 4 (M20 Sorcerer p.12). Spells take one turn per level, rituals ten minutes per level.'
       : 'Willpower rating, difficulty level + 3 (M20 Sorcerer p.54). Some Phenomena name their own roll; check the page.'));
@@ -369,7 +425,7 @@ function drawFaith(st) {
   wp.addEventListener('change', () => how.update({ ...faithRoll('repel', f, wp.value), ...about('repel'), wound: api.wound(), applyWound: true }));
   const go = (kind, label) => () => {
     const r = faithRoll(kind, f, wp.value);
-    api.setDice(r.pool, r.difficulty, label, about(kind));
+    api.setDice(r.pool, r.difficulty, label, { ...about(kind), after: afterCost('wp', 1) });
   };
   box.replaceChildren(
     el('p', { className: 'faith-labels', textContent: FAITH_LABELS.slice(1, f + 1).map((t, i) => `${i + 1} ${t}`).join(' · ') }),
@@ -385,9 +441,30 @@ function drawFaith(st) {
 
 const damageUi = {}; // per game line: what the player last typed
 
-function trackIds(sp, chimerical) {
-  const mid = sp === 'changeling' ? (chimerical ? '_hlth_chim_' : '_hlth_real_') : '_hlth_';
-  return Array.from({ length: 7 }, (_, i) => `${sp}${mid}${i}`);
+const isTroll = (st) => st.splat === 'changeling' && /\btroll\b/i.test(st.inputs?.changeling_char_kith || '');
+
+/** Shows as many extra Bruised boxes as the character has. */
+function drawExtraLevels(st) {
+  const n = extraBruised(st);
+  document.querySelectorAll(`#splat-${st.splat} .ht-extra`).forEach((tr, i) => { tr.hidden = i >= n; });
+  api.healthDrawn();
+}
+
+/** Where the player says how many there are. Trolls get theirs from oaths, so they are asked in those words. */
+function extraLevelsField(st) {
+  const box = byId(`${st.splat}_hlth_extra`);
+  const troll = isTroll(st);
+  const s = pick(troll ? [[0, 'None'], [1, 'First oath: 1 more'], [2, 'Second oath: 2 more']] : [[0, 'None'], [1, '1 more'], [2, '2 more']], parseInt(box.value, 10) || 0);
+  s.className = 'extra-levels';
+  s.addEventListener('change', () => {
+    box.value = s.value === '0' ? '' : s.value;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    api.changed();
+    refreshExtras();
+  });
+  const text = troll ? 'Titan\'s Power also adds Strength: put those dots on yourself (C20 p.113). Nine levels at most.'
+    : (hasHugeSize(st) ? 'Huge Size already adds one by itself.' : '');
+  return [el('div', { className: 'cast-grid' }, field(troll ? 'Oaths sworn (extra Bruised)' : 'Extra Bruised levels', s)), ...(text ? [el('p', { className: 'damage-note', textContent: text })] : [])];
 }
 
 function drawDamage(st) {
@@ -403,7 +480,7 @@ function drawDamage(st) {
   const soaked = el('input', { type: 'number', min: 0, max: 30, value: ui.soaked });
   const type = pick(Object.entries(DAMAGE_TYPES), ui.type);
   const chimerical = sp === 'changeling' && ui.special;
-  const ids = trackIds(sp, chimerical);
+  const ids = healthIds(st, chimerical);
   const track = ids.map(id => st.health[id] || 'empty');
   const soak = soakPool(st, ui.type, ui.special);
   const setTrack = (boxes) => api.applyHealth(Object.fromEntries(ids.map((id, i) => [id, boxes[i]])));
@@ -423,7 +500,7 @@ function drawDamage(st) {
   if (soak.note) kids.push(el('p', { className: 'damage-note', textContent: soak.note }));
   const mark = (soaked) => {
     const n = damageAfterSoak(sp, ui.type, ui.amount, soaked);
-    const r = markDamage(sp, trackIds(sp, chimerical).map(id => api.capture().health[id] || 'empty'), ui.type, n);
+    const r = markDamage(sp, ids.map(id => api.capture().health[id] || 'empty'), ui.type, n);
     setTrack(r.boxes);
     ui.soaked = 0;
     api.toast(`${n ? `${n} ${DAMAGE_TYPES[ui.type].toLowerCase()} marked` : 'Nothing gets through'}${r.status && n ? `. ${r.status}` : ''}`);
@@ -443,6 +520,7 @@ function drawDamage(st) {
     kids.push(el('p', { className: 'damage-note', textContent: `Next to heal: ${heal.level} (${heal.type}). Takes ${heal.time} (${heal.page}).` }),
       button('Heal this level', () => { setTrack(heal.boxes); refresh(); }));
   }
+  kids.push(...extraLevelsField(st));
   kids.push(note(`Damage first, then soak, then mark what is left. Rules: ${soak.pages}.`));
   const focus = box.contains(document.activeElement) ? [...box.querySelectorAll('input, select, button')].indexOf(document.activeElement) : -1;
   box.replaceChildren(...kids);
@@ -484,6 +562,8 @@ export function refreshExtras() {
   drawPoolHelper(api.splat());
   const st = api.capture();
   if (st.splat === 'mortal') { drawHumanType(st); drawNumina(st); drawFaith(st); }
+  if (st.splat === 'changeling') drawCantrip(st);
+  if (st.splat !== 'wraith') drawExtraLevels(st);
   drawDamage(st);
 }
 
@@ -496,7 +576,7 @@ export function initExtras(options) {
   let t = 0;
   const later = () => { clearTimeout(t); t = setTimeout(refreshExtras, 250); };
   // Typing inside a helper must not redraw it under the player's cursor.
-  const inHelper = (e) => e.target.closest('.damage-helper, .numina-helper, #faithHelper');
+  const inHelper = (e) => e.target.closest('.damage-helper, .numina-helper, #faithHelper, #cantripCasting');
   sheet.addEventListener('input', (e) => { if (!inHelper(e)) later(); });
   sheet.addEventListener('click', (e) => { if (e.target.closest('.dot, .dots-container, .health-box, .clearHealthBtn, .removeDynRowBtn, .shift-form-btn')) later(); });
   new MutationObserver((muts) => {

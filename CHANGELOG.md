@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.18.0
+
+- Extra Bruised health levels. The Huge Size Merit adds one by itself; anyone else sets them under Damage and healing. Trolls are asked by oath. They count in wound penalties, healing, Play, print, share links and the Storyteller screen.
+- Changeling: a cantrip helper works out the dice, difficulty and Glamour, and offers to spend it.
+- Werewolf: Change form and Step sideways, in the Do tab.
+- Human: Path, psychic and True Faith rolls can be reached from the Do tab, and offer to spend the Willpower.
+
+## 1.17.2
+
+- All 36 samples checked again. Corrected: Dragomir (powers, Bearing, Blood), Kallum (Renown, height, a missing Homid Gift), Soren and Helene (missing starting Gifts), Justinian and Prospero (spell difficulties), Dana and Magdalena (Practices), Zara (Birthrights), and the Thresholds of all six changelings.
+- Small tablets: names of powers and Backgrounds get a full line, so they can be read.
+- Changeling: Antithesis and Threshold are two-line boxes, so nothing is cut off.
+
+## 1.17.1
+
+- The Fight tab has headings, From your Combat table and Common moves, instead of an unexplained coloured edge.
+- Magick in the Combat table, like "Forces 5/Prime 2", opens the casting helper at that Sphere level. It was wrongly set to Dexterity + Melee.
+- Other powers in the Combat table let you pick the traits your book names, instead of guessing Melee.
+
 ## 1.17.0
 
 - One rule for every roll: a tap sets it up, you pick the difficulty and press Roll. This now covers traits, weapons, powers, Willpower, frenzy, Rage and backlash. A difficulty is filled in only when the book fixes it or you wrote it down yourself.

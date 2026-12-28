@@ -188,3 +188,7 @@
 @media print and (max-height: 285mm) {
   body.print-compact .sheet-wrapper { zoom: 0.78; }
 }
+
+@media print {
+  .pool-box > .print-mirror.pm-area { width: 100%; box-sizing: border-box; }
+}

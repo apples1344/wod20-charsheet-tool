@@ -1128,6 +1128,11 @@ body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }
   .sheet-wrapper .trait-spec-input { flex: 0 1 60px; min-width: 0; padding-inline: 4px; }
   .renown-counter-badge { display: none; }
   .sheet-wrapper .trait-leader { min-width: 0; }
+  .sheet-wrapper .trait-flex-row:has(> .trait-name-input) { flex-wrap: wrap; row-gap: 2px; }
+  .sheet-wrapper .trait-flex-row > .trait-name-input { flex: 1 0 100%; }
+  .sheet-wrapper .section-header-flex .btn-sm { padding-inline: 8px; font-size: var(--t-12); }
+  .sheet-wrapper .section-header-flex .sub-col-title { flex: 0 0 auto; }
+  .sheet-wrapper .section-header-flex { flex-wrap: wrap; }
   .pool-box .square-box { width: 13px; height: 13px; min-width: 0; font-size: 9px; line-height: 11px; }
   .pool-box .boxes-container { gap: 2px; }
   .pool-box .temp-step-btn { min-width: 26px; padding: 0; }
@@ -1169,19 +1174,32 @@ body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }
   .vital-note.is-hurt { color: #f0c36b; }
   body[data-theme="parchment"] .vital-note.is-hurt { color: #8a5a00; }
   body.is-unhurt :is(#bloodHealBtn, .clearHealthBtn) { display: none; }
-  .is-weapon { box-shadow: inset 3px 0 0 var(--accent-color); }
+  .roll-heading { grid-column: 1 / -1; margin: 0; color: var(--ink-muted); font: 600 var(--t-14)/1.3 var(--font-sans); }
+  .saved-roll + .roll-heading { margin-top: 8px; }
   #diceEffectiveNote[hidden] { display: none; }
   #newRollBtn { margin-top: 8px; }
 }
 @media screen and (max-width: 768px) {
   .vitals { gap: 8px 6px; }
-  .vital:not(.vital-health) { flex: 1 1 96px; flex-wrap: wrap; justify-content: center; gap: 0; padding: 4px; }
+  .vital:not(.vital-health) { flex: 1 1 94px; flex-wrap: wrap; justify-content: center; gap: 0; padding: 4px 1px; }
+  .vital b { min-width: 20px; }
   .vital:not(.vital-health) .vital-name { flex: 1 0 100%; margin: 0; text-align: center; font-size: var(--t-12); }
   .vital .mini-step { width: 36px; height: 36px; }
   .vital-health { flex: 1 1 100%; min-width: 0; padding: 4px 8px; }
   .vital-health .vital-boxes { flex: 1; min-width: 0; }
   .vital .mini-hbox { flex: 1 1 0; min-width: 0; max-width: 36px; height: 32px; padding: 0; }
   .vital-note { white-space: nowrap; font-size: var(--t-12); }
+}
+
+/* extra Bruised levels, cantrip helper, offers after a roll */
+.ht-extra[hidden], .hlth-extra { display: none !important; }
+@media screen {
+  .realm-label { margin: 8px 0 4px; font-size: var(--t-14); }
+  .realm-picks { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .realm-picks [aria-pressed="true"] { background: var(--accent-color); border-color: var(--accent-color); color: #fff; }
+  .roll-offer + .roll-offer { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-color); }
+  .roll-offer { display: flex; flex-wrap: wrap; gap: 8px; }
+  .roll-offer p { flex: 1 0 100%; margin: 0; }
 }
 
 /* Paper keeps the exact sizes it had before the screen design was unified. */

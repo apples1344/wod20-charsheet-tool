@@ -19,6 +19,22 @@ export function guessAbility({ name = '', range = '' }, abilities) {
   return has('melee') || has('brawl');
 }
 
+const SPHERE = /\b(?:correspondence|data|entropy|forces|life|matter|mind|prime|primal utility|spirit|dimensional science|time)\s+([1-5])\b/gi;
+
+/**
+ * Not every line in the Combat table is swung or shot.
+ * { kind: 'magick', sphere } is cast with Arete; 'power' has its own roll in the book, so nothing is guessed; the rest is a 'weapon'.
+ */
+export function attackKind({ name = '', range = '' }, splat, abilities) {
+  if (splat === 'mage') {
+    const levels = [...name.matchAll(SPHERE)].map(m => Number(m[1]));
+    if (levels.length) return { kind: 'magick', sphere: Math.max(...levels) };
+  }
+  const plain = HANDS.test(name) || GUNS.test(name) || THROWN.test(name) || abilities.some(a => new RegExp(`\\b${a.name.replace(/[^a-z ]/gi, '.')}\\b`, 'i').test(name));
+  if (!plain && (/\([A-Z][a-z]+ [1-5]\)/.test(name) || /sight|hearing|^\s*self/i.test(range))) return { kind: 'power' };
+  return { kind: 'weapon' };
+}
+
 /** Reads "Str+1L", "Strength + 2 Agg", "5 (Stun)", "8". Null when there is nothing to roll. */
 export function parseDamage(text) {
   const t = String(text || '').trim();

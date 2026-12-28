@@ -67,7 +67,7 @@ function unpackStateBinary(bytes, doc, setRows) {
     dots[el.dataset.id] = i % 2 === 0 ? (b >> 4) : (b & 0x0f);
   });
 
-  const healthEls = container ? Array.from(container.querySelectorAll('.health-box')) : [];
+  const healthEls = linkOrder(container, '.health-box');
   const healthByteLen = readVarint(bytes, cursor);
   const healthSlice = bytes.slice(cursor.pos, cursor.pos + healthByteLen);
   cursor.pos += healthByteLen;

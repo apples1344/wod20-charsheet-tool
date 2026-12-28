@@ -1214,9 +1214,9 @@ export const SAMPLE_CHARACTERS = {
       "vampire_flaw_0_name": "Territorial",
       "vampire_flaw_0_type": "Mental",
       "vampire_flaw_0_cost": "2 pt.",
-      "vampire_p2_custom": "Elder Powers: Control Weather, Wolf/Bat/Mist Form, Horrid Form (Zulo).",
+      "vampire_p2_custom": "Elder powers: Species Speech, Conquer the Beast, Clairvoyance, Obedience, Mass Manipulation, Personal Armor, Earth Control, Shape of the Beast’s Wrath.",
       "vampire_path_name": "Path of Honorable Accord",
-      "vampire_path_bearing": "—",
+      "vampire_path_bearing": "-1 difficulty",
       "vampire_blood_per_turn": "8",
       "vampire_weakness_box": "Must sleep surrounded by two handfuls of soil from his ancestral mountain valley.",
       "vampire_combat_0_0": "Carpathian Broadsword",
@@ -1245,6 +1245,8 @@ export const SAMPLE_CHARACTERS = {
       "vampire_desc": "Appears 40, tall and lean, silver-white hair tied back, dark amber eyes, wearing a heavy crimson cloak."
     },
     "dots": {
+      "vampire_blood_sq4": 10,
+      "vampire_blood_sq3": 10,
       "vampire_attr_str": 7,
       "vampire_attr_dex": 6,
       "vampire_attr_sta": 7,
@@ -1673,6 +1675,7 @@ export const SAMPLE_CHARACTERS = {
     "splat": "werewolf",
     "isTenDotMode": false,
     "inputs": {
+      "werewolf_adv_1_2_name": "Smell of Man",
       "werewolf_char_name": "Kallum Iron-Jaw",
       "werewolf_char_player": "Sample",
       "werewolf_char_chronicle": "Rustbelt Howl",
@@ -1729,9 +1732,10 @@ export const SAMPLE_CHARACTERS = {
       "werewolf_gear": "Silver klaive in leather sheath, heavy boots, cast-iron skillet.",
       "werewolf_locations": "Timber cabin on the edge of the northern caern woods.",
       "werewolf_history": "Loud-laughing and fiercely loyal, Kallum earned his Fostern rank defending the northern caern from Bane raiders. After patrol, he cooks huge breakfasts for his exhausted packmates and treats every rookie Cliath like a younger brother.",
-      "werewolf_desc": "27 years old, towering 6'5\" frame, braided blonde beard, warm amber eyes, and silver-scarred knuckles."
+      "werewolf_desc": "27 years old, towering 6'11\" frame, braided blonde beard, warm amber eyes, and silver-scarred knuckles."
     },
     "dots": {
+      "werewolf_adv_1_2_dots": 1,
       "werewolf_attr_str": 4,
       "werewolf_attr_dex": 4,
       "werewolf_attr_sta": 4,
@@ -1776,7 +1780,7 @@ export const SAMPLE_CHARACTERS = {
       "werewolf_adv_1_1_dots": 1,
       "werewolf_adv_2_0_dots": 1,
       "werewolf_adv_2_1_dots": 1,
-      "werewolf_glory_dots": 3,
+      "werewolf_glory_dots": 4,
       "werewolf_honor_dots": 2,
       "werewolf_wisdom_dots": 1,
       "werewolf_rage_dots": 5,
@@ -1788,7 +1792,7 @@ export const SAMPLE_CHARACTERS = {
       "werewolf_abi_1_performance": 0,
       "werewolf_abi_2_computer": 0,
       "werewolf_abi_2_science": 0,
-      "werewolf_glory_sq": 3,
+      "werewolf_glory_sq": 4,
       "werewolf_honor_sq": 2,
       "werewolf_wisdom_sq": 1
     },
@@ -1925,6 +1929,9 @@ export const SAMPLE_CHARACTERS = {
     "splat": "werewolf",
     "isTenDotMode": false,
     "inputs": {
+      "werewolf_adv_2_3_name": "Lambent Flame",
+      "werewolf_adv_1_4_name": "Truth of Gaia",
+      "werewolf_adv_1_3_name": "Persuasion",
       "werewolf_char_name": "Soren Storm-Breaker",
       "werewolf_char_player": "Sample",
       "werewolf_char_chronicle": "Songs of the Sept",
@@ -2012,6 +2019,9 @@ export const SAMPLE_CHARACTERS = {
       "werewolf_desc": "68 years old, broad-shouldered, white mane of hair, piercing ice-blue eyes, and two fingers missing from his left hand."
     },
     "dots": {
+      "werewolf_adv_2_3_dots": 1,
+      "werewolf_adv_1_4_dots": 1,
+      "werewolf_adv_1_3_dots": 1,
       "werewolf_attr_str": 5,
       "werewolf_attr_dex": 5,
       "werewolf_attr_sta": 5,
@@ -2081,6 +2091,7 @@ export const SAMPLE_CHARACTERS = {
     "splat": "werewolf",
     "isTenDotMode": false,
     "inputs": {
+      "werewolf_adv_1_5_name": "Persuasion",
       "werewolf_char_player": "Sample",
       "werewolf_char_name": "Helene Moon-Thorn",
       "werewolf_char_chronicle": "Songs of the Sept",
@@ -2160,6 +2171,7 @@ export const SAMPLE_CHARACTERS = {
       "werewolf_rank_val": "5 (Elder)"
     },
     "dots": {
+      "werewolf_adv_1_5_dots": 1,
       "werewolf_attr_str": 4,
       "werewolf_attr_dex": 4,
       "werewolf_attr_sta": 5,
@@ -2486,8 +2498,8 @@ export const SAMPLE_CHARACTERS = {
       "mage_combat_0_5": "—",
       "mage_combat_0_6": "Pocket",
       "mage_combat_1_0": "Bolt of Ignis (Forces 3/Prime 2)",
-      "mage_combat_1_1": "6",
-      "mage_combat_1_2": "6 Agg/L",
+      "mage_combat_1_1": "7",
+      "mage_combat_1_2": "Varies",
       "mage_combat_1_3": "40 yds",
       "mage_combat_1_4": "1",
       "mage_combat_1_5": "Arete",
@@ -2616,7 +2628,7 @@ export const SAMPLE_CHARACTERS = {
       "mage_p2_custom": "",
       "mage_exp_val": "8",
       "mage_focus_paradigm": "A calm world needs careful management",
-      "mage_focus_practice": "Hypertech, Social Engineering",
+      "mage_focus_practice": "Hypertech",
       "mage_focus_instruments": "Mirrorshades, badge, recorded interviews, soft lighting"
     },
     "dots": {
@@ -2752,8 +2764,8 @@ export const SAMPLE_CHARACTERS = {
       "mage_combat_0_5": "—",
       "mage_combat_0_6": "None",
       "mage_combat_1_0": "Tempest Command (Forces 5/Prime 2)",
-      "mage_combat_1_1": "6",
-      "mage_combat_1_2": "By successes",
+      "mage_combat_1_1": "9",
+      "mage_combat_1_2": "Varies",
       "mage_combat_1_3": "Sight",
       "mage_combat_1_4": "1",
       "mage_combat_1_5": "Arete",
@@ -2915,7 +2927,7 @@ export const SAMPLE_CHARACTERS = {
       "mage_p2_custom": "",
       "mage_exp_val": "Master of the Art",
       "mage_focus_paradigm": "Time is a dance, and any dancer can change the step",
-      "mage_focus_practice": "Crazy Wisdom, Dance",
+      "mage_focus_practice": "Crazy Wisdom",
       "mage_focus_instruments": "Drums, bare feet, incense, a cracked pocket watch"
     },
     "dots": {
@@ -3012,9 +3024,9 @@ export const SAMPLE_CHARACTERS = {
       "changeling_flaw_0_name": "Curiosity",
       "changeling_flaw_0_type": "Mental",
       "changeling_flaw_0_cost": "2 pt.",
-      "changeling_birthright_box": "Birthright: Spirit Pathways & Talecraft. Frailty: Recklessness (cannot refuse a compelling dare or mystery).",
+      "changeling_birthright_box": "Birthrights: Serendipity, Talecraft. Frailty: Recklessness (cannot refuse a compelling dare or mystery).",
       "changeling_antithesis": "Locked Cages & Stagnant Routine",
-      "changeling_thresholds": "Musing: 4 | Ravaging: 2",
+      "changeling_thresholds": "Break Trust / Inspire Creativity",
       "changeling_p2_custom": "",
       "changeling_combat_0_0": "Chimerical Scimitar",
       "changeling_combat_0_1": "6",
@@ -3098,6 +3110,7 @@ export const SAMPLE_CHARACTERS = {
     "splat": "changeling",
     "isTenDotMode": false,
     "inputs": {
+      "changeling_thresholds": "Destroy Illusions / Create Hope",
       "changeling_char_player": "Sample",
       "changeling_char_name": "Pip Marlow",
       "changeling_char_chronicle": "The Lost Fairground",
@@ -3238,7 +3251,7 @@ export const SAMPLE_CHARACTERS = {
       "changeling_adv_1_2_name": "Soothsay",
       "changeling_birthright_box": "Birthright: Squirm & Sharpened Senses. Frailty: Curse of Silence (cannot speak above a whisper).",
       "changeling_antithesis": "Bright Spotlights & Mundane Bureaucracy",
-      "changeling_thresholds": "Musing: 3 | Ravaging: 4",
+      "changeling_thresholds": "Exploit Dependence / Foster Trust",
       "changeling_p2_custom": "",
       "changeling_combat_0_0": "Silver Letter Opener",
       "changeling_combat_0_1": "4",
@@ -3324,6 +3337,7 @@ export const SAMPLE_CHARACTERS = {
     "splat": "changeling",
     "isTenDotMode": false,
     "inputs": {
+      "changeling_thresholds": "Break Trust / Help Those in Need",
       "changeling_char_player": "Sample",
       "changeling_char_name": "Sir Bjorn Haldane",
       "changeling_char_chronicle": "Silver Trods",
@@ -3373,6 +3387,7 @@ export const SAMPLE_CHARACTERS = {
       "changeling_desc": "31 years old, very large, careful with small objects. In fae mien, blue skin and short iron-capped horns.",
       "changeling_p2_custom": "",
       "changeling_exp_val": "7",
+      "changeling_hlth_extra": "1",
       "changeling_birthright_box": "Birthrights: Titan's Power (his Strength includes 1 dot from his first oath), Strong of Will and Body. Frailty: Bond of Duty.",
       "changeling_antithesis": "Cold Iron & Broken Wonder"
     },
@@ -3495,7 +3510,7 @@ export const SAMPLE_CHARACTERS = {
       "changeling_adv_1_3_name": "Wayfare",
       "changeling_birthright_box": "Birthright: Unearthly Beauty & Noble Bearing. Frailty: Curse of Banality (gained Banality is doubled).",
       "changeling_antithesis": "Cold Iron & Mortal Cynicism",
-      "changeling_thresholds": "Musing: 5 | Ravaging: 2",
+      "changeling_thresholds": "Destroy Illusions / Create Love",
       "changeling_p2_custom": "Treasures: Love-in-Idleness Flower (induces potent chimerical infatuation).",
       "changeling_combat_0_0": "Chimerical Star-Iron Blade",
       "changeling_combat_0_1": "6",
@@ -3582,6 +3597,7 @@ export const SAMPLE_CHARACTERS = {
     "splat": "changeling",
     "isTenDotMode": false,
     "inputs": {
+      "changeling_thresholds": "Destroy Hope / Inspire Creativity",
       "changeling_char_player": "Sample",
       "changeling_char_name": "Wayland the Smith",
       "changeling_char_chronicle": "Midsummer Court",
@@ -4104,7 +4120,7 @@ export const SAMPLE_CHARACTERS = {
       "wraith_adv_2_5_name": "Fetter: Granddaughter Ruth",
       "wraith_combat_0_0": "Shattering Note (Keening 4)",
       "wraith_combat_0_1": "6",
-      "wraith_combat_0_2": "By successes",
+      "wraith_combat_0_2": "Varies",
       "wraith_combat_0_3": "Hearing",
       "wraith_combat_0_4": "1",
       "wraith_combat_0_5": "Pathos",

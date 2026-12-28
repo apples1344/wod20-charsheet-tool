@@ -22,7 +22,7 @@ import {
 
 import { mergeStates, shareSignature } from './tools.js';
 import { initExtras, refreshExtras, raiseOffer } from './extras.js';
-import { initActions, afterRoll, drawAttackButtons, spendable, spend, weaponRolls, poolList, setPoolByName } from './actions.js';
+import { initActions, afterRoll, drawAttackButtons, spendable, spend, weaponRolls, ownRolls, poolList, setPoolByName } from './actions.js';
 import { initPowerCards, openCards, cleanCards } from './power-cards.js';
 import { initFlow, startGuiding, drawNextStep, unfold, creating, stopGuiding } from './flow.js';
 import { noteSave, pruneVersions } from './history.js';
@@ -185,10 +185,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     getPool: (id, paired) => (paired ? getPairedBoxTotal(id) : getDotVal(activeSheet(), id)),
     setPool: setPoolValue,
     setHealth: applyHealthBoxes,
+    form: () => currentWerewolfForm,
+    setForm: (f) => document.querySelector(`.shift-form-btn[data-form="${f}"]`)?.click(),
+    openHelper: openHelperBox,
     setUp: setUpRoll,
     setUpPool: setUpFixedPool,
     rollPool: rollFixedPool,
-    openCasting: () => { const c = document.getElementById('mageCasting'); revealInPlay(c); unfold(c); c.open = true; c.scrollIntoView({ block: 'center' }); },
+    openCasting: (sphere) => { const c = document.getElementById('mageCasting'); if (sphere) { const s = document.getElementById('castSphere'); s.value = String(sphere); s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); } revealInPlay(c); unfold(c); c.open = true; c.scrollIntoView({ block: 'center' }); },
     toast: showToast
   });
   initFlow({
@@ -224,7 +227,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     finished: isFinished,
     changed: () => { drawSavedRolls(); drawCommonRolls(); drawVitals(); drawTapTip(); drawAttackButtons(activeSheet()); drawNextStep(); updateStartCard(); }
   });
-  initCommonRolls({ splat: () => currentSplat, form: () => currentWerewolfForm, find: findRollTrait, mine: () => activeRolls().length, setUp: setUpRoll, weapons: () => weaponRolls(activeSheet()) });
+  initCommonRolls({ splat: () => currentSplat, form: () => currentWerewolfForm, find: findRollTrait, mine: () => activeRolls().length, setUp: setUpRoll, weapons: () => weaponRolls(activeSheet()), own: ownRolls });
   initVitals({ splat: () => currentSplat, root: activeSheet, wound: () => getActiveWoundPenalty(currentSplat), pools: poolList, setPool: setPoolByName });
   document.getElementById('newRollBtn').addEventListener('click', () => toggleDicePanel(true, true));
   bindTapTip();
@@ -3028,6 +3031,8 @@ function bindSaveControls() {
       refreshExtras();
     },
     applyHealth: applyHealthBoxes,
+    healthDrawn: drawVitals,
+    setUp: setUpRoll,
     traits: sheetTraits,
     setDot: (id, val) => { const c = activeSheet().querySelector(`.dots-container[data-id="${CSS.escape(id)}"]`); if (c) writeDotValue(c, 'dot', false, null, val); },
     rollPool: rollFixedPool,
@@ -3154,7 +3159,7 @@ function packStateBinary(state) {
   writeVarint(buf, dotBytes.length);
   buf.push(...dotBytes);
 
-  const healthEls = container ? Array.from(container.querySelectorAll('.health-box')) : [];
+  const healthEls = linkOrder(container, '.health-box');
   const healthBytes = [];
   for (let i = 0; i < healthEls.length; i += 4) {
     let b = 0;
@@ -3796,6 +3801,18 @@ function setPoolValue(id, next, paired, label) {
   if (prev === next) return;
   pushUndo({ container: c, childClass: 'square-box', isSquare: true, paired: paired ? id : null, prev, label });
   writeDotValue(c, 'square-box', true, paired ? id : null, next);
+}
+
+/** Opens a helper on the sheet and brings it into view, in Play too. */
+function openHelperBox(id) {
+  const box = document.getElementById(id);
+  if (!box) return;
+  revealInPlay(box);
+  unfold(box);
+  if (box.tagName === 'DETAILS') box.open = true;
+  toggleDicePanel(false);
+  box.scrollIntoView({ block: 'center' });
+  [...box.querySelectorAll('select, input, button')].find(x => x.offsetParent && !x.disabled)?.focus({ preventScroll: true });
 }
 
 function applyHealthBoxes(health) {

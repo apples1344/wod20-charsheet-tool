@@ -169,6 +169,61 @@ export function castingRoll({ sphere, kind, modifier = 0, arete = 1 }) {
   };
 }
 
+/* ---------- Changeling cantrips (C20 p.194-196 and 232) ---------- */
+
+export const PRIMARY_REALMS = ['actor', 'fae', 'nature', 'prop'];
+
+/** `realms`: { key: dots } of the Realms used. `missing`: Realms used without having them, 1 Glamour each. */
+export function cantripRoll({ art = 0, realms = {}, missing = 0, wyrd = false, bunk = 0, affinity = false, modifier = 0 }) {
+  const main = PRIMARY_REALMS.filter(k => realms[k] > 0).sort((a, b) => realms[a] - realms[b])[0] || '';
+  const gaps = Math.min(6, Math.max(0, Math.trunc(missing) || 0));
+  const scope = ['scene', 'time'].filter(k => k in realms).length;
+  const less = Math.min(5, Math.max(0, Math.trunc(bunk) || 0)) + (affinity ? 1 : 0);
+  return {
+    ready: art > 0 && Boolean(main || gaps),
+    realm: main,
+    pool: art + (main ? realms[main] : 0),
+    difficulty: Math.min(10, Math.max(2, 8 + scope - less + (Math.trunc(modifier) || 0))),
+    glamour: (wyrd ? 1 : 0) + gaps
+  };
+}
+
+/* ---------- Werewolf: changing form (W20 p.285-286) and stepping sideways (W20 p.309) ---------- */
+
+const FORM_ORDER = ['homid', 'glabro', 'crinos', 'hispo', 'lupus'];
+
+/** The other forms and how many successes each takes from this one, nearest first. */
+export function formSteps(from) {
+  const at = Math.max(0, FORM_ORDER.indexOf(from));
+  return FORM_ORDER.map((form, i) => ({ form, need: Math.abs(i - at) })).filter(f => f.need).sort((a, b) => a.need - b.need);
+}
+
+export function sidewaysResult({ netSuccesses, isBotch }) {
+  if (isBotch) return 'Caught in the Gauntlet. Another Garou has to pull you free.';
+  if (netSuccesses < 1) return 'You stay where you are. Wait an hour before trying again.';
+  return `You cross ${netSuccesses === 1 ? 'in 5 minutes' : (netSuccesses === 2 ? 'in 30 seconds' : 'at once')}.`;
+}
+
+/* ---------- extra Bruised levels ---------- */
+
+/** Ids of one health track in order. Boxes 7 and 8 are extra Bruised levels, right after the first. */
+export function healthIds(state, chimerical = false) {
+  const sp = state.splat;
+  const p = `${sp}_hlth_${sp === 'changeling' ? (chimerical ? 'chim_' : 'real_') : ''}`;
+  return [0, 7, 8].slice(0, 1 + extraBruised(state)).concat([1, 2, 3, 4, 5, 6]).map(i => p + i);
+}
+
+export const hasHugeSize = (state) => Object.entries(state.inputs || {}).some(([k, v]) => k.startsWith(`${state.splat}_merit_`) && k.endsWith('_name') && /^\s*huge size\b/i.test(v || ''));
+
+/** Huge Size gives one by itself; the player adds the rest. Nine levels at most (C20 p.113). A marked box never disappears. */
+export function extraBruised(state) {
+  const sp = state.splat;
+  if (sp === 'wraith') return 0;
+  const chosen = Math.min(2, Math.max(0, parseInt(state.inputs?.[`${sp}_hlth_extra`], 10) || 0));
+  const marked = (i) => ['', 'real_', 'chim_'].some(t => (state.health?.[`${sp}_hlth_${t}${i}`] || 'empty') !== 'empty');
+  return Math.max(Math.min(2, chosen + (hasHugeSize(state) ? 1 : 0)), marked(8) ? 2 : (marked(7) ? 1 : 0));
+}
+
 /* ---------- damage, soak and healing ---------- */
 
 export const DAMAGE_TYPES = { bashing: 'Bashing', lethal: 'Lethal', aggravated: 'Aggravated' };
@@ -275,6 +330,7 @@ const HEAL_TIMES = {
 
 /** The next wound to heal (the lowest marked box) and what it takes. */
 export function nextHealing(sp, track, { chimerical = false, human = false } = {}) {
+  const extra = Math.max(0, track.length - 7); // extra Bruised levels sit right after the first
   const { boxes } = markDamage(sp, track, 'bashing', 0);
   let i = -1;
   boxes.forEach((v, n) => { if (v !== 'empty') i = n; });
@@ -291,9 +347,9 @@ export function nextHealing(sp, track, { chimerical = false, human = false } = {
   } else {
     const t = HEAL_TIMES[chimerical ? 'chimerical' : sp];
     if (!t) return null;
-    time = (type === 'bashing' ? t.b : t.l)[i];
+    time = (type === 'bashing' ? t.b : t.l)[Math.max(0, i - extra)];
     page = t.page;
   }
   boxes[i] = 'empty';
-  return { level: LEVELS[i], type, time, page, boxes };
+  return { level: LEVELS[Math.max(0, i - extra)], type, time, page, boxes };
 }
