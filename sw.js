@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wod20-sheet-75f28faa15';
+const CACHE_NAME = 'wod20-sheet-5243416f41';
 const CORE_ASSETS = [
   './',
   './index.html'
@@ -51,7 +51,7 @@ const OPTIONAL_ASSETS = [
   './assets/js/common-rolls.js',
   './assets/js/vitals.js', './assets/js/actions.js', './assets/js/power-cards.js', './assets/js/buy.js',
   './assets/js/history.js', './assets/js/flow.js', './assets/js/fight.js', './assets/js/storyteller.js',
-  './assets/js/hydrate.js',
+  './assets/js/hydrate.js', './assets/js/addons.js',
   './assets/js/import-guard.js',
   './assets/js/share-codec.js',
   './assets/js/sampleCharacters.js',

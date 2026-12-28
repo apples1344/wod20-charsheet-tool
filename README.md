@@ -20,7 +20,7 @@ A free, zero-dependency, client-side interactive character sheet and Storyteller
 * **Built-In Storyteller Dice Roller:** Click any Attribute, Ability, Pool, or Advantage on the sheet to build a d10 pool automatically. Supports Specialty double-success 10s, Willpower spending (with one-click sheet box tracking), automatic Wound Penalty syncing, Botch vs. Failure detection, Discord-ready roll copying, and a roll history that survives a reload (and can be cleared).
 * **3D Dice:** The roller throws real-looking d10s (canvas, no libraries) that land on the rolled values and colour by result. A full-screen roller lives at `dice3d.html` and opens with the sheet's current pool. The animation can be turned off, and it stays still for people who set "reduce motion".
 * **Find & Quick Rolls:** Press `/` (or Ctrl/Cmd+K) to jump to any trait; Shift+Enter rolls it. Right-click or long-press a trait for Roll now / with Specialty / with Willpower. A sticky mini-header keeps health, Willpower and Initiative within reach.
-* **Human types:** Ordinary, Sorcerer, Psychic and True Faith, each with its own blocks and creation numbers.
+* **Human types:** Ordinary, Sorcerer, Psychic and True Faith, plus humans touched by another game: Ghoul, Revenant, Kinfolk, Fomor, Kinain, Enchanted, Consor and Acolyte. Each has its own blocks and creation numbers.
 * **Play tools:** a damage, soak and healing helper, an XP log, starting-value buttons, a Mage casting roll helper, and an Auto-Save switch with a reminder when a shared sheet has changed.
 * **Learn the dice:** every roll can show how it works and read its result back, a Rolling tab in the Guide teaches the basics with practice dice, and *Roll it elsewhere* copies the same roll as plain words, a Roll20 command or an Avrae command.
 * **Undo & Keyboard:** Undo the last dot or box change with the toolbar button or Ctrl/Cmd+Z. Dots and boxes work from the keyboard: Tab to a dot, Enter/Space to set it, arrow keys to step, Home/End for empty/full.
@@ -46,6 +46,7 @@ assets/js/dice.js          Storyteller dice and initiative resolution (pure, uni
 assets/js/dice3d.js        Canvas 3D d10 renderer used by the roller and dice3d.html
 assets/js/dice3d-page.js   The full-screen 3D roller page
 assets/js/import-guard.js  Shape and size checks for imported .json files
+assets/js/addons.js        Humans touched by another game: ghouls, kinfolk, kinain and others (pure, unit-tested)
 assets/js/human.js         Human types, True Faith, Path and Phenomenon names (pure, unit-tested)
 assets/js/tools.js         Tab merge, XP log, starting pools, casting math (pure, unit-tested)
 assets/js/explain.js       Roll explanations, copies for other dice tools, the Rolling lesson (pure, unit-tested)
@@ -92,7 +93,7 @@ npm run stamp   # re-stamp sw.js cache name; run this before every deploy
 
 All rule numbers live in `assets/js/rules.js`. Entries still checked only against secondary sources are listed in its `UNVERIFIED` array; confirm them against your books and delete the entry once confirmed.
 
-Scope: V20, W20, M20, C20 and Wr20, plus *Hunters Hunted II* and *M20 Sorcerer* for the Human sheet.
+Scope: V20, W20, M20, C20 and Wr20, plus *Hunters Hunted II*, *M20 Sorcerer*, *Ghouls & Revenants* and *Gods & Monsters* for the Human sheet.
 
 ---
 

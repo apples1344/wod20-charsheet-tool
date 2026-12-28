@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.32.0
+
+Humans touched by another game. Eight new types on the Human sheet, each with the creation numbers, costs and limits of its own book, in the steps, in Quick Start, in Play and on paper.
+
+- **Ghoul** (V20 p.496 to 502, Ghouls & Revenants): whose blood, Potence for free, one more Discipline dot, the limit your domitor sets, Blood that grows with age, healing with Blood, and the weaker frenzy.
+- **Revenant** (Ghouls & Revenants): twelve families with their Disciplines and weakness.
+- **Kinfolk** (W20 p.379 to 383): thirteen tribes and what each can't take. Gifts come in play, for XP.
+- **Fomor** (W20 p.428 to 437): 62 powers by name and page. No Freebies, as the book has it.
+- **Kinain** (C20 p.459 to 461): heritage, one of two Birthrights, an Art, two Realms and the cantrip helper.
+- **Enchanted** (C20 p.461 to 463): Bestowments and Glamour that never comes back.
+- **Consor** and **Acolyte** (Gods & Monsters p.187, M20 p.623).
+- C20 gives no Attribute, Ability, Willpower or Freebie numbers for kinain and the enchanted. The site uses W20's for Kinfolk and says so.
+- Changing the type takes its pools and free dots away and leaves everything you wrote.
+
+"Suits you" was wrong, and is rebuilt. Outside Vampire and Werewolf it only knew the character type, so a Virtual Adept and an Akashayana with the same type got the same Attributes and Abilities.
+
+- It now starts from the group, kith, society, clan, tribe, family or heritage, then your job and what you already chose: "goes with your Occult 3". The type keeps one place at most when there is something better.
+- Jobs have their own Attributes. A painter is no longer told to raise Appearance because "it fits a painter".
+- Sorcerers say who taught them in the Kind step, before the dots, because it decides what they cast with.
+
+
 ## 1.31.0
 
 - Fixed: in the steps, the dots of Attributes, Abilities, Virtues, Renown and Spheres could be missing after switching to a character of another game. The page kept a mark from the other game's sheet that said "nothing to show here".
