@@ -1029,26 +1029,6 @@ body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }
   .fold-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   body:not(.mode-play) .folded-away { display: none !important; }
 
-  /* the roll bar: what you are rolling, the difficulty, Roll, and the answer */
-  .dice-panel.mini { left: 8px; right: 8px; width: auto; padding: 0; }
-  .dice-panel.mini .dice-body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding: 8px 12px; }
-  .dice-panel.mini :is([data-saved-rolls], .dice-toggles, #rollInitiativeBtn, #saveRollBtn, .save-roll-form, .roll-help, .dice-history-wrap, .diff-presets, #diceEffectiveNote, .dice3d-canvas, .dice-reading, .dice-legend, #copyLastRollBtn, #rollAgainBtn) { display: none !important; }
-  .dice-panel.mini .dice-control-group:first-child { display: none; }
-  .dice-panel.mini .guide-header { position: absolute; top: 4px; right: 4px; padding: 0; border: 0; background: none; z-index: 1; }
-  .dice-panel.mini .guide-header h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .dice-panel.mini .dice-trait-bar { grid-column: 1 / -1; padding: 4px 40px 4px 0; border: 0; background: none; min-height: 36px; }
-  .dice-panel.mini #clearDiceTraitsBtn { display: none !important; }
-  .dice-panel.mini .dice-controls-grid { display: block; margin: 0; }
-  .dice-panel.mini .dice-control-group { display: flex; flex-direction: row; justify-content: space-between; align-items: center; gap: 8px; padding: 0; border: 0; background: none; }
-  .dice-panel.mini .dice-stepper { gap: 4px; }
-  .dice-panel.mini .dice-num-input { width: 32px; padding: 0; text-align: center; }
-  .dice-panel.mini .dice-step-btn { width: 36px; }
-  .dice-panel.mini #diceMoreBtn { display: inline-flex; order: 2; padding: 0 12px; }
-  .dice-panel.mini .dice-action-row { grid-column: 1 / -1; display: flex; flex-wrap: nowrap; gap: 8px; margin: 0; }
-  .dice-panel.mini .dice-roll-btn { flex: 1; }
-  .dice-panel.mini .dice-result-card { grid-column: 1 / -1; margin: 0; padding: 8px 0 0; border: 0; border-top: 1px solid var(--hairline); border-radius: 0; background: none; order: -1; }
-  .dice-panel.mini .dice-trait-bar { order: -2; }
-  .dice-panel.mini .dice-tray { justify-content: flex-start; }
   body.dice-open .toast-container { bottom: auto !important; top: 96px; }
 }
 
@@ -1064,11 +1044,15 @@ body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }
   .roll-tabs button:hover { color: var(--text-color); }
   .roll-tabs button[aria-pressed="true"] { background: var(--accent-color); color: #fff; }
   .roll-tabs button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-  .roll-diff { display: flex; align-items: center; gap: 8px; font-size: var(--t-14); color: var(--ink-muted); }
-  .roll-diff b { min-width: 20px; text-align: center; color: var(--text-color); }
-  .roll-diff[hidden], .saved-rolls-list[hidden] { display: none; }
+  .saved-rolls-list[hidden] { display: none; }
   .common-rolls { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
   .common-rolls .saved-roll-go:disabled { opacity: 1; color: var(--ink-muted); }
+
+  .dice-hint { margin: 0; font-size: var(--t-14); }
+  .dice-panel.needs-diff .roll-help { display: none; } /* it explains a number not picked yet */
+  .dice-hint[hidden] { display: none; }
+  .dice-panel.needs-diff .diff-presets { outline: 1px dashed var(--focus); outline-offset: 4px; border-radius: var(--r-xs); }
+  .dice-roll-btn:disabled { opacity: 1; background: var(--surface-3); color: var(--text-color); cursor: not-allowed; }
 
   .tap-tip { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: var(--sheet-width); margin: 12px auto 0; padding: 4px 8px 4px 16px; background: var(--card-bg); border: 1px solid var(--focus); border-radius: var(--r-md); font-size: var(--t-14); }
   .tap-tip[hidden] { display: none; }
@@ -1082,6 +1066,12 @@ body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }
   body.mode-play .trait-row .dots-container .dot { cursor: pointer; }
   body.mode-play .play-btn { border: 1px solid var(--hairline-strong); }
 }
+@media screen and (min-width: 769px) {
+  .dice-panel .dice-controls-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .dice-panel .dice-control-group { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-items: start; gap: 8px; padding: 8px 12px; }
+  .dice-panel .diff-presets { grid-column: 1 / -1; justify-self: stretch; flex-wrap: nowrap; }
+  .dice-panel .diff-preset-btn { flex: 1; min-width: 0; min-height: 28px; padding: 0; }
+}
 @media screen and (min-width: 769px) and (max-width: 1263px) { .tap-tip { margin-left: 16px; margin-right: 104px; } }
 @media screen and (max-width: 768px) {
   .nav-more { display: none; }
@@ -1089,7 +1079,109 @@ body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }
   .roll-tabs { width: 100%; }
   .roll-tabs button { flex: 1; min-height: 44px; padding: 0 4px; }
   .common-rolls { grid-template-columns: 1fr 1fr; }
-  .roll-diff .mini-step { min-width: 44px; min-height: 44px; }
+}
+
+/* ---------- 1.17: one roller that never hides what you need (screen only) ---------- */
+@media screen and (max-width: 1199px) {
+  /* the roll bar: what you are rolling, the difficulty, Roll, and the answer */
+  .dice-panel.mini { left: 8px; right: 8px; width: auto; padding: 0; }
+  .dice-panel.mini .dice-body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding: 8px 12px; }
+  .dice-panel.mini :is([data-saved-rolls], .dice-toggles, #rollInitiativeBtn, #saveRollBtn, .save-roll-form, .roll-help, .dice-history-wrap, .dice-control-group:last-child .dice-stepper, #diceEffectiveNote, .dice3d-canvas, .dice-reading, .dice-legend, #copyLastRollBtn, #rollAgainBtn) { display: none !important; }
+  .dice-panel.mini .guide-header { position: absolute; top: 4px; right: 4px; padding: 0; border: 0; background: none; z-index: 1; }
+  .dice-panel.mini .guide-header h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .dice-panel.mini .dice-trait-bar { grid-column: 1 / -1; padding: 4px 40px 4px 0; border: 0; background: none; min-height: 36px; }
+  .dice-panel.mini #clearDiceTraitsBtn { display: none !important; }
+  .dice-panel.mini .dice-controls-grid { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; }
+  .dice-panel.mini .dice-control-group:last-child { flex-wrap: wrap; gap: 4px; }
+  .dice-panel.mini .diff-presets { flex: 1 0 100%; flex-wrap: nowrap; gap: 4px; }
+  .dice-panel.mini .diff-preset-btn { flex: 1; min-width: 0; min-height: 44px; padding: 0; font-size: var(--t-14); }
+  .dice-panel.mini .dice-hint { grid-column: 1 / -1; }
+  .dice-panel.mini .dice-control-group { display: flex; flex-direction: row; justify-content: space-between; align-items: center; gap: 8px; padding: 0; border: 0; background: none; }
+  .dice-panel.mini .dice-stepper { gap: 4px; }
+  .dice-panel.mini .dice-num-input { width: 32px; padding: 0; text-align: center; }
+  .dice-panel.mini .dice-step-btn { width: 36px; }
+  .dice-panel.mini #diceMoreBtn { display: inline-flex; order: 2; padding: 0 12px; }
+  .dice-panel.mini .dice-action-row { grid-column: 1 / -1; display: flex; flex-wrap: nowrap; gap: 8px; margin: 0; }
+  .dice-panel.mini .dice-roll-btn { flex: 1; }
+  .dice-panel.mini .dice-result-card { grid-column: 1 / -1; margin: 0; padding: 8px 0 0; border: 0; border-top: 1px solid var(--hairline); border-radius: 0; background: none; order: -1; }
+  .dice-panel.mini .dice-trait-bar { order: -2; }
+  .dice-panel.mini .dice-tray { justify-content: flex-start; }
+  .dice-panel.mini { max-width: 520px; margin-left: auto; }
+  .dice-panel.mini .dice-num-input { height: 36px; }
+  body.dice-open { padding-bottom: 300px; }
+}
+@media screen and (min-width: 769px) and (max-width: 1199px) {
+  body:has(.dice-panel.open) .floating-dock { display: none; }
+  .dice-panel, .dice-panel.mini { right: 8px; bottom: 8px; }
+}
+/* Small tablets: the full width for the sheet, and dots that stay inside their column. */
+@media screen and (min-width: 769px) and (max-width: 1099px) {
+  .sheet-wrapper, .play-bar, .tap-tip, .next-step, .reshare-bar, .start-card { margin-left: 16px !important; margin-right: 16px !important; }
+  .sheet-wrapper { padding: 20px 16px; }
+  .sheet-wrapper .row { gap: 12px; }
+  .sheet-wrapper .row > .col { min-width: 0; padding: 12px; }
+  body:not(.mode-10-dot) .dots-container { gap: 2px; padding-left: 2px; }
+  body:not(.mode-10-dot) .dots-container .dot { width: 14px; height: 14px; margin: 0; }
+  body.mode-10-dot .dots-container { gap: 1px; padding-left: 2px; }
+  body.mode-10-dot .dots-container .dot { width: 8px; height: 8px; margin: 0; }
+  .sheet-wrapper .trait-row > .trait-label { flex: 0 0 auto; }
+  .sheet-wrapper .trait-spec-input { flex: 0 1 60px; min-width: 0; padding-inline: 4px; }
+  .renown-counter-badge { display: none; }
+  .sheet-wrapper .trait-leader { min-width: 0; }
+  .pool-box .square-box { width: 13px; height: 13px; min-width: 0; font-size: 9px; line-height: 11px; }
+  .pool-box .boxes-container { gap: 2px; }
+  .pool-box .temp-step-btn { min-width: 26px; padding: 0; }
+  body { padding-bottom: 88px; }
+}
+@media screen and (min-width: 769px) and (max-width: 1199px) {
+  .sheet-wrapper .trait-row:has([data-id*="_adv_2_"]) > .trait-label { flex: 0 1 auto; min-width: 0; white-space: normal; }
+}
+@media screen and (min-width: 769px) {
+  .pool-box .trait-row:has(.renown-counter-badge) .dots-container { gap: 2px; padding-left: 2px; }
+  body .pool-box .trait-row:has(.renown-counter-badge) .dots-container .dot { width: 9px; height: 9px; margin: 0; }
+}
+@media screen and (max-width: 768px) {
+  .dice-panel.mini { max-width: none; }
+  .dice-panel .diff-presets { flex-wrap: nowrap; gap: 4px; }
+  .dice-panel .diff-preset-btn { min-width: 0; padding: 0; }
+  .combat-table .td-action { position: sticky; right: 0; background: var(--card-bg); }
+  .floating-dock #toggleDiceBtn .dock-badge { display: none; }
+  .floating-dock #toggleDiceBtn .dock-label { position: static; width: auto; height: auto; overflow: visible; clip: auto; font-size: var(--t-14); font-weight: 600; }
+  .dock-label-more { display: none; }
+}
+/* On a PC the sheet moves over, so every column stays clickable while a panel is open. */
+@media screen and (min-width: 1200px) {
+  body:has(.dice-panel.open, .guide-panel.open) { padding-right: 396px; padding-left: 8px; }
+  body:has(.dice-panel.open, .guide-panel.open) .app-bar-top { padding-left: 16px; padding-right: 16px; }
+  body:has(.dice-panel.open, .guide-panel.open) .mini-header { right: 396px; padding-inline: 16px; gap: 12px; }
+  body:has(.dice-panel.open, .guide-panel.open) .floating-dock { display: none; }
+  .dice-panel, .guide-panel { right: 8px; bottom: 8px; max-height: calc(100vh - 16px); }
+}
+@media screen {
+  .vitals { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .vital { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 4px 8px 4px 12px; background: var(--surface-1); border: 1px solid var(--hairline); border-radius: var(--r-sm); font-size: var(--t-14); }
+  .vital-name { margin-right: 4px; color: var(--ink-muted); }
+  .vital b { min-width: 24px; text-align: center; font-variant-numeric: tabular-nums; }
+  .vital .mini-step { width: 32px; height: 32px; }
+  .vital-boxes { display: flex; gap: 4px; }
+  .vital .mini-hbox { width: 28px; height: 28px; }
+  .vital-note { margin-left: 4px; color: var(--ink-muted); }
+  .vital-note.is-hurt { color: #f0c36b; }
+  body[data-theme="parchment"] .vital-note.is-hurt { color: #8a5a00; }
+  body.is-unhurt :is(#bloodHealBtn, .clearHealthBtn) { display: none; }
+  .is-weapon { box-shadow: inset 3px 0 0 var(--accent-color); }
+  #diceEffectiveNote[hidden] { display: none; }
+  #newRollBtn { margin-top: 8px; }
+}
+@media screen and (max-width: 768px) {
+  .vitals { gap: 8px 6px; }
+  .vital:not(.vital-health) { flex: 1 1 96px; flex-wrap: wrap; justify-content: center; gap: 0; padding: 4px; }
+  .vital:not(.vital-health) .vital-name { flex: 1 0 100%; margin: 0; text-align: center; font-size: var(--t-12); }
+  .vital .mini-step { width: 36px; height: 36px; }
+  .vital-health { flex: 1 1 100%; min-width: 0; padding: 4px 8px; }
+  .vital-health .vital-boxes { flex: 1; min-width: 0; }
+  .vital .mini-hbox { flex: 1 1 0; min-width: 0; max-width: 36px; height: 32px; padding: 0; }
+  .vital-note { white-space: nowrap; font-size: var(--t-12); }
 }
 
 /* Paper keeps the exact sizes it had before the screen design was unified. */

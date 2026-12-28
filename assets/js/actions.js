@@ -26,9 +26,9 @@ const POOLS = {
   werewolf: { rage: ['Rage', 'werewolf_rage_sq'], gnosis: ['Gnosis', 'werewolf_gnosis_sq'], wp: ['Willpower', 'werewolf_wp_sq'] },
   mage: { quint: ['Quintessence', 'mage_quint_sq', true], para: ['Paradox', 'mage_para_sq', true], wp: ['Willpower', 'mage_wp_sq'] },
   changeling: { glamour: ['Glamour', 'changeling_glamour_sq'], nightmare: ['Nightmare', 'changeling_nightmare_sq'], wp: ['Willpower', 'changeling_wp_sq'] },
-  wraith: { pathos: ['Pathos', 'wraith_pathos_sq'], wp: ['Willpower', 'wraith_wp_sq'] }
+  wraith: { corpus: ['Corpus', 'wraith_corpus_sq'], pathos: ['Pathos', 'wraith_pathos_sq'], wp: ['Willpower', 'wraith_wp_sq'] }
 };
-const NOT_SPENT = ['para', 'nightmare'];
+const NOT_SPENT = ['para', 'nightmare', 'corpus'];
 
 /** The pools a power can cost, for the card form. */
 export const spendable = () => Object.fromEntries(Object.entries(POOLS[api.splat()]).filter(([k]) => !NOT_SPENT.includes(k)).map(([k, [label]]) => [k, { label }]));
@@ -43,6 +43,10 @@ export function spend(k, n = 1) {
   api.toast(`Spent ${n} ${label}. ${have - n} left.`);
   return true;
 }
+
+/** Every pool of this game with its temporary points, for the strip at the top of Play. */
+export const poolList = () => Object.entries(POOLS[api.splat()]).map(([key, [label, , paired]]) => ({ key, label, now: amount(key), max: paired ? 20 : 10 }));
+export const setPoolByName = setAmount;
 
 /* ---------- what a finished roll leads to ---------- */
 
@@ -76,17 +80,28 @@ export function afterRoll(result, { after, usesNightmare }) {
 
 /* ---------- Attack ---------- */
 
+function readWeapon(row) {
+  const [name, diff, damage, range] = [...row.querySelectorAll('input[type="text"]')].map(i => i.value.trim());
+  const ability = guessAbility({ name, range }, api.traits().filter(t => /_(custom_)?abi_/.test(t.id)));
+  return { name, diff, damage, ability };
+}
+
+/** The named weapons on the sheet, as rolls for the Fight tab. */
+export const weaponRolls = (root) => [...(root?.querySelectorAll('[id$="_combat_tbody"] > tr') || [])].map(row => {
+  const w = readWeapon(row);
+  return w.name ? { name: w.name, ability: w.ability, dice: api.attribute('dex') + (w.ability?.val || 0), damage: w.damage, run: () => attack(row) } : null;
+}).filter(Boolean);
+
 function attack(row) {
-  const [name, diff, dmgText, range] = [...row.querySelectorAll('input[type="text"]')].map(i => i.value.trim());
+  const { name, diff, damage: dmgText, ability } = readWeapon(row);
   const sp = api.splat();
-  const abilities = api.traits().filter(t => /_(custom_)?abi_/.test(t.id));
-  const ability = guessAbility({ name, range }, abilities);
   const dmg = parseDamage(dmgText);
   const kind = dmg ? TYPE[dmg.type] : '';
-  api.roll({
+  // the difficulty is the one written on the weapon; with none written, the roller asks
+  api.setUp({
     name: `Attack: ${name}`,
     traits: [{ id: `${sp}_attr_dex`, name: 'Dexterity' }, ...(ability ? [{ id: ability.id, name: ability.name }] : [])],
-    mod: 0, difficulty: parseInt(diff, 10) || 6, specialty: false, wounds: true
+    mod: 0, difficulty: parseInt(diff, 10) || null, specialty: false, wounds: true
   }, {
     title: `Attack with ${name}`,
     after: (r) => {
@@ -138,8 +153,8 @@ function frenzyRoll() {
   const t = api.traits().find(x => /^vampire_adv_2_self-control/.test(x.id));
   if (!t) return;
   const blood = amount('blood');
-  api.rollPool(Math.min(t.val, blood), 6, 'Resist frenzy', {
-    parts: [[t.name, t.val]], first: 'Ask your Storyteller for the difficulty; 6 is only a start.',
+  api.setUpPool(Math.min(t.val, blood), null, 'Resist frenzy', {
+    parts: [[t.name, t.val]],
     why: blood < t.val ? 'You never roll more dice than you have Blood.' : '',
     after: (r) => ({ text: r.netSuccesses > 0 ? `You hold on for now. Five successes in all end it; you have ${r.netSuccesses}.` : 'The Beast takes over (V20 p.298).' })
   });
@@ -149,7 +164,8 @@ function rageRoll() {
   const st = api.capture();
   const rage = api.traits().find(x => x.id === 'werewolf_rage_dots')?.val || 0;
   const diff = rageDifficulty(moon, st.inputs.werewolf_char_auspice, st.werewolfForm);
-  api.rollPool(Math.max(rage, amount('rage')), diff, 'Rage', {
+  api.setUpPool(Math.max(rage, amount('rage')), diff, 'Rage', {
+    hint: `Difficulty ${diff} for tonight's moon. Change it if your Storyteller says so.`,
     why: `${MOONS[moon].label}${diff < MOONS[moon].difficulty ? ', one easier under your own moon or in Crinos' : ''}.`,
     after: (r) => (r.netSuccesses >= 4
       ? { text: r.netSuccesses >= 6 ? 'Six or more: a berserk frenzy (W20 p.261).' : 'Four or more: you frenzy.', ...(r.netSuccesses < 6 ? { label: 'Spend 1 Willpower to stay in control', run: () => spend('wp') } : {}) }
@@ -160,7 +176,8 @@ function rageRoll() {
 function backlashRoll() {
   const p = amount('para');
   if (!p) { api.toast('You have no Paradox'); return; }
-  api.rollPool(p, 6, 'Paradox backlash', {
+  api.setUpPool(p, 6, 'Paradox backlash', {
+    hint: 'A backlash is difficulty 6.',
     parts: [['Paradox', p]],
     after: (r) => {
       const b = backlash(r, p);
@@ -179,7 +196,7 @@ function chipsFor(sp) {
   if (sp === 'vampire') {
     return [['vampire_blood_sq1', [
       chip('Wake: 1 Blood', () => spend('blood'), 'Each night costs 1 Blood'),
-      chip('Heal: 1 Blood', healWithBlood, 'Heals your lowest bashing or lethal wound'),
+      Object.assign(chip('Heal: 1 Blood', healWithBlood, 'Heals your lowest bashing or lethal wound'), { id: 'bloodHealBtn' }),
       chip('Resist frenzy', frenzyRoll)]]];
   }
   if (sp === 'werewolf') {

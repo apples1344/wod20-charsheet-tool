@@ -17,7 +17,7 @@ export function cleanCards(raw, splat) {
       cost: int(c.cost, 0, 20, 0), pool: /^[a-z]{1,12}$/.test(c.pool) ? c.pool : '',
       traits: (Array.isArray(c.traits) ? c.traits : []).slice(0, 2)
         .filter(t => t && typeof t.id === 'string' && ID_RE.test(t.id) && t.id.startsWith(splat + '_')).map(t => ({ id: t.id, name: text(t.name, 80) })),
-      difficulty: int(c.difficulty, 2, 10, 6)
+      difficulty: c.difficulty === null || c.difficulty === '' ? null : int(c.difficulty, 2, 10, 6) // null: the roller asks
     };
     return card.power && card.name ? card : null;
   }).filter(Boolean);
@@ -59,7 +59,7 @@ export function openCards(power, title = power) {
           const pv = api.preview(c);
           row.append(el('button', {
             type: 'button', className: 'btn btn-accent', disabled: Boolean(pv.missing),
-            textContent: pv.missing ? `${pv.missing} is no longer on the sheet` : `Roll ${pv.pool} dice${cost ? `, spend ${cost}` : ''}`,
+            textContent: pv.missing ? `${pv.missing} is no longer on the sheet` : `Use: ${pv.pool} dice${cost ? `, spend ${cost}` : ''}`,
             onclick: () => { if (cost && !api.spend(c.pool, c.cost)) return; dialog.close(); api.roll(c, title); }
           }));
         } else if (cost) row.append(el('button', { type: 'button', className: 'btn btn-accent', textContent: `Spend ${cost}`, onclick: () => { if (api.spend(c.pool, c.cost)) dialog.close(); } }));
@@ -71,7 +71,7 @@ export function openCards(power, title = power) {
         el('button', { type: 'button', className: 'btn', textContent: '+ Add another', onclick: () => { editing = -1; draw(); } }),
         el('button', { type: 'button', className: 'btn', textContent: 'Close', onclick: () => dialog.close() })));
     } else {
-      const c = editing >= 0 ? all[editing] : { name: '', page: '', notes: '', cost: 0, pool: '', traits: [], difficulty: 6 };
+      const c = editing >= 0 ? all[editing] : { name: '', page: '', notes: '', cost: 0, pool: '', traits: [], difficulty: null };
       const opt = (v, t, sel) => el('option', { value: v, textContent: t, selected: sel });
       const name = el('input', { type: 'text', maxLength: 60, value: c.name, placeholder: 'e.g. the name of the level you use' });
       const page = el('input', { type: 'text', maxLength: 30, value: c.page });
@@ -80,7 +80,7 @@ export function openCards(power, title = power) {
       const own = traits.find(t => t.name.toLowerCase() === key);
       const a = pickTrait(c.traits[0]);
       const b = pickTrait(c.traits[1] || (editing < 0 ? own : null));
-      const diff = el('input', { type: 'number', min: 2, max: 10, value: c.difficulty });
+      const diff = el('input', { type: 'number', min: 2, max: 10, value: c.difficulty ?? '', placeholder: 'Ask me' });
       const cost = el('input', { type: 'number', min: 0, max: 20, value: c.cost });
       const pool = el('select', {}, ...Object.entries(api.pools()).map(([k, p]) => opt(k, p.label, c.pool === k)));
       const notes = el('textarea', { rows: 4, maxLength: 1200, value: c.notes, placeholder: 'What it does, in your own words' });

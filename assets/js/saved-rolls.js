@@ -47,7 +47,7 @@ export function drawSavedRolls() {
     host.hidden = !rolls.length && editable;
     const list = host.querySelector('.saved-rolls-list');
     if (!rolls.length) {
-      list.replaceChildren(Object.assign(document.createElement('p'), { className: 'saved-rolls-empty', textContent: 'No saved rolls yet. Set up a roll in the Dice Roller, then press Save roll.' }));
+      list.replaceChildren(Object.assign(document.createElement('p'), { className: 'saved-rolls-empty', textContent: 'No saved rolls yet. Set one up in the roller, then press Save roll.' }));
       return;
     }
     list.replaceChildren(...rolls.map((r, i) => {
@@ -115,7 +115,7 @@ export function initSavedRolls(options) {
   document.addEventListener('click', (e) => {
     const go = e.target.closest('[data-roll]');
     const x = e.target.closest('[data-forget]');
-    if (go) { const r = api.list()[Number(go.dataset.roll)]; if (r) api.roll(r); }
+    if (go) { const r = api.list()[Number(go.dataset.roll)]; if (r) api.setUp(r); }
     else if (x) {
       const rolls = api.list();
       const [gone] = rolls.splice(Number(x.dataset.forget), 1);

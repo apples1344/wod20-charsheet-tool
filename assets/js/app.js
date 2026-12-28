@@ -10,6 +10,7 @@ import { initUx, noteSaved, noteBackedUp } from './ux.js';
 import { initHints, renderGlossaryHtml } from './hints.js';
 import { initPlay, playModeOn, revealInPlay, refreshPlay, openView, setPlayMode } from './play.js';
 import { initCommonRolls, drawCommonRolls } from './common-rolls.js';
+import { initVitals, drawVitals } from './vitals.js';
 import { cleanRolls, resolveRollSpec, initSavedRolls, drawSavedRolls } from './saved-rolls.js';
 import { hydrateContainers } from './hydrate.js';
 import { sanitizeImport, MAX_IMPORT_BYTES, holdRemotePortrait } from './import-guard.js';
@@ -21,7 +22,7 @@ import {
 
 import { mergeStates, shareSignature } from './tools.js';
 import { initExtras, refreshExtras, raiseOffer } from './extras.js';
-import { initActions, afterRoll, drawAttackButtons, spendable, spend } from './actions.js';
+import { initActions, afterRoll, drawAttackButtons, spendable, spend, weaponRolls, poolList, setPoolByName } from './actions.js';
 import { initPowerCards, openCards, cleanCards } from './power-cards.js';
 import { initFlow, startGuiding, drawNextStep, unfold, creating, stopGuiding } from './flow.js';
 import { noteSave, pruneVersions } from './history.js';
@@ -118,10 +119,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     },
     rollInitiative: () => { toggleDicePanel(true); executeInitiativeRoll(); },
     rollWillpower: () => {
-      const title = Array.from(document.querySelectorAll(`#splat-${currentSplat} .pool-box.rollable-pool`))
-        .find(b => b.querySelector(`[data-id="${currentSplat}_wp_dots"]`))?.querySelector('.pool-title');
-      if (!title) { showToast('No Willpower pool on this sheet'); return; }
-      rollFromSheetElement(title, {});
+      const t = findRollTrait({ id: `${currentSplat}_wp_dots` });
+      if (!t) { showToast('No Willpower pool on this sheet'); return; }
+      setUpRoll({ name: 'Willpower', traits: [{ id: t.id, name: t.name }], mod: 0, difficulty: null, specialty: false, wounds: !t.isReflexive });
     },
     rollNow: (el, opts) => rollFromSheetElement(el, opts),
     addToPool: (el) => el.click(),
@@ -164,7 +164,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     store: storeActiveRolls,
     find: findRollTrait,
     capture: captureRollSpec,
-    roll: (r) => { applyRollSpec(r); executeWodRoll(); },
+    setUp: setUpRoll,
     toast: showToast
   });
   initPowerCards({
@@ -174,7 +174,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     pools: spendable,
     spend,
     preview: (c) => { const r = resolveRollSpec({ ...c, mod: 0 }, findRollTrait); return { pool: r.pool, missing: r.missing.join(', ') }; },
-    roll: (c, title) => rollSpecNow({ name: c.name, traits: c.traits, mod: 0, difficulty: c.difficulty, specialty: false, wounds: true }, { title: `${title}: ${c.name}` }),
+    roll: (c, title) => setUpRoll({ name: c.name, traits: c.traits, mod: 0, difficulty: c.difficulty, specialty: false, wounds: true }, { title: `${title}: ${c.name}` }),
     toast: showToast
   });
   initActions({
@@ -185,7 +185,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     getPool: (id, paired) => (paired ? getPairedBoxTotal(id) : getDotVal(activeSheet(), id)),
     setPool: setPoolValue,
     setHealth: applyHealthBoxes,
-    roll: rollSpecNow,
+    setUp: setUpRoll,
+    setUpPool: setUpFixedPool,
     rollPool: rollFixedPool,
     openCasting: () => { const c = document.getElementById('mageCasting'); revealInPlay(c); unfold(c); c.open = true; c.scrollIntoView({ block: 'center' }); },
     toast: showToast
@@ -221,9 +222,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     relayout: () => { window.dispatchEvent(new Event('scroll')); autoResizeTextareas(document.getElementById('splat-' + currentSplat) || undefined); },
     slot: () => activeSlotId,
     finished: isFinished,
-    changed: () => { drawSavedRolls(); drawCommonRolls(); drawTapTip(); drawAttackButtons(activeSheet()); drawNextStep(); updateStartCard(); }
+    changed: () => { drawSavedRolls(); drawCommonRolls(); drawVitals(); drawTapTip(); drawAttackButtons(activeSheet()); drawNextStep(); updateStartCard(); }
   });
-  initCommonRolls({ splat: () => currentSplat, form: () => currentWerewolfForm, find: findRollTrait, mine: () => activeRolls().length, roll: rollSpecNow });
+  initCommonRolls({ splat: () => currentSplat, form: () => currentWerewolfForm, find: findRollTrait, mine: () => activeRolls().length, setUp: setUpRoll, weapons: () => weaponRolls(activeSheet()) });
+  initVitals({ splat: () => currentSplat, root: activeSheet, wound: () => getActiveWoundPenalty(currentSplat), pools: poolList, setPool: setPoolByName });
+  document.getElementById('newRollBtn').addEventListener('click', () => toggleDicePanel(true, true));
   bindTapTip();
   handleLaunchShortcut();
 });
@@ -360,12 +363,7 @@ function bindControls() {
   document.getElementById('sampleCharSelect').addEventListener('change', (e) => {
     const key = e.target.value;
     if (!key) return;
-    if (isSheetDirty && hasActiveSheetData()) {
-      pendingSampleKey = key;
-      openModal(document.getElementById('sampleConfirmModal'));
-    } else {
-      loadSampleCharacter(key);
-    }
+    loadSampleCharacter(key); // it gets its own place in the list, so nothing is replaced
   });
 
   document.getElementById('cancelSampleBtn').addEventListener('click', () => {
@@ -1193,7 +1191,7 @@ function loadSampleCharacter(key) {
   tagSampleSlot(key);
   setPlayMode(false); // a ready-made character opens on its full sheet; Play is the player's choice
   const charName = (sample.inputs && sample.inputs[sample.splat + '_char_name']) || key;
-  showToast('Loaded Sample: ' + charName);
+  showToast(`Opened ${charName}.${reuseBlankSlot ? '' : ' Your last character is still under Character.'}`);
 }
 
 // The sample's tier lives on its roster card, so the printed sheet stays clean.
@@ -2313,7 +2311,7 @@ function renderRosterUI() {
   if (!listEl) return;
 
   if (!store.roster.length) {
-    listEl.innerHTML = '<p style="color:var(--ink-muted); text-align:center; padding:16px 0;">No saved character slots yet.</p>';
+    listEl.innerHTML = '<p style="color:var(--ink-muted); text-align:center; padding:16px 0;">No saved characters yet.</p>';
     return;
   }
 
@@ -2355,12 +2353,12 @@ function renderRosterUI() {
         </div>
         <div class="roster-slot-actions">
           ${!isActive ? `<button type="button" class="btn btn-sm btn-accent roster-open-btn" data-id="${escapeHtmlForDice(slot.id)}">Open</button>` : ''}
-          <button type="button" class="btn btn-sm roster-rename-btn" data-id="${escapeHtmlForDice(slot.id)}" title="Rename slot">Rename</button>
-          <button type="button" class="btn btn-sm roster-dup-btn" data-id="${escapeHtmlForDice(slot.id)}" title="Duplicate slot">Copy</button>
+          <button type="button" class="btn btn-sm roster-rename-btn" data-id="${escapeHtmlForDice(slot.id)}" title="Rename">Rename</button>
+          <button type="button" class="btn btn-sm roster-dup-btn" data-id="${escapeHtmlForDice(slot.id)}" title="Make a copy">Copy</button>
           <button type="button" class="btn btn-sm roster-npc-btn" data-id="${escapeHtmlForDice(slot.id)}" title="Duplicate as an NPC (tagged NPC)">As NPC</button>
           <button type="button" class="btn btn-sm roster-tags-btn" data-id="${escapeHtmlForDice(slot.id)}" title="Edit tags">Tags</button>
           ${isCustom ? `<button type="button" class="btn btn-sm roster-move-btn" data-id="${escapeHtmlForDice(slot.id)}" data-dir="-1" aria-label="Move up"${pos === 0 ? ' disabled' : ''}>▲</button><button type="button" class="btn btn-sm roster-move-btn" data-id="${escapeHtmlForDice(slot.id)}" data-dir="1" aria-label="Move down"${pos === sorted.length - 1 ? ' disabled' : ''}>▼</button>` : ''}
-          <button type="button" class="btn btn-sm btn-danger roster-del-btn" data-id="${escapeHtmlForDice(slot.id)}" title="Delete slot">${isConfirmDel ? 'Confirm?' : '&times;'}</button>
+          <button type="button" class="btn btn-sm btn-danger roster-del-btn" data-id="${escapeHtmlForDice(slot.id)}" title="Delete">${isConfirmDel ? 'Confirm?' : '&times;'}</button>
         </div>
       </div>
     `;
@@ -2397,7 +2395,7 @@ function switchToRosterSlot(slotId) {
   showToast(`Loaded: ${slot.name}`);
 }
 
-function createNewRosterSlot(targetSplat = currentSplat, initialState = null, toastMsg = 'Created New Character Slot') {
+function createNewRosterSlot(targetSplat = currentSplat, initialState = null, toastMsg = 'New character') {
   flushAutoSave();
   const newId = generateSlotId();
   activeSlotId = newId;
@@ -2439,7 +2437,7 @@ function handleSplatDropdownChange(targetSplat) {
   if (existingForSplat) {
     switchToRosterSlot(existingForSplat.id);
   } else {
-    createNewRosterSlot(targetSplat, null, `New ${SPLAT_DISPLAY_NAMES[targetSplat] || targetSplat} Slot`);
+    createNewRosterSlot(targetSplat, null, `New ${SPLAT_DISPLAY_NAMES[targetSplat] || targetSplat} character`);
   }
 }
 
@@ -3746,6 +3744,7 @@ function toggleGuide() {
     if (opening && dicePanel) dicePanel.classList.remove('open');
     panel.classList.toggle('open', opening);
     syncDockButtonStates();
+    if (opening && playModeOn() && activeGuideTab === 'creation') setGuideTab('rolling'); // at the table you need rolling, not creation
     if (opening) updateGuidePanel();
   }
 }
@@ -3824,7 +3823,7 @@ function setFixedPool(pool, difficulty, label, { wounds = true, ...about } = {})
   toggleDicePanel(true);
   const d = document.getElementById('diceDiffInput');
   document.getElementById('dicePoolInput').value = pool;
-  d.value = difficulty;
+  d.value = difficulty ?? '';
   d.dispatchEvent(new Event('input', { bubbles: true }));
   updateEffectivePoolNote();
 }
@@ -3921,11 +3920,38 @@ function applyRollSpec(spec, { willpower = false, context = null } = {}) {
   else if (!found.length) document.getElementById('diceSelectedLabel').textContent = spec.name;
   document.getElementById('dicePoolInput').value = pool;
   const diff = document.getElementById('diceDiffInput');
-  diff.value = spec.difficulty;
+  diff.value = spec.difficulty ?? ''; // empty: the player has to choose
   diff.dispatchEvent(new Event('input', { bubbles: true }));
   document.getElementById('diceSpecialtyToggle').checked = spec.specialty;
   updateEffectivePoolNote();
   return true;
+}
+
+/** Puts a named roll in the roller and waits: the player checks the dice, picks the difficulty and presses Roll. */
+function setUpFixedPool(pool, difficulty, label, about = {}) {
+  setFixedPool(pool, difficulty, label, { wounds: false, ...about });
+  clearResult();
+}
+
+/** An old answer under a new question is worse than none. */
+function clearResult() {
+  document.getElementById('diceResultBox').style.display = 'none';
+  document.getElementById('rollNext').hidden = true;
+}
+
+/** Brings the answer into view inside the roller, with the Roll button still above it. */
+function revealResult() {
+  requestAnimationFrame(() => {
+    const body = document.querySelector('#dicePanel .dice-body');
+    const box = document.getElementById('diceResultBox');
+    const over = box.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom + 8;
+    if (over > 0) body.scrollTop += Math.min(over, document.querySelector('#dicePanel .dice-action-row').getBoundingClientRect().top - body.getBoundingClientRect().top - 8);
+  });
+}
+
+function setUpRoll(spec, context = null) {
+  if (!applyRollSpec(spec, { context: context || { title: spec.name } })) return;
+  clearResult();
 }
 
 let lastRoll = null; // { initiative } or { spec, willpower, context }
@@ -3977,6 +4003,16 @@ function updateEffectivePoolNote() {
   const dockBadge = document.getElementById('dockPoolBadge');
   const woundToggle = document.getElementById('diceWoundToggle');
   if (!poolInput || !noteEl) return;
+  noteEl.hidden = false;
+
+  const needsDiff = document.getElementById('diceDiffInput').value === '';
+  document.getElementById('dicePanel').classList.toggle('needs-diff', needsDiff);
+  document.getElementById('rollDiceBtn').disabled = needsDiff;
+  document.getElementById('saveRollBtn').disabled = needsDiff;
+  if (needsDiff) document.getElementById('rollDiceBtn').textContent = 'Pick a difficulty';
+  const hint = document.getElementById('diceHint');
+  hint.textContent = rollContext?.hint || '';
+  hint.hidden = !rollContext?.hint;
 
   const base = Math.max(0, parseInt(poolInput.value, 10) || 0);
   const wound = getActiveWoundPenalty(currentSplat);
@@ -3993,7 +4029,7 @@ function updateEffectivePoolNote() {
   }
   const effective = Math.max(0, base + (applyWound ? wound.penalty : 0));
   const rollBtn = document.getElementById('rollDiceBtn');
-  if (rollBtn) rollBtn.textContent = `Roll ${effective} ${effective === 1 ? 'die' : 'dice'}`;
+  if (rollBtn && !needsDiff) rollBtn.textContent = `Roll ${effective} ${effective === 1 ? 'die' : 'dice'}`;
   if (dockBadge) {
     dockBadge.textContent = `${effective} ${effective === 1 ? 'die' : 'dice'}`;
     dockBadge.classList.remove('incap');
@@ -4004,6 +4040,7 @@ function updateEffectivePoolNote() {
   } else {
     noteEl.textContent = `Rolling ${effective}d10`;
     noteEl.dataset.tone = '';
+    noteEl.hidden = true;
   }
 }
 
@@ -4040,6 +4077,15 @@ function clearDiceSelection() {
   const clr = document.getElementById('clearDiceTraitsBtn');
   if (lbl) lbl.innerHTML = '<span class="dice-trait-hint">Click any trait on sheet to build pool</span>';
   if (clr) clr.style.display = 'none';
+  askDifficulty();
+}
+
+/** Every new roll asks for its difficulty. */
+function askDifficulty() {
+  const diff = document.getElementById('diceDiffInput');
+  if (diff.value === '') return;
+  diff.value = '';
+  diff.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 function refreshSelectedDiceTraits() {
@@ -4098,6 +4144,9 @@ function refreshSelectedDiceTraits() {
 
 function selectTraitForDice(traitObj) {
   rollContext = null;
+  const answered = document.getElementById('diceResultBox').style.display !== 'none' && lastRoll;
+  if (answered) { selectedDiceTraits = []; askDifficulty(); } // the last roll is finished: this tap starts a new one
+  clearResult();
   document.querySelectorAll('.trait-selected-roll').forEach(el => el.classList.remove('trait-selected-roll'));
 
   const existingIdx = selectedDiceTraits.findIndex(t => t.id === traitObj.id);
@@ -4110,6 +4159,7 @@ function selectTraitForDice(traitObj) {
     }
   } else if (traitObj.isSinglePool || selectedDiceTraits.some(t => t.isSinglePool) || selectedDiceTraits.length >= 2) {
     selectedDiceTraits = [traitObj];
+    askDifficulty();
   } else {
     selectedDiceTraits.push(traitObj);
   }
@@ -4141,6 +4191,8 @@ function escapeHtmlForDice(str) {
 let tidyDiceInputs = () => {};
 
 function executeWodRoll() {
+  tidyDiceInputs();
+  if (document.getElementById('diceDiffInput').value === '') { showToast('Pick a difficulty first'); return; }
   learnedToRoll();
   lastRoll = { spec: captureRollSpec(), willpower: document.getElementById('diceWillpowerToggle').checked, context: rollContext };
   tidyDiceInputs();
@@ -4188,6 +4240,7 @@ function executeWodRoll() {
     : '<span class="dice-empty">No dice rolled (0 effective pool)</span>';
 
   showReading(explainResult(result, { specialty, willpower: spendWp }));
+  revealResult();
 
   const charName = (document.getElementById(currentSplat + '_char_name')?.value || '').trim();
   const traitDesc = (rollContext?.title ? `${rollContext.title}: ` : '') + (selectedDiceTraits.length
@@ -4275,6 +4328,7 @@ function executeInitiativeRoll() {
     outcomeClass,
     summary
   });
+  revealResult();
   play3dRoll([{ value: die, tone: die === 10 ? 'ten' : (die === 1 ? 'one' : 'success') }]);
 }
 
@@ -4596,7 +4650,6 @@ function rollFromSheetElement(el, { specialty = false, willpower = false } = {})
   selectTraitForDice(describeTrait(dots));
   document.getElementById('diceSpecialtyToggle').checked = Boolean(specialty);
   document.getElementById('diceWillpowerToggle').checked = Boolean(willpower);
-  executeWodRoll();
 }
 
 function play3dRoll(values) {
@@ -4604,7 +4657,7 @@ function play3dRoll(values) {
   const box = document.getElementById('diceResultBox');
   if (!canvas || !box) return;
   const token = ++dice3dToken;
-  const small = document.getElementById('dicePanel').classList.contains('mini') && matchMedia('(max-width: 768px)').matches;
+  const small = document.getElementById('dicePanel').classList.contains('mini') && matchMedia('(max-width: 1199px)').matches;
   if (!dice3dEnabled() || !values.length || small) {
     canvas.hidden = true;
     box.classList.remove('is-rolling');
@@ -4699,7 +4752,9 @@ function bindDiceRoller() {
     const val = parseInt(diffInput.value, 10);
     document.querySelectorAll('.diff-preset-btn').forEach(btn => {
       btn.classList.toggle('active', parseInt(btn.dataset.diff, 10) === val);
+      btn.setAttribute('aria-pressed', String(parseInt(btn.dataset.diff, 10) === val));
     });
+    updateEffectivePoolNote();
   };
 
   document.getElementById('dicePoolMinus').addEventListener('click', () => {
@@ -4714,7 +4769,7 @@ function bindDiceRoller() {
   // Typing is free; leaving the box (or rolling) turns it into a number that can be rolled.
   tidyDiceInputs = () => {
     poolInput.value = Math.max(0, Math.min(DICE_RULES.maxPool, parseInt(poolInput.value, 10) || 0));
-    diffInput.value = Math.max(DICE_RULES.minDifficulty, Math.min(DICE_RULES.maxDifficulty, parseInt(diffInput.value, 10) || DICE_RULES.defaultDifficulty));
+    if (diffInput.value !== '') diffInput.value = Math.max(DICE_RULES.minDifficulty, Math.min(DICE_RULES.maxDifficulty, parseInt(diffInput.value, 10) || DICE_RULES.defaultDifficulty));
     syncDiffPresets();
     updateEffectivePoolNote();
   };
@@ -4722,11 +4777,11 @@ function bindDiceRoller() {
   diffInput.addEventListener('change', () => tidyDiceInputs());
 
   document.getElementById('diceDiffMinus').addEventListener('click', () => {
-    diffInput.value = Math.max(2, (parseInt(diffInput.value, 10) || 6) - 1);
+    diffInput.value = Math.max(2, (parseInt(diffInput.value, 10) || 7) - 1);
     syncDiffPresets();
   });
   document.getElementById('diceDiffPlus').addEventListener('click', () => {
-    diffInput.value = Math.min(10, (parseInt(diffInput.value, 10) || 6) + 1);
+    diffInput.value = Math.min(10, (parseInt(diffInput.value, 10) || 5) + 1);
     syncDiffPresets();
   });
   diffInput.addEventListener('input', syncDiffPresets);

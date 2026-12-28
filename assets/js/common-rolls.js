@@ -3,12 +3,12 @@
 // The pure half (no DOM) comes first so it can be tested.
 
 // Checked against V20 p.258-266 and 279, W20 p.272-296, M20 p.403-404 and 448, C20 p.244-283 (Wraith was not checked).
-/** [name, Attribute, Ability id(s), difficulty change, only on these games] */
+/** [name, Attribute, Ability id(s), only on these games] */
 const ROLLS = {
   Fight: [
-    ['Punch', 'dex', ['brawl'], 0, ['mortal', 'vampire', 'mage', 'changeling', 'wraith']],
-    ['Claw or punch', 'dex', ['brawl'], 0, ['werewolf']],
-    ['Bite', 'dex', ['brawl'], -1, ['werewolf']], // see biteShift: it depends on the form
+    ['Punch', 'dex', ['brawl'], ['mortal', 'vampire', 'mage', 'changeling', 'wraith']],
+    ['Claw or punch', 'dex', ['brawl'], ['werewolf']],
+    ['Bite', 'dex', ['brawl'], ['werewolf']], // see commonNote: it depends on the form
     ['Grab', 'str', ['brawl']],
     ['Dodge', 'dex', ['athletics']],
     ['Swing a weapon', 'dex', ['melee']],
@@ -18,8 +18,8 @@ const ROLLS = {
   Notice: [
     ['Spot trouble', 'per', ['alertness']],
     ['Read someone', 'per', ['empathy']],
-    ['Catch a lie', 'per', ['subterfuge'], 0, ['mortal', 'vampire', 'werewolf', 'mage', 'wraith']],
-    ['Catch a lie', 'per', ['empathy'], 0, ['changeling']],
+    ['Catch a lie', 'per', ['subterfuge'], ['mortal', 'vampire', 'werewolf', 'mage', 'wraith']],
+    ['Catch a lie', 'per', ['empathy'], ['changeling']],
     ['Search a place', 'per', ['investigation']],
     ['Track', 'per', ['primal-urge', 'survival']],
     ['Sense the uncanny', 'per', ['awareness', 'primal-urge', 'kenning']]
@@ -57,27 +57,31 @@ export function commonRolls(splat, has) {
     return null;
   };
   return COMMON_GROUPS.flatMap(group => ROLLS[group]
-    .filter(([, , , , only]) => !only || only.includes(splat))
-    .map(([name, attr, keys, shift = 0]) => {
+    .filter(([, , , only]) => !only || only.includes(splat))
+    .map(([name, attr, keys]) => {
       const a = ability(keys);
-      return a && has(`${splat}_attr_${attr}`) ? { group, name, attr: `${splat}_attr_${attr}`, ability: a.id, column: a.column, shift } : null;
+      return a && has(`${splat}_attr_${attr}`) ? { group, name, attr: `${splat}_attr_${attr}`, ability: a.id, column: a.column } : null;
     }).filter(Boolean));
 }
 
-/** Werewolf bite: usual difficulty 5 in Crinos, Hispo and Lupus, 8 in Glabro if the Storyteller allows it, none in Homid. */
-export const biteShift = (form) => ({ homid: null, glabro: 2 }[form] === undefined ? -1 : { homid: null, glabro: 2 }[form]);
-
-/** With no dots: Talents roll as normal, Skills are 1 harder, Knowledges cannot be rolled. */
-export function commonDifficulty(roll, base, dots) {
-  if (dots === 0 && roll.column === 2) return null;
-  return Math.max(2, Math.min(10, base + roll.shift + (dots === 0 && roll.column === 1 ? 1 : 0)));
+/**
+ * What the player should know before choosing a difficulty. The number itself is always theirs to choose.
+ * `blocked` says why the roll cannot be made at all.
+ */
+export function commonNote(roll, dots, ability, form = '') {
+  if (roll.name === 'Bite') {
+    if (form === 'homid') return { blocked: 'Not in Homid form' };
+    return { hint: form === 'glabro' ? 'A Glabro bite is usually difficulty 8, if your Storyteller allows it.' : 'A bite is usually difficulty 5.' };
+  }
+  if (dots === 0 && roll.column === 2) return { blocked: `Needs a dot in ${ability}` };
+  if (dots === 0 && roll.column === 1) return { short: 'no dots', hint: `No dots in ${ability}: a Skill roll is 1 harder, so add 1 to the difficulty.` };
+  return {};
 }
 
 /* ---------- the tabs in Play Mode ---------- */
 
 let api = null;
 let tab = '';
-let base = 6;
 const byId = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 
@@ -88,19 +92,25 @@ export function drawCommonRolls() {
   byId('rollTabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.rollTab === shown)));
   byId('myRolls').hidden = shown !== 'Mine';
   byId('commonRolls').hidden = shown === 'Mine';
-  byId('commonDiff').hidden = shown === 'Mine';
-  byId('commonDiffVal').textContent = base;
   if (shown === 'Mine') return;
-  byId('commonRolls').replaceChildren(...commonRolls(api.splat(), id => Boolean(api.find({ id }))).filter(r => r.group === shown).map(r => {
+  const weapons = shown === 'Fight' ? api.weapons().map(w => {
+    const go = el('button', { type: 'button', className: 'saved-roll-go is-weapon' },
+      el('strong', { textContent: w.name }),
+      el('span', { textContent: `Dexterity${w.ability ? ` + ${w.ability.name}` : ''}` }),
+      el('span', { textContent: `${w.dice} ${w.dice === 1 ? 'die' : 'dice'}${w.damage ? `, damage ${w.damage}` : ''}` }));
+    go.addEventListener('click', w.run);
+    return el('div', { className: 'saved-roll' }, go);
+  }) : [];
+  byId('commonRolls').replaceChildren(...weapons, ...commonRolls(api.splat(), id => Boolean(api.find({ id }))).filter(r => r.group === shown).map(r => {
     const a = api.find({ id: r.attr }), b = api.find({ id: r.ability });
-    const shift = r.name === 'Bite' ? biteShift(api.form()) : r.shift;
-    const difficulty = shift === null ? null : commonDifficulty({ ...r, shift }, base, b.val);
+    const note = commonNote(r, b.val, b.name, api.form());
     const pool = a.val + b.val;
-    const go = el('button', { type: 'button', className: 'saved-roll-go', disabled: difficulty === null },
+    const go = el('button', { type: 'button', className: 'saved-roll-go', disabled: Boolean(note.blocked) },
       el('strong', { textContent: r.name }),
       el('span', { textContent: `${a.name} + ${b.name}` }),
-      el('span', { textContent: shift === null ? 'Not in Homid form' : difficulty === null ? `Needs a dot in ${b.name}` : `${pool} ${pool === 1 ? 'die' : 'dice'}, difficulty ${difficulty}` }));
-    go.addEventListener('click', () => api.roll({ name: r.name, traits: [{ id: r.attr, name: a.name }, { id: r.ability, name: b.name }], mod: 0, difficulty, specialty: false, wounds: true }, { title: r.name }));
+      el('span', { textContent: note.blocked || `${pool} ${pool === 1 ? 'die' : 'dice'}${note.short ? `, ${note.short}` : ''}` }));
+    // sets the roll up; the player picks the difficulty and presses Roll
+    go.addEventListener('click', () => api.setUp({ name: r.name, traits: [{ id: r.attr, name: a.name }, { id: r.ability, name: b.name }], mod: 0, difficulty: null, specialty: false, wounds: true }, { title: r.name, hint: note.hint || '' }));
     return el('div', { className: 'saved-roll' }, go);
   }));
 }
@@ -113,12 +123,6 @@ export function initCommonRolls(options) {
     tab = b.dataset.rollTab;
     drawCommonRolls();
   });
-  byId('commonDiff').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-step]');
-    if (!b) return;
-    base = Math.max(2, Math.min(10, base + Number(b.dataset.step)));
-    drawCommonRolls();
-  });
-  document.addEventListener('wod:splatchange', () => { tab = ''; base = 6; drawCommonRolls(); });
+  document.addEventListener('wod:splatchange', () => { tab = ''; drawCommonRolls(); });
   drawCommonRolls();
 }

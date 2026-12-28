@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.17.0
+
+- One rule for every roll: a tap sets it up, you pick the difficulty and press Roll. This now covers traits, weapons, powers, Willpower, frenzy, Rage and backlash. A difficulty is filled in only when the book fixes it or you wrote it down yourself.
+- Play starts with health and every pool, each with its own buttons.
+- Your weapons are in the Fight tab. On phones the Attack button no longer hides off the edge of the table.
+- On a PC the sheet moves over when the roller or Guide is open, so no column is covered, and the whole result is in view. Tablets get the small roller.
+- An old result disappears when you start a new roll.
+- Opening a ready-made character no longer warns about replacing your sheet. It never did replace it.
+- In Play, the Guide opens on Rolling. Heal buttons show only when you are hurt.
+- Plainer words: My characters, Back up all, Restore a backup, Other Traits.
+
+## 1.16.2
+
+- Common and saved rolls no longer roll when tapped. They set up the roller; you check the dice and press Roll.
+- Common rolls leave the difficulty empty. Roll stays off until you pick one, from 2 to 10. The number you saved with your own roll is still filled in, and you can change it.
+- The small roller on phones has the dice count and every difficulty as a button.
+
 ## 1.16.1
 
 - A ready-made character opens on its full sheet. Press Play when you want Play.
@@ -8,7 +25,7 @@
 ## 1.16.0
 
 - Finished characters open in Play: traits, health, Willpower, powers and rolls, with one Edit button. Adding, removing, XP and setup are in Edit. Each character reopens the way you left it, and Settings can make every character open in the full sheet.
-- Common rolls in Play, with names: Fight, Notice, Talk and Do, for all six games. One tap rolls. Each shows its two traits, dice and difficulty. With no dots, Skills are 1 harder and Knowledges cannot be rolled. Your saved rolls are under Mine.
+- Common rolls in Play, with names: Fight, Notice, Talk and Do, for all six games. Each shows its two traits and dice. With no dots, Skills are 1 harder and Knowledges cannot be rolled. Your saved rolls are under Mine.
 - "Tap a trait to roll it" shows until the first roll. In Play, tapping anywhere on a trait's row works.
 - Plain labels: Roll, Details, Roll Willpower, Share, Saved, and Combat & Merits (was Mechanics).
 - After the last creation step, one button opens the character in Play.
