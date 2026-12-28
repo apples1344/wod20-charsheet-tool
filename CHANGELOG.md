@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.19.1
+
+- Guide: a few well-known names sit in the 5-dot row of the Dot Scale, instead of a separate list.
+
 ## 1.19.0
 
 - Placing a dot in an Attribute or Ability says what that number means, with a well-known name at 5. On a PC, rest the mouse on a dot to read it first. Beginner Hints turns it off.

@@ -1,5 +1,5 @@
 import { SPLAT_RULES } from './rules.js';
-import { ATTRIBUTE_SCALE, ABILITY_SCALE, FIVE_DOT_NAMES } from './dot-scale.js';
+import { ATTRIBUTE_SCALE, ABILITY_SCALE } from './dot-scale.js';
 
 const rows = (list, tag = 'td') => list.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 const items = (list) => list.map(([label, value, note]) =>
@@ -40,13 +40,9 @@ export const DOT_SCALE_GUIDE_HTML = `
   <table class="guide-scale-table">
     <thead><tr><th>Dots</th><th>Attributes: what you are born with</th><th>Abilities: what you have learned</th></tr></thead>
     <tbody>${ABILITY_SCALE.map((a, n) => `
-      <tr><td class="guide-scale-dots">${n}</td><td>${step(ATTRIBUTE_SCALE[n])}</td><td>${step(a)}</td></tr>`).join('')}
+      <tr><td class="guide-scale-dots">${n}</td><td>${step(ATTRIBUTE_SCALE[n])}${n === 5 ? ', e.g. Usain Bolt, Albert Einstein' : ''}</td><td>${step(a)}${n === 5 ? ', e.g. Lionel Messi, Nikola Tesla, Sherlock Holmes' : ''}</td></tr>`).join('')}
     </tbody>
   </table>
-  <h4>What 5 dots looks like</h4>
-  <p class="guide-scale-intro">Some of the best in history at each one, plus one detective from fiction. Named out of admiration and only to show the scale; none of them has any link to this site.</p>
-  <dl class="guide-legends">${Object.entries(FIVE_DOT_NAMES).map(([t, who]) => `<div><dt>${t}</dt><dd>${who}</dd></div>`).join('')}</dl>
-
   <details id="guideElderScaleDetails" class="guide-elder-details">
     <summary class="guide-elder-summary">
       <span>6–10: Elder &amp; Mythic</span>
