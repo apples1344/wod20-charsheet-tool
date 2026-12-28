@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.31.0
+
+- Fixed: in the steps, the dots of Attributes, Abilities, Virtues, Renown and Spheres could be missing after switching to a character of another game. The page kept a mark from the other game's sheet that said "nothing to show here".
+- Fixed: the Abilities step no longer warns about Willpower, Arete or the Avatar, which later steps decide.
+- The backup reminder no longer covers the Next button while a character is being made. A new werewolf's Rank is filled in. A ghost's review says who they were. Virtues no longer ask for a specialty. On phones a Path's Ability no longer overlaps its buttons.
+- Own names. The character's word comes first and the book's name stays beside it. Rules, costs, saves and links keep the book's name.
+  - Sorcerers: "Call it something else" under each Path (M20 Sorcerer p.11). Pyrotechnics, Advanced Chemistry and Engineering are understood wherever they are typed.
+  - Mages of the Technocracy: Enlightenment, Genius, Cloaking, Construct, Hypercram, Companion, Laboratory and Subdimensions, all at once (M20 p.45, 252, 302). Leaving the group takes its words away; names of your own stay.
+  - Data, Dimensional Science and Primal Utility go to the groups the book gives them to (M20 p.524 to 527). With Data, the casting helper has the optional Digital Web rule (p.467).
+  - Searching a list finds a thing by either name.
+- Vampire: Assamite Sorcery, which works exactly like Thaumaturgy (V20 p.440), with the paths taught in it. Assamite Sorcerer is a clan choice (p.434).
+
+## 1.30.0
+
+"Suits you": up to three ideas in every step that has a choice, each with the reason it is there.
+
+- Attributes and Abilities: what your type, job, clan, tribe and powers lean on. Half way through the Abilities it also names one you will miss at the table.
+- Disciplines and Gifts: what your best Attribute and Ability are good for (V20 p.128 to 247, W20 p.152 to 200). Only what your clan, breed, auspice and tribe allow.
+- Paths, psychic powers, Spheres, Arts and Arcanoi: by your society, group, kith and type. Your traits don't change those dice, so the site doesn't claim that they do.
+- Backgrounds: by job, clan, tribe and type. Never one your tribe or group can't have.
+- Sorcerers: societies that cast with your best Attribute, and three practices instead of seven. A practice with a long list in the book no longer wins because of it, and each says which of your Abilities it uses.
+- Lists open with the same ideas on top. Clan, tribe, group and kith cards show what sits well with your type.
+- Freebies: one more card that covers a weak spot. Merits and Flaws: a few easy ones with page and cost, one tap each. The books have many more.
+- Nothing is chosen, hidden or limited. No good reason, no idea. "Hide" puts them away in every step.
+- Fixed: sorcerers and psychics of the Technocracy can take Requisitions, Secret Weapons, Enhancement and Dream (Hypercram) (M20 Sorcerer p.100, 104). "The Technocracy" is a choice under "Who taught you?".
+
 ## 1.29.0
 
 The rules, numbers, names and page references were checked against the books again. Wraith was not: its book was not opened.
