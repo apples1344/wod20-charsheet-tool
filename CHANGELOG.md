@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.25.0
+
+- Making a character, step by step: each step now takes only the starting dots you have. An Ability stops at 3, a full group stops there, and a note beside the dots says why and where to go on. The Freebies step goes higher. "Show whole sheet" has no limits, and no dot on an existing character changes.
+- Fixed: the 4th and 5th dot of an Ability cost Freebie Points and used up a starting dot as well. The count is now right in all six games. Three starter samples were one Ability dot short because of it.
+- Fill the rest for me, in Attributes, Abilities, Powers and Freebies: it places what is left around the dots you chose. Pick a type or let it follow your dots. Try another gives a different spread, and Undo takes it back. Gifts, Numina, Arcanoi, Passions, Fetters, Merits and Flaws stay yours to choose.
+- Tap a trait's name while making a character and it says what the trait is for. The dice roller stays closed until you are done.
+- Extra XP: add what your Storyteller gave you in the Freebies step. An XP step follows, and every purchase goes in the XP log.
+- New powers and Backgrounds can be bought from the Freebie Points window.
+- Fixed: Merits and Flaws, a mage's Focus and the type of human were missing from the steps.
+- Empty rows you opened with + Add can be removed with ×, and Undo takes back an Add.
+- The ? is back in the Attributes, Abilities and Freebies steps.
+- A Sphere above Arete is pointed out while making a mage.
+
 ## 1.24.2
 
 - Only the Play button opens Play. Choosing another character or game line stays in the view you are in, and a reload opens the view you left. The setting for this is gone, as it is no longer needed.

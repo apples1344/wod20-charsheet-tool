@@ -34,6 +34,19 @@ let lastBuy = null; // { sp, id, from, entry } so one purchase can be taken back
 /** What is left in the XP log of the sheet on screen. */
 const xpLeft = (sp) => xpTotals(parseXpLog(byId(`${sp}_xplog`)?.value)).left;
 
+/** XP given while the character is being made, as the log has it: { earned, spent, left, any }. */
+export function bonusXp() {
+  const sp = api.splat(), t = xpTotals(parseXpLog(byId(`${sp}_xplog`)?.value));
+  return { ...t, any: t.left > 0 && purchases(api.capture(), api.traits()).some(p => p.prices.some(x => x.xp <= t.left)) };
+}
+export function addBonusXp(n) {
+  const sp = api.splat(), list = parseXpLog(byId(`${sp}_xplog`)?.value);
+  if (!(n > 0 && n <= 999) || list.length >= XP_LOG_MAX) return false;
+  list.push(['+', n, 'Extra XP at creation']);
+  saveXp(sp, list);
+  return true;
+}
+
 function buy(sp, p, price) {
   const store = byId(`${sp}_xplog`);
   const list = parseXpLog(store.value);
@@ -75,7 +88,7 @@ export function raiseOffer(id) {
   return { text: `Raise to ${p.to} for ${price.xp} XP`, run: () => buy(sp, p, price) };
 }
 
-function openXpLog(sp, find = '') {
+export function openXpLog(sp, find = '') {
   const store = byId(`${sp}_xplog`);
   if (!xpDialog) {
     xpDialog = el('dialog', { className: 'modal-overlay xp-dialog no-print' });

@@ -8,8 +8,8 @@ import { SPLAT_GUIDES, DOT_SCALE_GUIDE_HTML } from './guide.js';
 import { resolveRoll, resolveInitiative } from './dice.js';
 import { createDiceStage, toneFor, bindDiceMotionToggle } from './dice3d.js';
 import { initUx, noteSaved, noteBackedUp } from './ux.js';
-import { initHints, renderGlossaryHtml, showDotMeaning, hideTip } from './hints.js';
-import { initPlay, playModeOn, revealInPlay, refreshPlay, openView, setPlayMode } from './play.js';
+import { initHints, renderGlossaryHtml, showDotMeaning, hideTip, showNote, explainTrait, helpFor } from './hints.js';
+import { initPlay, playModeOn, revealInPlay, refreshPlay, openView, setPlayMode, isBlank as rowIsBlank } from './play.js';
 import { initCommonRolls, drawCommonRolls } from './common-rolls.js';
 import { initVitals, drawVitals } from './vitals.js';
 import { cleanPins, cleanRolls, resolveRollSpec, initSavedRolls, drawSavedRolls } from './saved-rolls.js';
@@ -23,7 +23,9 @@ import {
 
 import { mergeStates, shareSignature } from './tools.js';
 import { situationsFor, situationTotal, pressSituation, withSituation, speeds, lifts } from './situation.js';
-import { initExtras, refreshExtras, raiseOffer, openDamage, canTakeDamage, pickArt } from './extras.js';
+import { initExtras, refreshExtras, raiseOffer, openDamage, canTakeDamage, pickArt, bonusXp, addBonusXp, openXpLog } from './extras.js';
+import { startingLimit } from './starting.js';
+import { fillStep, takeBack } from './fill.js';
 import { initSteps, drawSteps, inSteps, afterWho, revealInSteps, goTo } from './steps.js';
 import { IDENTITY } from './identity.js';
 import { initNews } from './whats-new.js';
@@ -245,6 +247,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     toast: showToast
   });
   initPlay({
+    pushUndo,
     splat: () => currentSplat,
     hasData: hasActiveSheetData,
     bloodMax: () => {
@@ -307,6 +310,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     identity: () => openIdentity(),
     blood: () => openBlood(),
     freebies: openFreebies,
+    help: (heading) => helpFor(heading, currentSplat),
+    fill: (step, role) => {
+      const st = captureCurrentState();
+      const f = fillStep(st, step, { role, traits: sheetTraits() });
+      if (f.added) replaceSheet(f.state, st);
+      return f.added ? { before: st, after: captureCurrentState(), notes: f.notes, role: f.role } : { notes: f.notes, before: st, after: st, role: f.role };
+    },
+    refill: (last, step, role) => {
+      const st = captureCurrentState();
+      const base = takeBack(st, last);
+      const f = fillStep(base, step, { role, traits: sheetTraits().map(t => ({ ...t, val: base.dots[t.id] || 0 })) });
+      replaceSheet(base, st); // first back, so the pools that follow a Virtue go back too
+      replaceSheet(f.state, st);
+      return { before: base, after: captureCurrentState(), notes: f.notes, role: f.role };
+    },
+    xp: bonusXp,
+    addXp: addBonusXp,
+    openXp: () => openXpLog(currentSplat),
+    toast: showToast,
     changed: () => { drawNextStep(); refreshPlay(); },
     relayout: () => { window.dispatchEvent(new Event('scroll')); autoResizeTextareas(document.getElementById('splat-' + currentSplat) || undefined); },
     play: () => beforePlay(() => { stopGuiding(activeSlotId); setPlayMode(true); window.scrollTo({ top: 0 }); }),
@@ -624,6 +646,15 @@ function bindControls() {
       const cat = parseInt(addAbiBtn.dataset.cat, 10);
       const row = addCustomAbiRow(splat, cat);
       if (row) {
+        pushUndo({ run: () => {
+          if (!row.isConnected || !rowIsBlank(row)) return '';
+          const body = row.parentElement;
+          row.remove();
+          reindexCustomAbiRows(body);
+          isSheetDirty = true;
+          scheduleAutoSave();
+          return 'Empty row removed';
+        } });
         const firstInput = row.querySelector('input');
         if (firstInput) firstInput.focus();
       }
@@ -927,6 +958,23 @@ const ROLLED_KEY = 'wod_sheet_has_rolled_v1';
 let hasRolled = false;
 try { hasRolled = localStorage.getItem(ROLLED_KEY) === '1'; } catch (e) { /* show the tip */ }
 
+/** Puts a whole state on the sheet as one change that Undo can take back. */
+function replaceSheet(state, before) {
+  const put = (st) => {
+    isRestoring = true;
+    restoreState(st);
+    switchSplat(st.splat);
+    isRestoring = false;
+    isSheetDirty = true;
+    saveNow();
+    updateGuideTally();
+    refreshExtras();
+    refreshPlay();
+  };
+  put(state);
+  pushUndo({ run: () => { put(before); return 'Dots are back as they were'; } });
+}
+
 /** "Tap a trait to roll it", until the first roll. */
 function drawTapTip() {
   document.getElementById('tapTip').hidden = hasRolled || inSteps() || isFreshVisit() || creating() || !hasActiveSheetData();
@@ -1006,6 +1054,18 @@ function bindDotContainer(container) {
     const prev = currentValue();
     if (next === prev) return;
     if (!isSquare && playModeOn()) return; // locked: a tap on the row rolls it instead
+    if (!isSquare && next > prev && inSteps()) { // starting dots only, until the Freebies step
+      const nameInput = container.closest('.trait-flex-row')?.querySelector('.trait-name-input');
+      const { to, note } = startingLimit(captureCurrentState(), container.dataset.id, next, nameInput?.value || '');
+      if (note) {
+        if (to !== prev) {
+          pushUndo({ container, childClass, isSquare, paired: null, prev, label: contextLabel });
+          writeDotValue(container, childClass, isSquare, null, to);
+        }
+        showNote(container, note);
+        return;
+      }
+    }
     pushUndo({ container, childClass, isSquare, paired: paired ? paired.baseId : null, prev, label: contextLabel });
     writeDotValue(container, childClass, isSquare, paired ? paired.baseId : null, next);
     if (!isSquare) showDotMeaning(container, getTraitContextLabel(container), next, { stay: true });
@@ -1102,8 +1162,10 @@ function undoLastDotChange() {
   const top = undoStack[undoStack.length - 1];
   if (top && !top.isSquare && playModeOn()) { showToast('That was a dot. Press Edit to undo it.'); return; }
   let entry = undoStack.pop();
-  while (entry && !entry.health && !entry.container.isConnected) entry = undoStack.pop();
+  let said = '';
+  while (entry && (entry.run ? !(said = entry.run()) : !entry.health && !entry.container.isConnected)) entry = undoStack.pop();
   syncUndoButton();
+  if (said) { showToast(said); return; }
   if (!entry) {
     showToast('Nothing to undo');
     return;
@@ -5110,6 +5172,7 @@ function bindDiceRoller() {
     if (!src && playModeOn() && !e.target.closest('input, button, select, textarea, .boxes-container, .specialty-pill')) src = e.target.closest('.trait-row, .trait-flex-row')?.querySelector('.roll-trait-mini-btn, .trait-label');
     const dots = src?.closest('.trait-row, .trait-flex-row, .pool-box')?.querySelector('.dots-container');
     if (!dots) return;
+    if (inSteps()) { explainTrait(src); return; } // someone making a character wants to know what it is, not roll it
     const t = describeTrait(dots);
     if (src.matches('.roll-trait-mini-btn') && POWER_ROW.test(t.id)) openCards(t.name);
     else {

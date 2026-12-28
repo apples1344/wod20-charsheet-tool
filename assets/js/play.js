@@ -78,7 +78,7 @@ export function revealInPlay(el) {
 /* ---------- blank rows ---------- */
 
 const ROWS = '[id*="_adv_"][id$="_tbody"], [id*="_custom_abi_"][id$="_tbody"], [id$="_merit_tbody"], [id$="_flaw_tbody"], [id$="_combat_tbody"]';
-const isBlank = (row) => ![...row.querySelectorAll('input[type="text"]')].some(i => i.value.trim())
+export const isBlank = (row) => ![...row.querySelectorAll('input[type="text"]')].some(i => i.value.trim())
   && ![...row.querySelectorAll('.dots-container')].some(d => Number(d.dataset.val) > 0);
 
 /** Shows filled rows and one blank one to type in; the rest wait behind the + Add button. */
@@ -89,6 +89,7 @@ export function tidyRows(root) {
     for (const row of body.children) {
       const blank = isBlank(row);
       row.classList.toggle('row-blank', blank);
+      row.classList.toggle('row-first', blank && !(Number(body.dataset.extra) || 0) && !body.id.includes('_custom_abi_')); // the one that is always there
       const spare = blank && !row.contains(document.activeElement) && room <= 0;
       if (blank) room -= 1;
       row.classList.toggle('row-spare', spare);
@@ -102,6 +103,21 @@ export function tidyRows(root) {
   });
 }
 
+/** Puts one opened blank row away again. False when none is open. */
+function hideBlank(body) {
+  const extra = Number(body.dataset.extra) || 0;
+  if (!extra || ![...body.children].some(r => isBlank(r) && !r.classList.contains('row-spare'))) return false;
+  body.dataset.extra = String(extra - 1);
+  document.activeElement?.closest('.row-blank')?.contains(document.activeElement) && document.activeElement.blur();
+  refreshPlay();
+  return true;
+}
+/** × on an opened blank row puts it away; there is nothing in it to delete. */
+function removeBlankFirst(e) {
+  const row = e.target.closest('.removeTraitRowBtn, .removeDynRowBtn, .removeCombatRowBtn')?.closest('.row-blank');
+  if (row && hideBlank(row.parentElement)) e.stopImmediatePropagation();
+}
+
 /** + Add opens the next blank row that is already there before making a new one. */
 function addRowFirst(e) {
   const btn = e.target.closest('.addTraitRowBtn, .addDynRowBtn, .addCombatRowBtn');
@@ -109,9 +125,11 @@ function addRowFirst(e) {
   const { splat, kind } = btn.dataset;
   const body = byId(`${splat}_${kind || 'combat'}_tbody`);
   const spare = body && body.querySelector(':scope > .row-spare');
-  if (!spare) { if (body) body.dataset.extra = String((Number(body.dataset.extra) || 0) + 1); return; }
-  e.stopImmediatePropagation();
+  if (!body) return;
   body.dataset.extra = String((Number(body.dataset.extra) || 0) + 1);
+  api.pushUndo({ run: () => (hideBlank(body) ? 'Empty row removed' : '') });
+  if (!spare) return;
+  e.stopImmediatePropagation();
   spare.classList.remove('row-spare');
   spare.querySelector('input')?.focus();
 }
@@ -178,6 +196,7 @@ export function initPlay(options) {
   document.querySelectorAll('.splat-container').forEach(tagSheet);
   const sheet = byId('sheetForm');
   sheet.addEventListener('click', addRowFirst, true);
+  sheet.addEventListener('click', removeBlankFirst, true);
   sheet.addEventListener('input', refreshPlay);
   sheet.addEventListener('focusout', refreshPlay);
   new MutationObserver(refreshPlay).observe(sheet, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-val', 'data-state'] });

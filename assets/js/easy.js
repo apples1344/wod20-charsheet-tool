@@ -7,6 +7,8 @@ import { startingPools } from './tools.js';
 import { freebieOffers } from './buy.js';
 import { rollD10 } from './dice.js';
 import { computeCreation } from './creation.js';
+import { startingLimit } from './starting.js';
+import { inSteps } from './steps.js';
 import { LISTS, choices, giftSources, rowsOn, rowFor, setRow } from './lists.js';
 
 let api = null;
@@ -180,11 +182,13 @@ export function openFreebies() {
       return box;
     });
     const done = !offers.length;
+    const news = Object.entries(LISTS[st.splat] || {}).filter(([part]) => choices(st, part).length).map(([part, [, one]]) => button(`New ${one}`, () => { d.close(); openList(part, true); }));
     d.replaceChildren(el('div', { className: 'modal-content card-box easy-box' },
       el('div', { className: 'easy-head' }, el('h3', { textContent: 'Freebie Points' }), el('strong', { textContent: `${Math.max(0, left)} left` })),
       el('p', { className: 'helper-note', textContent: done ? (left > 0 ? 'Nothing on the sheet costs that little. Your character is ready.' : 'All spent. Your character is ready.') : 'Spend them on anything you like. Each kind of trait has its own price.' }),
       ...(done ? [] : [el('div', { className: 'easy-list' }, ...list)]),
-      ...(done ? [] : [el('p', { className: 'helper-note' }, 'For a new power or Background, write its name on the sheet first. Merits and Flaws count too: ', el('button', { type: 'button', className: 'link-btn', textContent: 'open them', onclick: () => { d.close(); api.showMerits(); } }), '.')]),
+      ...(done || !news.length ? [] : [el('div', { className: 'easy-new' }, ...news)]),
+      ...(done ? [] : [el('p', { className: 'helper-note' }, news.length ? '' : 'For a new power or Background, write its name on the sheet first. ', 'Merits and Flaws count too: ', el('button', { type: 'button', className: 'link-btn', textContent: 'open them', onclick: () => { d.close(); api.showMerits(); } }), '.')]),
       el('div', { className: 'card-foot' },
         done ? button('Play', () => { d.close(); api.play(); }, true) : null,
         button(done ? 'Keep editing' : 'Close', () => d.close(), false),
@@ -199,7 +203,8 @@ export function openFreebies() {
 
 /* ---------- powers and Backgrounds from a list ---------- */
 
-export function openList(part) {
+/** `buying`: opened from the Freebie Points window, so new dots are paid for. Otherwise only starting dots while making a character. */
+export function openList(part, buying = false) {
   const sp = api.splat();
   const [kind, one] = LISTS[sp][part];
   const d = windowFor('pick', kind);
@@ -208,8 +213,18 @@ export function openList(part) {
   const draw = (focus = '', sign = '') => {
     const st = api.capture(), group = computeCreation(st)?.traits.find(t => t.label === kind);
     const on = rowsOn(st, part);
+    const now = computeCreation(st), limits = !buying && inSteps();
+    // why one more dot in this row is not possible, or ''
+    const why = (name) => {
+      if (!buying && !limits) return '';
+      const id = rowFor(st, part, name)?.id, try_ = { ...st, inputs: { ...st.inputs }, dots: { ...st.dots } };
+      setRow(try_, part, name, (rowFor(st, part, name)?.dots || 0) + 1);
+      if (buying) { const cost = computeCreation(try_).freebies.used - now.freebies.used; return cost > now.freebies.left ? 'cost' : ''; }
+      const at = id || rowFor(try_, part, name).id;
+      return startingLimit({ ...try_, dots: { ...try_.dots, [at]: rowFor(st, part, name)?.dots || 0 } }, at, try_.dots[at], name).note;
+    };
     const row = ({ name, page, dots }) => {
-      const step = (by, text, label) => { const b = el('button', { type: 'button', className: 'mini-step', textContent: text, disabled: dots + by < 0 || dots + by > 5, onclick: () => { sign = text; change(name, dots + by); } }); b.setAttribute('aria-label', `${label} ${name}`); b.dataset.row = `${name}${text}`; return b; };
+      const step = (by, text, label) => { const b = el('button', { type: 'button', className: 'mini-step', textContent: text, disabled: dots + by < 0 || dots + by > 5 || (by > 0 && Boolean(why(name))), onclick: () => { sign = text; change(name, dots + by); } }); b.setAttribute('aria-label', `${label} ${name}`); b.dataset.row = `${name}${text}`; return b; };
       return el('li', { className: dots ? 'is-on' : '' }, el('span', {}, el('b', { textContent: name }), page ? el('small', { textContent: page }) : null), step(-1, '\u2212', 'One dot less in'), el('strong', { textContent: dots }), step(1, '+', 'One dot more in'));
     };
     const wants = (n) => n.toLowerCase().includes(query.toLowerCase());
@@ -222,10 +237,11 @@ export function openList(part) {
     const exact = groups.some(g => g.items.some(i => i.name.toLowerCase() === query.trim().toLowerCase()));
     const bodies = [...(typed.length ? [{ heading: 'Your own', items: typed }] : []), ...groups].flatMap(g => [el('h4', { textContent: g.heading }), el('ul', { className: 'pick-list' }, ...g.items.map(i => row({ page: '', ...i, name: rowFor(st, part, i.name)?.name || i.name, dots: rowFor(st, part, i.name)?.dots || 0 })))]);
     const box = el('div', { className: 'modal-content card-box easy-box' },
-      el('div', { className: 'easy-head' }, el('h3', { textContent: kind }), group && api.guiding() ? el('strong', { textContent: group.left ? `${group.left} left` : (group.over ? `${group.over} from Freebies` : 'All placed') }) : null),
+      el('div', { className: 'easy-head' }, el('h3', { textContent: kind }), buying ? el('strong', { textContent: `${Math.max(0, now.freebies.left)} Freebies left` }) : (group && api.guiding() ? el('strong', { textContent: group.left ? `${group.left} left` : (group.over ? `${group.over} from Freebies` : 'All placed') }) : null)),
+      limits && group && !group.left ? el('p', { className: 'helper-note', textContent: 'Lower one to move a dot, or add more in the Freebies step.' }) : null,
       search,
-      el('div', { className: 'pick-scroll' }, ...bodies, ...(query.trim() && !exact ? [button(`Add \u201c${query.trim()}\u201d`, () => { const n = query.trim(); query = ''; change(n, 1); })] : [])),
-      el('div', { className: 'card-foot' }, button('Done', () => d.close(), true)));
+      el('div', { className: 'pick-scroll' }, ...bodies, ...(query.trim() && !exact && !why(query.trim()) ? [button(`Add \u201c${query.trim()}\u201d`, () => { const n = query.trim(); query = ''; change(n, 1); })] : [])),
+      el('div', { className: 'card-foot' }, button('Done', () => { d.close(); if (buying) openFreebies(); }, true)));
     const at = d.querySelector('.pick-scroll')?.scrollTop || 0;
     d.replaceChildren(box);
     box.querySelector('.pick-scroll').scrollTop = at;
@@ -319,7 +335,7 @@ export function keepPoolsInStep() {
   const st = api.capture(), slot = api.slot();
   const prev = last && last.slot === slot ? last.st : null;
   last = { slot, st };
-  if (!prev || !api.guiding()) return;
+  if (!prev || !api.guiding() || computeCreation(st)?.xp?.beyond) return; // XP raises one trait and nothing that starts from it
   const dots = follow(prev, st);
   if (!Object.keys(dots).length) return;
   api.setDots(dots);

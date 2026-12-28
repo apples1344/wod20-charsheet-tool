@@ -33,7 +33,7 @@ export const LISTS = {
   changeling: { adv_0: ['Backgrounds', 'Background'], adv_1: ['Arts', 'Art'] }
 };
 
-const clanOf = (state) => { const c = String(state.inputs?.vampire_char_clan || ''); return /old clan|antitribu/i.test(c) ? '' : Object.keys(CLAN_DISCIPLINES).find(k => c.toLowerCase().includes(k.toLowerCase())) || ''; };
+export const clanOf = (state) => { const c = String(state.inputs?.vampire_char_clan || ''); return /old clan|antitribu/i.test(c) ? '' : Object.keys(CLAN_DISCIPLINES).find(k => c.toLowerCase().includes(k.toLowerCase())) || ''; };
 
 /** What the list offers: [{ heading, items: [{ name, page }] }]. */
 export function choices(state, part) {

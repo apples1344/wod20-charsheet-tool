@@ -9,6 +9,7 @@ A free, zero-dependency, client-side interactive character sheet and Storyteller
 ## What It Does
 
 * **Easy start:** a first visit shows three choices, then one next step at a time.
+* **Guided creation:** one step at a time, starting dots only until the Freebies step, Fill the rest for me in each step, and extra XP for experienced characters.
 * **Tools where you need them:** Attack on weapons, Use on powers (your own notes), Spend XP, and buttons on Blood, Rage, Paradox and Nightmare.
 * **Storyteller screen** (`storyteller.html`): initiative, health and quick characters.
 * **Play and Edit:** finished characters open ready to play, with named common rolls (Punch, Dodge, Spot trouble, Lie and more). Edit shows the full sheet.
@@ -50,6 +51,8 @@ assets/js/tools.js         Tab merge, XP log, starting pools, casting math (pure
 assets/js/explain.js       Roll explanations, copies for other dice tools, the Rolling lesson (pure, unit-tested)
 assets/js/explain-ui.js    Screens for those
 assets/js/extras.js        Screens for those tools and screen-reader names
+assets/js/starting.js      How far a dot can go with starting dots only (pure, unit-tested)
+assets/js/fill.js          Fill the rest for me (pure, unit-tested)
 assets/js/creation.js      Creation Points counter, Freebie and XP estimates (pure, unit-tested)
 assets/js/quickstart.js    Quick Start roles and dot placement (pure, unit-tested)
 assets/js/glossary.js      Glossary terms and trait hints, own wording (pure, unit-tested)

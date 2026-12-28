@@ -14,6 +14,9 @@ let pop = null;
 let popFor = null;
 let tip = null;
 let tipTimer = 0;
+let note = null; // says why a dot was not added; hovering over other dots does not remove it
+let noteTimer = 0;
+let noteAt = null;
 let pinned = null; // the dots just changed: the line stays with them while the page moves
 
 export function hintsOn() {
@@ -120,14 +123,14 @@ function hideTip() {
 }
 
 function showTip(label) {
-  if (!hintsOn()) return;
+  if (!hintsOn() || !note.hidden) return;
   placeTip(label, traitHintFor(label.textContent, api.getSplat()));
 }
 
 /** Says what this many dots means, right by the dots. After a change it stays a few seconds; on hover until the mouse leaves. */
 export function showDotMeaning(container, name, dots, { stay = false } = {}) {
   clearTimeout(tipTimer);
-  if (!hintsOn()) return;
+  if (!hintsOn() || (!stay && !note.hidden)) return;
   const text = dotMeaning(container.dataset.id, name, dots);
   hideTip();
   if (!text) return;
@@ -139,10 +142,40 @@ export function showDotMeaning(container, name, dots, { stay = false } = {}) {
 }
 export { hideTip };
 
+/** Why a tap did less than asked, right beside the dots. Shown with hints off too: without it the dot looks broken. */
+export function showNote(at, text, ms = 9000) {
+  hideTip();
+  clearTimeout(noteTimer);
+  if (!text) { note.hidden = true; return; }
+  note.textContent = '';
+  note.hidden = false;
+  note.textContent = text;
+  noteAt = at;
+  placeNear(note, at);
+  noteTimer = setTimeout(() => { note.hidden = true; }, ms);
+}
+const hideNote = () => { clearTimeout(noteTimer); note.hidden = true; };
+
+/** One line on what a trait is for, when its name is tapped while a character is being made. */
+export function explainTrait(label) {
+  const text = traitHintFor(label.textContent, api.getSplat());
+  showNote(label, text || 'Your book describes this one.');
+}
+
+/** A "?" for a heading that is not on screen. */
+export function helpFor(heading, splat) {
+  const term = termForHeading(heading, splat) || TERMS.find(t => t.term === heading);
+  return term ? makeHelpButton(term) : null;
+}
+
 function placeTip(label, text, alignRight = false) {
   if (!text) return;
   tip.textContent = text;
   tip.hidden = false;
+  placeNear(tip, label, alignRight);
+}
+
+function placeNear(tip, label, alignRight = label.matches('.dots-container')) {
   const r = label.getBoundingClientRect();
   const w = tip.offsetWidth;
   const h = tip.offsetHeight;
@@ -191,6 +224,14 @@ export function initHints(options = {}) {
   tip.hidden = true;
   document.body.appendChild(tip);
 
+  note = document.createElement('div');
+  note.className = 'trait-tip limit-note no-print';
+  note.setAttribute('role', 'status');
+  note.hidden = true;
+  document.body.appendChild(note);
+  document.addEventListener('pointerdown', hideNote, true);
+  document.addEventListener('keydown', hideNote, true);
+
   applyHintsSetting(hintsOn());
   document.querySelectorAll('.splat-container').forEach(decorateSheet);
 
@@ -221,11 +262,15 @@ export function initHints(options = {}) {
   });
   window.addEventListener('scroll', () => {
     closeTermPop();
+    if (!note.hidden) { // it stays with its dots while the page moves
+      const at = noteAt.getBoundingClientRect();
+      if (noteAt.isConnected && at.top > 0 && at.bottom < window.innerHeight) placeNear(note, noteAt); else hideNote();
+    }
     const r = pinned?.getBoundingClientRect();
     if (r && r.top > 0 && r.bottom < window.innerHeight) placeTip(pinned, tip.textContent, true);
     else hideTip();
   }, { passive: true });
-  window.addEventListener('resize', () => { closeTermPop(); hideTip(); });
+  window.addEventListener('resize', () => { closeTermPop(); hideTip(); hideNote(); });
 
   const sheet = document.getElementById('sheetForm');
   if (sheet) {

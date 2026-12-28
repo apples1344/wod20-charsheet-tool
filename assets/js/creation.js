@@ -226,18 +226,14 @@ export function computeCreation(rawState) {
   const attrSpents = ATTR_GROUPS.map(([, keys]) => keys.reduce((s, k) => s + Math.max(0, d(`${sp}_attr_${k}`) - 1), 0));
   const attributes = priorityBlock(ATTR_GROUPS.map(g => g[0]), attrSpents, limits.attributes);
 
-  const abilSpents = ABIL_GROUPS.map(([, c]) => sumWhere(k => inAbilGroup(k, sp, c)));
+  // No Ability goes above 3 with starting dots. Dots 4 and 5 are always Freebies (or XP), so
+  // they must not use up the group's starting dots as well.
+  const abilSpents = ABIL_GROUPS.map(([, c]) => Object.keys(dots).filter(k => inAbilGroup(k, sp, c)).reduce((s, k) => s + Math.min(3, d(k)), 0));
   const abilities = priorityBlock(ABIL_GROUPS.map(g => g[0]), abilSpents, limits.abilities);
   const abilIds = Object.keys(dots).filter(k => k.startsWith(`${sp}_abi_`) || k.startsWith(`${sp}_custom_abi_`));
   abilities.aboveThree = abilIds.filter(k => d(k) > 3).length;
   abilities.aboveThreeDots = abilIds.reduce((s, k) => s + Math.max(0, d(k) - 3), 0);
-  // No Ability goes above 3 with starting dots: those dots are always Freebies (or XP), and
-  // only the dots up to 3 draw on the group's priority allowance.
-  abilities.freebieDots = ABIL_GROUPS.reduce((sum, [, c], i) => {
-    const ids = abilIds.filter(k => inAbilGroup(k, sp, c));
-    const above = ids.reduce((s, k) => s + Math.max(0, d(k) - 3), 0);
-    return sum + above + Math.max(0, abilities.groups[i].spent - above - abilities.groups[i].slot);
-  }, 0);
+  abilities.freebieDots = abilities.aboveThreeDots + abilities.over;
 
   const traits = limits.traits.map(t => {
     let spent = 0;
@@ -300,7 +296,12 @@ export function computeCreation(rawState) {
   ];
   if (xp && xp.beyond) steps.push({ key: 'xp', label: 'XP', state: 'xp', hint: `About ${xp.total} XP beyond creation` });
 
-  return { splat: sp, identity: missingIdentity(state), noBlood: sp === 'vampire' && !bloodOf(state), attributes, abilities, traits, pools, freebies, xp, steps };
+  // A Sphere can't stand above Arete (M20). Freebies can raise either, so this is said, not blocked.
+  const arete = d('mage_arete_dots');
+  const high = sp === 'mage' ? Object.keys(dots).find(k => k.startsWith('mage_adv_0_') && d(k) > Math.max(1, arete)) : '';
+  const highSphere = high ? high.replace('mage_adv_0_', '').replace(/^./, x => x.toUpperCase()) : '';
+
+  return { highSphere, splat: sp, identity: missingIdentity(state), noBlood: sp === 'vampire' && !bloodOf(state), attributes, abilities, traits, pools, freebies, xp, steps };
 }
 
 /**
@@ -314,7 +315,7 @@ export function nextStep(c, { later = false } = {}) {
   const who = () => ({ target: 'identity', parts: [], lead: `Next: choose your ${list(c.identity)}.`, tail: 'Your starting pools follow from it.', text: `Next: choose your ${list(c.identity)}. Your starting pools follow from it.` });
   if (c.identity?.length && !later) return who();
   const say = (lead, parts, tail = '') => [`${lead}${parts.length ? ' ' : ''}${parts.map(p => `${p.name}: ${p.note}`).join(', ')}${parts.length ? '.' : ''}`, tail].filter(Boolean).join(' ');
-  for (const [b, name, tip] of [[c.attributes, 'Attributes', 'First dots are free.'], [c.abilities, 'Abilities', 'None above 3 for now.']]) {
+  for (const [b, name, tip] of [[c.attributes, 'Attributes', 'First dots are free.'], [c.abilities, 'Abilities', 'Max 3 each for now. Go higher with Freebies.']]) {
     const [hi, mid, lo] = b.priorities;
     if (!b.started) return { target: name, parts: [], lead: `Next: ${name}. Put ${hi} dots in your best group, ${mid} in the second and ${lo} in the third.`, tail: tip, text: `Next: ${name}. Put ${hi} dots in your best group, ${mid} in the second and ${lo} in the third. ${tip}` };
     if (b.left > 0) {
