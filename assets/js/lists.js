@@ -3,6 +3,7 @@
  * Names and page numbers only: what each one does stays in the book. A player can always type their own.
  */
 import { PATHS, PHENOMENA, humanType, rulesKey } from './human.js';
+import { GIFTS, GIFT_SOURCES, ARCANOI, WRAITH_BACKGROUNDS, fellowshipOf } from './starters.js';
 
 const DISCIPLINES = [['Animalism', 128], ['Auspex', 134], ['Celerity', 142], ['Chimerstry', 144], ['Dementation', 147], ['Dominate', 151], ['Fortitude', 158], ['Necromancy', 159], ['Obfuscate', 184], ['Obtenebration', 188], ['Potence', 192], ['Presence', 193], ['Protean', 199], ['Quietus', 203], ['Serpentis', 209], ['Thaumaturgy', 212], ['Vicissitude', 241]];
 /** V20 p.49-73, each clan's own write-up. */
@@ -16,6 +17,12 @@ const V20 = [['Allies', 111], ['Alternate Identity', 111], ['Black Hand Membersh
 const ARTS = [['Autumn', 197], ['Chicanery', 200], ['Chronos', 201], ['Contract', 203], ['Dragon’s Ire', 205], ['Legerdemain', 207], ['Metamorphosis', 209], ['Naming', 211], ['Oneiromancy', 213], ['Primal', 215], ['Pyretics', 217], ['Skycraft', 219], ['Soothsay', 221], ['Sovereign', 223], ['Spring', 225], ['Summer', 227], ['Wayfare', 228], ['Winter', 230]];
 const from = (book, list) => list.map(([name, page]) => ({ name, page: `${book} p.${page}` }));
 
+/** The hunters' own Numina, for ordinary people (HH2 p.72-82). Same names as in M20 Sorcerer, other rules: the book is in the name where they clash. */
+const HH2 = 'Hunters Hunted II';
+const HUNTER_NUMINA = [['Path of Curses', 72], ['Path of Divination', 73], ['Path of Healing', 75], ['Astral Projection', 78], ['Cyberkinesis', 79], ['Psychometry', 80], ['Pyrokinesis', 81], ['Telekinesis', 82]]
+  .map(([name, page]) => ({ name: PHENOMENA.some(([n]) => n === name) ? `${name} (${HH2})` : name, page: `${HH2} p.${page}` }));
+export const fromHunters = (name) => HUNTER_NUMINA.find(n => n.name.toLowerCase() === String(name || '').trim().toLowerCase()) || null;
+
 const BACKGROUNDS = {
   mortal: [...from('V20', V20.filter(([n]) => ['Allies', 'Alternate Identity', 'Contacts', 'Fame', 'Influence', 'Mentor', 'Resources', 'Retainers'].includes(n))), ...from('Hunters Hunted II', [['Armory', 37], ['Base of Operations', 38], ['Guide', 39]])],
   vampire: from('V20', V20),
@@ -25,7 +32,7 @@ const BACKGROUNDS = {
 };
 
 /** M20 Sorcerer p.104: these, not the ones ordinary people have. Pages are M20's. */
-const SORCERER_BACKGROUNDS = [{ name: 'Artifact', page: 'M20 Sorcerer p.105' }, ...BACKGROUNDS.mage.filter(b => ['Allies', 'Alternate Identity', 'Arcane', 'Backup', 'Blessing', 'Certification', 'Contacts', 'Cult', 'Destiny', 'Fame', 'Familiar', 'Influence', 'Library', 'Mentor', 'Past Lives', 'Patron', 'Rank', 'Resources', 'Spies', 'Status', 'Totem'].includes(b.name))];
+const SORCERER_BACKGROUNDS = [{ name: 'Artifact', page: 'M20 Sorcerer p.105' }, ...BACKGROUNDS.mage.filter(b => ['Allies', 'Alternate Identity', 'Arcane', 'Backup', 'Blessing', 'Certification', 'Chantry', 'Contacts', 'Cult', 'Destiny', 'Fame', 'Familiar', 'Influence', 'Library', 'Mentor', 'Node', 'Past Lives', 'Patron', 'Rank', 'Resources', 'Retainers', 'Sanctum', 'Spies', 'Status', 'Totem'].includes(b.name))];
 
 /** Rows of the sheet a list can fill: { part of the row's id: [label, one of them] }. */
 export const LISTS = {
@@ -33,14 +40,18 @@ export const LISTS = {
   vampire: { adv_0: ['Disciplines', 'Discipline'], adv_1: ['Backgrounds', 'Background'] },
   werewolf: { adv_0: ['Backgrounds', 'Background'] },
   mage: { adv_1: ['Backgrounds', 'Background'] },
-  changeling: { adv_0: ['Backgrounds', 'Background'], adv_1: ['Arts', 'Art'] }
+  changeling: { adv_0: ['Backgrounds', 'Background'], adv_1: ['Arts', 'Art'] },
+  wraith: { adv_0: ['Backgrounds', 'Background'], adv_1: ['Arcanoi', 'Arcanos'] } // names only: that book was not opened
 };
+const bare = (o) => Object.keys(o).map(name => ({ name, page: '' }));
 
 export const clanOf = (state) => { const c = String(state.inputs?.vampire_char_clan || ''); return /old clan|antitribu/i.test(c) ? '' : Object.keys(CLAN_DISCIPLINES).find(k => c.toLowerCase().includes(k.toLowerCase())) || ''; };
 
 /** What the list offers: [{ heading, items: [{ name, page }] }]. */
 export function choices(state, part) {
   const sp = state.splat, kind = LISTS[sp]?.[part]?.[0];
+  if (kind === 'Arcanoi') return [{ heading: 'Arcanoi', items: bare(ARCANOI) }];
+  if (sp === 'wraith') return [{ heading: 'Backgrounds', items: bare(WRAITH_BACKGROUNDS) }];
   if (kind === 'Backgrounds') return [{ heading: 'Backgrounds', items: rulesKey(state) === 'mortal_numina' ? SORCERER_BACKGROUNDS : BACKGROUNDS[sp] }];
   if (kind === 'Arts') return [{ heading: 'Arts', items: from('C20', ARTS) }];
   if (kind === 'Disciplines') {
@@ -49,12 +60,14 @@ export function choices(state, part) {
   }
   if (kind === 'Numina') {
     const type = humanType(state)?.key;
-    return [...(type !== 'Psychic' ? [{ heading: 'Paths', items: from('M20 Sorcerer', PATHS) }] : []), ...(type !== 'Sorcerer' ? [{ heading: 'Psychic Phenomena', items: from('M20 Sorcerer', PHENOMENA) }] : [])];
+    const who = type === 'Sorcerer' ? fellowshipOf(state.inputs?.mortal_char_affiliation) : null, paths = from('M20 Sorcerer', PATHS);
+    if (who) return [{ heading: `Taught by ${who[0].replace(/^The /, 'the ')}`, items: paths.filter(p => who[3].includes(p.name)) }, { heading: 'Others', items: paths.filter(p => !who[3].includes(p.name)) }];
+    return [...(!type || ['Ordinary', 'True Faith'].includes(type) ? [{ heading: 'For hunters', items: HUNTER_NUMINA }] : []), ...(type !== 'Psychic' ? [{ heading: 'Paths', items: from('M20 Sorcerer', PATHS) }] : []), ...(type !== 'Sorcerer' ? [{ heading: 'Psychic Phenomena', items: from('M20 Sorcerer', PHENOMENA) }] : [])];
   }
   return [];
 }
 
-/* ---------- Gifts: where to look, not which ---------- */
+/* ---------- Gifts ---------- */
 
 const GIFT_PAGES = {
   Breed: { Homid: 152, Metis: 155, Lupus: 158 },
@@ -66,9 +79,12 @@ export function giftSources(state) {
   return Object.entries(GIFT_PAGES).map(([kind, table]) => {
     const who = String(state.inputs?.[`werewolf_char_${kind.toLowerCase()}`] || '').trim();
     const key = Object.keys(table).find(k => who.toLowerCase().includes(k.toLowerCase()));
-    return { kind, who, page: key ? `W20 p.${table[key]}` : '' };
+    return { kind, who, key: key || '', page: key ? `W20 p.${table[key]}` : '' };
   });
 }
+/** The level 1 Gifts of one of those places, and the page of each. */
+export const giftNames = (source) => GIFT_SOURCES[source.key] || [];
+export const giftPage = (name) => (GIFTS[name] ? `W20 p.${GIFTS[name][0]}` : '');
 
 /* ---------- the rows a list writes to ---------- */
 

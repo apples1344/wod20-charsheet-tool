@@ -52,6 +52,12 @@ assets/js/explain.js       Roll explanations, copies for other dice tools, the R
 assets/js/explain-ui.js    Screens for those
 assets/js/extras.js        Screens for those tools and screen-reader names
 assets/js/course.js        Each game's creation steps, limits and advice (pure, unit-tested)
+assets/js/starters.js      What players pick from: Gifts, rituals, Focus, archetypes, with own short lines
+assets/js/ask.js           The questions inside a step
+assets/js/people.js        Suggests the written parts of a character (pure)
+assets/js/finish.js        "Finish it for me" and "Fix these for me" (pure, unit-tested)
+assets/js/sense.js         Tells an answer from "idk" (pure, unit-tested)
+assets/js/paths.js         Practices, Aspects, blood magic paths, the spell count, what a Storyteller agreed to (pure, unit-tested)
 assets/js/words.js         One plain line for every choice, and what each step asks (own wording)
 assets/js/starting.js      How far a dot can go with starting dots only (pure, unit-tested)
 assets/js/fill.js          Fill the rest for me (pure, unit-tested)
@@ -87,6 +93,12 @@ All rule numbers live in `assets/js/rules.js`. Entries still checked only agains
 Scope: V20, W20, M20, C20 and Wr20, plus *Hunters Hunted II* and *M20 Sorcerer* for the Human sheet.
 
 ---
+
+Three house rules for anything added here:
+
+- **It can't replace the book.** Say what a thing is, in one short line of our own, and which page to read. Leave out what a power costs, how long it lasts and what each level does. Creation numbers and the arithmetic of a roll are fine.
+- **Warn, don't forbid.** A broken rule names what, why and the page (`warnings()` in `course.js`), and the Storyteller can allow it. Where a book is silent or contradicts itself, say "ask your Storyteller".
+- **Specialties** are one or two words, and anyone at the table can answer "does it count here?" with yes or no. Never a mood, never the trait's own name (`SPECIALTIES` in `starters.js`, checked by a test).
 
 ## Dark Pack Agreement
 

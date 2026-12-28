@@ -8,11 +8,13 @@ import { freebieOffers } from './buy.js';
 import { rollD10 } from './dice.js';
 import { computeCreation } from './creation.js';
 import { startingLimit } from './starting.js';
-import { inSteps } from './steps.js';
-import { ruleLimit, backgroundNote, blockedNote, tribeRules, affinityOf, kithDots, pathParts, TABLE, tableOn, MAGIC_ABILITIES } from './course.js';
+import { inSteps, playGate } from './steps.js';
+import { followText, magicAbility, planRituals, fixAffinity, affinityChoices, missingRituals } from './people.js';
+import { ruleLimit, backgroundNote, blockedNote, tribeRules, affinityOf, kithDots, pathParts, TABLE, tableOn, ritualList } from './course.js';
 import { wordsFor } from './words.js';
+import { sensible } from './sense.js';
 import { humanType } from './human.js';
-import { LISTS, CLAN_DISCIPLINES, choices, giftSources, rowsOn, rowFor, setRow } from './lists.js';
+import { LISTS, CLAN_DISCIPLINES, choices, giftSources, giftNames, giftPage, rowsOn, rowFor, setRow } from './lists.js';
 
 let api = null;
 const byId = (id) => document.getElementById(id);
@@ -87,6 +89,7 @@ export function openIdentity(afterwards = null) {
     const said = [];
     payGeneration(st);
     Object.assign(st.dots, follow(first, st));
+    Object.assign(st.inputs, followText(first, st));
     if (pools) { // the player chose between two sets: use that one unless dots were bought on top
       const [a, b] = startingPools(st).options.map(o => o.dots), want = [a, b][Number(pools.value)];
       if ([a, b].some(o => Object.keys(o).every(k => st.dots[k] === o[k]))) Object.assign(st.dots, want);
@@ -132,6 +135,7 @@ function setIdentity(key, value) {
     }
   }
   Object.assign(st.dots, follow(first, st));
+  Object.assign(st.inputs, followText(first, st));
   foldsBy = {};
   api.applyState(st);
   api.changed();
@@ -194,23 +198,6 @@ export function identityCards() {
   return out;
 }
 
-/** For a Sorcerer: which Ability each Path is based on. It becomes part of the Path's name. */
-export function pathAbilities(abilities) {
-  return rowsOn(api.capture(), 'adv_0').map(r => {
-    const { path, ability } = pathParts(r.name);
-    const known = abilities.some(a => a.name.toLowerCase() === ability.toLowerCase());
-    const pick = el('select', { onchange: () => {
-      const field = byId(r.id.replace(/_dots$/, '_name'));
-      field.value = pick.value ? `${path} (${pick.value})` : path;
-      field.dispatchEvent(new Event('input', { bubbles: true }));
-      api.changed();
-    } }, el('option', { value: '', textContent: 'Choose its Ability' }), ...(ability && !known ? [el('option', { value: ability, textContent: `${ability} 0` })] : []), ...[['Often used for magic', abilities.filter(a => MAGIC_ABILITIES.includes(a.name))], ['Others', abilities.filter(a => !MAGIC_ABILITIES.includes(a.name))]].filter(([, l]) => l.length).map(([label, l]) => el('optgroup', { label }, ...l.map(a => el('option', { value: a.name, textContent: `${a.name} ${a.dots}` })))));
-    pick.value = known ? abilities.find(a => a.name.toLowerCase() === ability.toLowerCase()).name : ability;
-    pick.dataset.act = `path-${r.id}`;
-    return el('label', {}, el('span', { textContent: `${path} ${r.dots}` }), pick);
-  });
-}
-
 /* ---------- the one die a vampire rolls while being made (V20, step four) ---------- */
 
 /** The player rolls it here, or types what they rolled at the table. Nothing is set until they say so. */
@@ -248,6 +235,18 @@ export function openBlood(afterwards = null) {
 
 /* ---------- where the Freebie Points go ---------- */
 
+/** A bought Path dot brings a ritual (M20 Sorcerer p.104). One is written down so nothing is missing; the player can swap it in Paths. */
+function learnRituals() {
+  const st = api.capture();
+  if (humanType(st)?.key !== 'Sorcerer') return;
+  const had = new Set(ritualList(st).map(r => r.line));
+  if (!had.size || !missingRituals(st)) return;
+  planRituals(st);
+  api.applyState(st);
+  const now = ritualList(st).filter(r => !had.has(r.line));
+  if (now.length) api.toast(`You also learn a ritual: ${now[0].name}. You can swap it in Paths.`);
+}
+
 export function openFreebies() {
   const d = windowFor('freebies', 'Spend Freebie Points');
   const bought = [];
@@ -256,6 +255,7 @@ export function openFreebies() {
     const st = api.capture();
     const old = Object.fromEntries(Object.keys(dots).map(id => [id, Number(st.dots[id]) || 0]));
     api.setDots(dots);
+    learnRituals();
     return old;
   };
   const draw = (focus) => {
@@ -309,7 +309,15 @@ export function openList(part, buying = false) {
   const [kind, one] = LISTS[sp][part];
   const d = windowFor('pick', kind);
   let query = '';
-  const change = (name, dots) => { const st = api.capture(); setRow(st, part, name, dots); api.applyState(st); draw(name); };
+  const sorcerer = () => kind === 'Numina' && humanType(api.capture())?.key === 'Sorcerer';
+  const change = (name, dots) => {
+    const st = api.capture(), best = sorcerer() && dots && !rowFor(st, part, name) && !pathParts(name).ability ? magicAbility(st, name) : null; // worked with your best magic Ability until you say otherwise
+    setRow(st, part, best ? `${name} (${best.name})` : name, dots);
+    if (sorcerer()) { planRituals(st, { add: false }); if (!affinityChoices(st).some(p => p === st.inputs.mortal_affinity) && rowsOn(st, part).length < 2) fixAffinity(st); }
+    api.applyState(st);
+    if (buying) learnRituals();
+    draw(best ? `${name} (${best.name})` : name);
+  };
   const draw = (focus = '', sign = '') => {
     const st = api.capture(), group = computeCreation(st)?.traits.find(t => t.label === kind);
     const on = rowsOn(st, part);
@@ -343,7 +351,7 @@ export function openList(part, buying = false) {
       own ? el('p', { className: 'helper-note', textContent: 'Your starting dots go here. The other Disciplines are in the Freebies step.' }) : null,
       limits && group && !group.left ? el('p', { className: 'helper-note', textContent: 'Lower one to move a dot, or add more in the Freebies step.' }) : null,
       search,
-      el('div', { className: 'pick-scroll' }, ...bodies, ...(query.trim() && !exact && !why(query.trim()) ? [button(`Add \u201c${query.trim()}\u201d`, () => { const n = query.trim(); query = ''; change(n, 1); })] : [])),
+      el('div', { className: 'pick-scroll' }, ...bodies, ...(query.trim() && !exact && sensible(query) && !why(query.trim()) ? [button(`Add \u201c${query.trim()}\u201d`, () => { const n = query.trim(); query = ''; change(n, 1); })] : [])),
       el('div', { className: 'card-foot' }, button('Done', () => { d.close(); if (buying) openFreebies(); }, true)));
     const at = d.querySelector('.pick-scroll')?.scrollTop || 0;
     d.replaceChildren(box);
@@ -355,46 +363,36 @@ export function openList(part, buying = false) {
   if (!d.open) d.showModal();
 }
 
-/** One more level 1 Gift, bought with Freebies (W20 p.116). */
+/** One more level 1 Gift, bought with Freebies (W20 p.116): from the lists of breed, auspice and tribe. */
 function openNewGift() {
-  const d = windowFor('gift', 'New Gift');
-  const name = el('input', { type: 'text', maxLength: 80, placeholder: 'Name of a level 1 Gift', autocomplete: 'off' });
-  const form = el('form', { className: 'modal-content card-box easy-box' }, el('h3', { textContent: 'New Gift' }),
-    el('p', { className: 'helper-note', textContent: 'It costs 7 Freebies and has to be level 1. Choose it in the book.' }), el('label', {}, 'Name', name),
-    el('div', { className: 'card-foot' }, el('button', { type: 'submit', className: 'btn btn-accent', textContent: 'Buy it' }), button('Cancel', () => { d.close(); openFreebies(); })));
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    if (!name.value.trim()) { name.focus(); return; }
-    const st = api.capture();
-    setRow(st, 'adv_1', name.value.trim(), 1);
-    d.close();
-    api.applyState(st);
-    openFreebies();
-  });
-  d.replaceChildren(form);
+  const d = windowFor('gift', 'New Gift'), st = api.capture(), have = rowsOn(st, 'adv_1').map(r => r.name);
+  const buy = (name) => { const now = api.capture(); setRow(now, 'adv_1', name, 1); d.close(); api.applyState(now); openFreebies(); };
+  const seen = new Set(have), lists = giftSources(st).map(g => [g, giftNames(g).filter(n => !seen.has(n) && seen.add(n))]).filter(([, l]) => l.length);
+  d.replaceChildren(el('div', { className: 'modal-content card-box easy-box' }, el('h3', { textContent: 'New Gift' }),
+    el('p', { className: 'helper-note', textContent: 'It costs 7 Freebies and has to be level 1.' }),
+    el('div', { className: 'pick-scroll' }, ...lists.flatMap(([g, names]) => [el('h4', { textContent: g.who }), el('ul', { className: 'pick-list' }, ...names.map(n => { const b = button('Buy', () => buy(n)); b.classList.add('btn-sm'); b.setAttribute('aria-label', `Buy ${n}`); return el('li', {}, el('span', {}, el('b', { textContent: n }), el('span', { className: 'pick-line', textContent: wordsFor('Gifts', n) }), el('small', { textContent: giftPage(n) })), b); }))])),
+    el('div', { className: 'card-foot' }, button('Cancel', () => { d.close(); openFreebies(); }))));
   if (!d.open) d.showModal();
 }
 
-/** Gifts are chosen in the book: this says on which pages, and writes the names down. */
+/** The three first Gifts, on the whole sheet. In the steps the same choice is made on cards. */
 export function openGifts() {
   const d = windowFor('gifts', 'Your first Gifts');
-  const st0 = api.capture(), have = rowsOn(st0, 'adv_1').map(r => r.name);
-  const fields = giftSources(st0).map((g, i) => {
-    const input = el('input', { type: 'text', maxLength: 80, value: have[i] || '', placeholder: 'Name of a level 1 Gift', autocomplete: 'off' });
-    return { input, row: el('label', {}, el('span', {}, `${g.kind}${g.who ? `: ${g.who}` : ''}`, el('small', { textContent: g.page ? ` ${g.page}` : ` choose your ${g.kind.toLowerCase()} first` })), input) };
+  const st0 = api.capture(), have = rowsOn(st0, 'adv_1').map(r => r.name), used = new Set();
+  const fields = giftSources(st0).map((g) => {
+    const names = giftNames(g), mine = have.find(n => !used.has(n) && names.includes(n)) || '';
+    if (mine) used.add(mine);
+    const pick = el('select', {}, el('option', { value: '', textContent: names.length ? 'Choose one' : `Choose your ${g.kind.toLowerCase()} first` }), ...names.map(n => el('option', { value: n, textContent: `${n}: ${wordsFor('Gifts', n).replace(/\.$/, '').toLowerCase()}` })));
+    pick.value = mine;
+    return { pick, mine, row: el('label', {}, el('span', {}, `${g.kind}${g.who ? `: ${g.who}` : ''}`, el('small', { textContent: g.page ? ` ${g.page}` : '' })), pick) };
   });
   const form = el('form', { className: 'modal-content card-box easy-box' }, el('h3', { textContent: 'Your first Gifts' }),
-    el('p', { className: 'helper-note', textContent: 'One level 1 Gift from each. Read them in the book and write the names here.' }), ...fields.map(f => f.row),
+    el('p', { className: 'helper-note', textContent: 'One level 1 Gift from each. The book says how they work.' }), ...fields.map(f => f.row),
     el('div', { className: 'card-foot' }, el('button', { type: 'submit', className: 'btn btn-accent', textContent: 'Done' }), button('Cancel', () => d.close())));
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const st = api.capture();
-    fields.forEach((f, i) => {
-      const n = f.input.value.trim();
-      if (n === (have[i] || '')) return;
-      if (have[i]) setRow(st, 'adv_1', have[i], 0);
-      if (n) setRow(st, 'adv_1', n, 1);
-    });
+    fields.forEach((f) => { if (f.pick.value === f.mine) return; if (f.mine) setRow(st, 'adv_1', f.mine, 0); if (f.pick.value && !rowFor(st, 'adv_1', f.pick.value)) setRow(st, 'adv_1', f.pick.value, 1); });
     d.close();
     api.applyState(st);
   });
@@ -405,7 +403,7 @@ export function openGifts() {
 /** "Choose from a list" under each block a list can fill. */
 function addListLinks() {
   for (const [sp, parts] of Object.entries(LISTS)) for (const part of Object.keys(parts)) place(`${sp}_${part}_tbody`, 'Choose from a list', () => openList(part));
-  place('werewolf_adv_1_tbody', 'Where to find your first Gifts', openGifts);
+  place('werewolf_adv_1_tbody', 'Choose your first Gifts', openGifts);
 }
 function place(id, text, run) {
   const body = byId(id);
@@ -419,6 +417,7 @@ const warned = new Set();
 
 /** Calls `go` at once, or asks first when a pool the game runs on is still empty. */
 export function beforePlay(go) {
+  if (playGate(go)) return; // an empty sheet too
   const st = api.capture();
   const empty = api.hasData() ? emptyPools(st, api.guiding()) : [];
   if (!empty.length || warned.has(api.slot())) { go(); return; }

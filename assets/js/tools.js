@@ -158,14 +158,16 @@ export const CASTING_KINDS = {
   witnessed: { label: 'Vulgar, with witnesses', add: 5, paradox: () => '1 Paradox on a success.', botch: s => 2 + 2 * s }
 };
 
-export function castingRoll({ sphere, kind, modifier = 0, arete = 1 }) {
+/** Willpower below Arete holds both the dice and the Spheres down (M20 p.329). Past difficulty 10 every step asks for one more success (p.503, 536). */
+export function castingRoll({ sphere, kind, modifier = 0, arete = 1, willpower = 0 }) {
   const k = CASTING_KINDS[kind] || CASTING_KINDS.coincidental;
   const s = Math.min(10, Math.max(1, Math.trunc(sphere) || 1));
   const mod = Math.min(3, Math.max(-3, Math.trunc(modifier) || 0));
+  const raw = s + k.add + mod, extra = Math.max(0, raw - 10), dice = Math.max(1, Math.trunc(arete) || 1), will = Math.trunc(willpower) || 0;
   return {
-    pool: Math.max(1, Math.trunc(arete) || 1),
-    difficulty: Math.min(10, Math.max(3, s + k.add + mod)),
-    note: `${k.paradox()} A botch gives ${k.botch(s)} Paradox.`
+    pool: will ? Math.min(dice, will) : dice,
+    difficulty: Math.min(10, Math.max(3, raw)), extra,
+    note: `${extra ? `That is ${extra} past 10, so you need ${extra} more ${extra === 1 ? 'success' : 'successes'} than usual (M20 p.536). ` : ''}${k.paradox()} A botch gives ${k.botch(s)} Paradox.`
   };
 }
 
@@ -173,15 +175,19 @@ export function castingRoll({ sphere, kind, modifier = 0, arete = 1 }) {
 
 export const PRIMARY_REALMS = ['actor', 'fae', 'nature', 'prop'];
 
-/** `realms`: { key: dots } of the Realms used. `missing`: Realms used without having them, 1 Glamour each. */
+/**
+ * `realms`: { key: dots } of the Realms used; 0 is one the character lacks. `missing`: Realms not high enough for the target.
+ * Both cost 1 Glamour each. `ask`: a main Realm is missing, and the book doesn't say what it counts as in the pool.
+ */
 export function cantripRoll({ art = 0, realms = {}, missing = 0, wyrd = false, bunk = 0, affinity = false, modifier = 0 }) {
   const main = PRIMARY_REALMS.filter(k => realms[k] > 0).sort((a, b) => realms[a] - realms[b])[0] || '';
-  const gaps = Math.min(6, Math.max(0, Math.trunc(missing) || 0));
+  const lacked = Object.keys(realms).filter(k => !realms[k]);
+  const gaps = Math.min(6, Math.max(0, Math.trunc(missing) || 0) + lacked.length);
   const scope = ['scene', 'time'].filter(k => k in realms).length;
   const less = Math.min(5, Math.max(0, Math.trunc(bunk) || 0)) + (affinity ? 1 : 0);
   return {
-    ready: art > 0 && Boolean(main || gaps),
-    realm: main,
+    ready: art > 0 && Boolean(main || lacked.some(k => PRIMARY_REALMS.includes(k)) || (!Object.keys(realms).length && gaps)),
+    realm: main, ask: lacked.some(k => PRIMARY_REALMS.includes(k)),
     pool: art + (main ? realms[main] : 0),
     difficulty: Math.min(10, Math.max(2, 8 + scope - less + (Math.trunc(modifier) || 0))),
     glamour: (wyrd ? 1 : 0) + gaps

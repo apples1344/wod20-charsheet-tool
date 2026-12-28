@@ -328,8 +328,9 @@ function backlashRoll() {
 }
 
 /** What the casting helper offers once the dice are down. */
-export const afterCasting = (kind, sphere, quint = 0) => (r) => [
-  r.netSuccesses > 0 ? { text: castingReach(r.netSuccesses) } : null,
+export const afterCasting = (kind, sphere, quint = 0, extra = 0) => (r) => [
+  extra && r.netSuccesses > 0 ? { text: r.netSuccesses > extra ? `${extra} of those only make up for the difficulty past 10.` : `Not enough: past difficulty 10 you needed more than ${extra}.` } : null,
+  r.netSuccesses > extra ? { text: castingReach(r.netSuccesses - extra) } : null,
   quint > 0 ? { text: 'Paid for it yet?', label: `Spend ${quint} Quintessence`, run: () => spend('quint', quint) } : null,
   paradoxOffer(kind, sphere, r)
 ];

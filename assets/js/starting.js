@@ -20,12 +20,12 @@ export function groupOf(state, id, name = '') {
   return t ? { label: t.label, limit: t.limit } : null;
 }
 
-/** { to, note }: the rating the player gets when asking for `want`, and why it is less. */
+/** { to, note, key }: the rating the player gets when asking for `want`, and why it is less. `key`: a rule the Storyteller may allow. */
 export function startingLimit(state, id, want, name = '') {
   const rule = ruleLimit(state, id, want, name);
   if (!rule) return countLimit(state, id, want, name);
   const most = countLimit(state, id, rule.to, name);
-  return { to: most.to, note: most.note || rule.note };
+  return { to: most.to, note: most.note || rule.note, key: most.note ? '' : rule.key };
 }
 
 function countLimit(state, id, want, name) {

@@ -8,12 +8,14 @@ import { computeCreation } from './creation.js';
 import { groupOf } from './starting.js';
 import { freebieOffers } from './buy.js';
 import { follow } from './identity.js';
-import { noLooks, affinityOf, backgroundNote, MAGIC_ABILITIES } from './course.js';
+import { noLooks, kithDots, affinityOf, isBatini, sphereCap, backgroundNote, MAGIC_ABILITIES, startingRenown } from './course.js';
 import { CLAN_DISCIPLINES, clanOf, choices, rowsOn, rowFor, setRow } from './lists.js';
+import { fillPerson, fillWho, fillWeakness, fillBirthright, fillFocus, fillGifts, fillNumina, fillGhost, fillBloodPaths, fixVirtues, clearOdd, planRituals } from './people.js';
 
-const FILLS = ['Backgrounds', 'Virtues', 'Disciplines', 'Arts', 'Realms', 'Spheres'];
+const WRITTEN = ['Numina', 'Gifts', 'Focus', 'Birthright', 'Arcanoi', 'Passions'];
+const FILLS = ['Backgrounds', 'Virtues', 'Disciplines', 'Arts', 'Realms', 'Spheres', 'Renown', ...WRITTEN];
 /** Whether a step holds anything this can place. The rest is the player's to choose. */
-export const canFill = (step, groups = []) => ['attributes', 'abilities', 'freebies'].includes(step) || (groups || []).some(g => FILLS.includes(g));
+export const canFill = (step, groups = []) => ['concept', 'who', 'attributes', 'abilities', 'freebies'].includes(step) || (groups || []).some(g => FILLS.includes(g));
 const CATS = { Physical: ['str', 'dex', 'sta'], Social: ['cha', 'man', 'app'], Mental: ['per', 'int', 'wit'] };
 const norm = (s) => String(s).toLowerCase().replace(/[^a-z]/g, '');
 const BACKGROUNDS = {
@@ -24,10 +26,11 @@ const BACKGROUNDS = {
   artist: ['fame', 'dreamers', 'resources', 'contacts'], leader: ['retainers', 'influence', 'allies', 'resources', 'retinue'],
   healer: ['contacts', 'resources', 'mentor', 'allies'], tech: ['resources', 'contacts', 'library', 'backup']
 };
-const ANY_BACKGROUND = ['allies', 'contacts', 'resources', 'mentor', 'dreamers'];
+const ANY_BACKGROUND = ['allies', 'contacts', 'resources', 'mentor', 'dreamers', 'memoriam', 'haunt'];
 const PACK = ['kinfolk', 'rites', 'spiritheritage'];
 const ARTS = ['Chicanery', 'Legerdemain', 'Primal', 'Soothsay', 'Sovereign', 'Wayfare'];
 
+const NOTICE = ['alertness', 'awareness'], FIGHT_OR_HIDE = ['brawl', 'melee', 'firearms', 'martialarts', 'stealth'], TALK = ['subterfuge', 'empathy', 'leadership', 'expression', 'intimidation', 'etiquette', 'persuasion', 'streetwise'];
 const copy = (st) => ({ ...st, inputs: { ...st.inputs }, dots: { ...st.dots } });
 const val = (st, id) => Number(st.dots?.[id]) || 0;
 
@@ -75,9 +78,13 @@ function attributes(st, role, rng) {
   const slots = slotsFor(c.attributes.groups.map(g => g.spent), c.attributes.priorities, wanted, noLooks(st) ? 1 : -1);
   names.forEach((n, g) => {
     const order = role.attrOrder[n.toLowerCase()];
-    CATS[n].forEach(a => { const id = `${st.splat}_attr_${a}`; if (!val(st, id) && !(a === 'app' && noLooks(st))) st.dots[id] = 1; });
+    CATS[n].forEach(a => { const id = `${st.splat}_attr_${a}`; const free = 1 + (kithDots(st)[a] || 0); if (val(st, id) < free && !(a === 'app' && noLooks(st))) st.dots[id] = free; }); // the dots everybody or this kith gets for nothing
     const items = order.map((a, i) => ({ id: `${st.splat}_attr_${a}`, weight: [6, 3, 2][i], max: 4 })).filter(i => !(noLooks(st) && /_app$/.test(i.id)));
-    const over = spread(st, items, slots[g] - c.attributes.groups[g].spent, 0, rng, 0.15);
+    let left = slots[g] - c.attributes.groups[g].spent;
+    const top = `${st.splat}_attr_${order[0]}`; // the type's own strength really is one
+    if (slots[g] >= 6 && left >= 5 && !(order[0] === 'app' && noLooks(st))) { const add = Math.max(0, 4 - val(st, top)); st.dots[top] = val(st, top) + add; left -= add; }
+    if (n === 'Physical') for (const a of ['dex', 'sta']) if (left > 0 && val(st, `${st.splat}_attr_${a}`) < 2) { st.dots[`${st.splat}_attr_${a}`] = 2; left -= 1; } // nobody starts slow and frail by chance
+    const over = spread(st, items, left, 0, rng, 0.15);
     if (over > 0) spread(st, items.map(i => ({ ...i, max: 5 })), over, 0, rng);
   });
 }
@@ -91,12 +98,22 @@ function abilities(st, role, traits, rng) {
     const g = one && names.indexOf(groupOf(st, one.id)?.label), need = one ? 3 - val(st, one.id) : 0;
     if (one && need > 0 && slots[g] - c.abilities.groups[g].spent >= need) { st.dots[one.id] = 3; c.abilities.groups[g].spent += need; }
   }
+  // what every character needs to get through a story: notice trouble, get out of the way, fight or hide, and talk
+  const room = names.map((n, g) => slots[g] - c.abilities.groups[g].spent), at = (id) => traits.find(t => /_abi_/.test(t.id) && norm(t.name) === id);
+  const raise = (id, to) => { const t = at(id), g = t ? names.indexOf(groupOf(st, t.id)?.label) : -1; if (g < 0) return false; const add = Math.max(0, to - val(st, t.id)); if (add > room[g]) return false; st.dots[t.id] = val(st, t.id) + add; room[g] -= add; return true; };
+  const has = (ids, to) => ids.some(id => at(id) && val(st, at(id).id) >= to), liked = (ids) => [...ids].sort((a, b) => (role.picks.indexOf(a) + 99) % 99 - (role.picks.indexOf(b) + 99) % 99);
+  if (!has(NOTICE, 1)) raise('alertness', 1);
+  if (!has(FIGHT_OR_HIDE, 2)) liked(FIGHT_OR_HIDE).some(id => raise(id, 2));
+  if (!has(TALK, 2)) liked(TALK).some(id => raise(id, 2));
+  raise('athletics', Math.min(3, Math.max(1, 4 - val(st, `${st.splat}_attr_dex`))));
+  if (st.splat === 'changeling') raise('kenning', 1);
+  const spent = names.map((n, g) => slots[g] - room[g]);
   names.forEach((n, g) => {
     const items = traits.filter(t => /_abi_/.test(t.id) && groupOf(st, t.id)?.label === n).map(t => {
       const at = role.picks.indexOf(norm(t.name));
       return { id: t.id, max: 3, weight: at < 0 ? 0.5 : Math.max(2, 8 - at) };
     });
-    spread(st, items, slots[g] - c.abilities.groups[g].spent, 0.6, rng);
+    spread(st, items, slots[g] - spent[g], 0.6, rng);
   });
 }
 
@@ -110,8 +127,25 @@ function rows(st, part, wanted, left, grow, max, rng) { // names, written into t
   }
 }
 
+/** A Ragabash puts three dots where they like (W20 p.112). */
+function spreadRenown(st, rng) {
+  if (!/ragabash/i.test(st.inputs.werewolf_char_auspice || '')) return;
+  const ids = ['werewolf_glory_dots', 'werewolf_honor_dots', 'werewolf_wisdom_dots'], total = () => ids.reduce((s, i) => s + val(st, i), 0);
+  while (total() < 3) { const id = pick(ids.map(i => [i, 1]), rng); st.dots[id] = val(st, id) + 1; }
+}
+
 function powers(st, role, traits, rng, groups) {
   const sp = st.splat, notes = new Set();
+  const part = sp === 'mortal' || sp === 'vampire' || sp === 'mage' ? 'adv_1' : 'adv_0';
+  if (groups.includes('Backgrounds')) clearOdd(st, part);
+  if (groups.includes('Disciplines')) clearOdd(st, 'adv_0');
+  if (groups.includes('Arts')) clearOdd(st, 'adv_1');
+  if (groups.includes('Numina')) fillNumina(st, role.key, rng);
+  if (groups.includes('Gifts')) fillGifts(st, rng);
+  if (groups.includes('Focus')) fillFocus(st);
+  if (groups.includes('Birthright')) fillBirthright(st, rng);
+  if (sp === 'wraith') fillGhost(st, role.key, rng, groups);
+  if (groups.includes('Renown') && Object.keys(startingRenown(st)).length === 0) spreadRenown(st, rng);
   const leftOf = (label) => computeCreation(st).traits.find(t => t.label === label)?.left || 0;
   const own = (part) => rowsOn(st, part).map(r => [r.name, 8]);
   for (const { label } of computeCreation(st).traits) {
@@ -123,7 +157,6 @@ function powers(st, role, traits, rng, groups) {
       inGroup.forEach(t => { if (!val(st, t.id)) st.dots[t.id] = 1; });
       spread(st, inGroup.map(t => ({ id: t.id, max: 4, weight: [3, 2.5, 2][role.virtues.findIndex(v => norm(t.name).startsWith(v))] || 2 })), leftOf(label), 0, rng);
     } else if (label === 'Backgrounds') {
-      const part = { mortal: 'adv_1', vampire: 'adv_1', mage: 'adv_1' }[sp] || 'adv_0';
       const offered = choices(st, part).flatMap(g => g.items.map(i => i.name)).filter(n => !/not for|discouraged|only|double/.test(backgroundNote(st, n)));
       if (sp === 'werewolf' && /silver fang/i.test(st.inputs.werewolf_char_tribe || '')) { // this tribe starts with three
         const has = rowFor(st, part, 'Pure Breed')?.dots || 0, add = Math.min(left, Math.max(0, 3 - has));
@@ -138,9 +171,8 @@ function powers(st, role, traits, rng, groups) {
       else notes.add('Write a Background first, and the dots can go there.');
     } else if (label === 'Disciplines') {
       const clan = CLAN_DISCIPLINES[clanOf(st)], mine = own('adv_0');
-      const list = clan ? clan.map(n => [n, rowFor(st, 'adv_0', n) ? 4 : 2]) : mine;
-      if (list.length) rows(st, 'adv_0', list, left, 0.4, 3, rng);
-      else notes.add('Your Disciplines come from your clan. Choose one in Who, or pick them from the list.');
+      const list = clan ? clan.map(n => [n, rowFor(st, 'adv_0', n) ? 4 : 2]) : (mine.length ? mine : [['Celerity', 2], ['Fortitude', 2], ['Auspex', 2]]); // no clan: three that serve anyone
+      rows(st, 'adv_0', list, left, 0.4, 3, rng);
     } else if (label === 'Arts') {
       const mine = own('adv_1');
       const extra = mine.length >= 2 ? [] : [...ARTS].filter(n => !mine.some(([m]) => norm(m) === norm(n))).sort(() => rng() - 0.5).slice(0, 2 - mine.length).map(n => [n, 3]);
@@ -148,12 +180,12 @@ function powers(st, role, traits, rng, groups) {
     } else if (label === 'Realms') {
       spread(st, inGroup.map(t => ({ id: t.id, max: 3, weight: /actor|fae|nature|prop/i.test(t.name) ? 3 : 0.5 })), left, 0.8, rng);
     } else if (label === 'Spheres') {
-      const cap = Math.max(1, val(st, 'mage_arete_dots')), aff = affinityOf(st), idOf = (n) => `mage_adv_0_${n}`;
+      const cap = sphereCap(st), aff = affinityOf(st), able = inGroup.filter(t => !(isBatini(st) && /entropy/i.test(t.name))), idOf = (n) => `mage_adv_0_${n}`;
       if (Array.isArray(aff) && !aff.some(n => val(st, idOf(n)))) { st.dots[idOf(pick(aff.map(n => [n, 1]), rng))] = 1; left -= 1; } // the first dot is the Affinity
-      const few = new Set(inGroup.filter(t => val(st, t.id)).map(t => t.id));
-      while (few.size * cap < Math.max(6, left)) few.add(pick(inGroup.filter(t => !few.has(t.id)).map(t => [t.id, 1]), rng));
-      const rest = spread(st, inGroup.map(t => ({ id: t.id, max: cap, weight: few.has(t.id) ? 1 : 0 })), left, 1, rng);
-      if (rest > 0) spread(st, inGroup.map(t => ({ id: t.id, max: cap, weight: 1 })), rest, 0, rng);
+      const few = new Set(able.filter(t => val(st, t.id)).map(t => t.id));
+      while (few.size * cap < Math.max(6, left)) few.add(pick(able.filter(t => !few.has(t.id)).map(t => [t.id, 1]), rng));
+      const rest = spread(st, able.map(t => ({ id: t.id, max: cap, weight: few.has(t.id) ? 1 : 0 })), left, 1, rng);
+      if (rest > 0) spread(st, able.map(t => ({ id: t.id, max: cap, weight: 1 })), rest, 0, rng);
     } else if (label === 'Arete') {
       st.dots.mage_arete_dots = Math.max(1, val(st, 'mage_arete_dots'));
     }
@@ -172,7 +204,7 @@ function freebies(st, role, traits, rng) {
     const high4 = named.filter(t => /_(attr|(custom_)?abi)_/.test(t.id) && t.val >= 4).length;
     const weight = (o) => {
       if (['Attributes', 'Abilities'].includes(o.group) && (o.from >= 4 || (o.from === 3 && high4 >= 2))) return 0;
-      if (o.group === 'Arete') return high ? 1000 : 2;
+      if (o.group === 'Arete') return high ? 1e9 : 2;
       if (o.group === 'Attributes') return (/_app$/.test(o.id) && noLooks(out)) || o.from >= 4 ? 0 : // 5 is as good as people get: that is the player's call
          (o.id.endsWith(`_${first}`) ? 5 : (o.id.endsWith(`_${second}`) ? 2 : 0.2));
       if (o.group === 'Abilities') { const i = role.picks.indexOf(norm(o.name)); return i < 0 ? (o.from ? 0.3 : 0.05) : (o.from ? Math.max(0.5, 3 - i * 0.4) * (o.from >= 3 ? 0.4 : 1) : 0.3); }
@@ -181,7 +213,7 @@ function freebies(st, role, traits, rng) {
       if (o.group === 'Willpower') return o.from < Math.max(5, val(out, 'werewolf_rage_dots')) ? 9 : (o.from < 7 ? 1.5 : 0.1);
       if (o.group === 'Backgrounds') return /^generation|^totem|^avatar/i.test(o.name) ? 0 : (o.from ? 1 : 0.3);
       if (o.group === 'Rage') return 0.1; // much Rage makes a hard first character
-      if (o.group === 'True Faith') return out.inputs?.mortal_char_type === 'True Faith' && !o.from ? 1000 : 0; // what the type is about
+      if (o.group === 'True Faith') return out.inputs?.mortal_char_type === 'True Faith' && !o.from ? 1e9 : 0; // what the type is about
       return 0.6;
     };
     const o = pick(offers.map(x => [x, weight(x)]), rng);
@@ -200,12 +232,17 @@ export function fillStep(state, step, { role: roleKey = '', traits, rng = Math.r
   const st = copy(state);
   const role = QUICK_ROLES.find(r => r.key === roleKey) || guessRole(state, traits, rng);
   let notes = [];
-  if (step === 'attributes') attributes(st, role, rng);
+  if (step === 'concept') fillPerson(st, role.key, rng);
+  else if (step === 'who') { fillWho(st, role.key, rng); Object.assign(st.dots, follow(state, st)); }
+  else if (step === 'blood') fillWeakness(st, rng);
+  else if (step === 'attributes') attributes(st, role, rng);
   else if (step === 'abilities') abilities(st, role, traits, rng);
-  else if (step === 'freebies') freebies(st, role, traits, rng);
-  else notes = powers(st, role, traits, rng, groups);
+  else if (step === 'freebies') { freebies(st, role, traits, rng); if (st.inputs.mortal_char_type === 'Sorcerer') planRituals(st); } // a Path dot brings a ritual
+  else { if (step === 'virtues') fixVirtues(st); notes = powers(st, role, traits, rng, groups); }
+  if (st.splat === 'vampire') fillBloodPaths(st, { start: step === 'disciplines' || step === 'freebies' });
   const added = Object.keys(st.dots).reduce((s, id) => s + Math.max(0, val(st, id) - val(state, id)), 0);
-  return { state: st, role, notes, added };
+  const wrote = Object.keys(st.inputs).filter(k => (st.inputs[k] || '') !== (state.inputs[k] || '')).length;
+  return { state: st, role, notes, added: added + wrote };
 }
 
 /** Takes back what one fill added, except where the player has changed it since. */

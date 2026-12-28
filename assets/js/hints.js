@@ -143,13 +143,14 @@ export function showDotMeaning(container, name, dots, { stay = false } = {}) {
 export { hideTip };
 
 /** Why a tap did less than asked, right beside the dots. Shown with hints off too: without it the dot looks broken. */
-export function showNote(at, text, ms = 9000) {
+export function showNote(at, text, ms = 9000, action = null) { // action: { label, run }
   hideTip();
   clearTimeout(noteTimer);
   if (!text) { note.hidden = true; return; }
   note.textContent = '';
   note.hidden = false;
   note.textContent = text;
+  if (action) note.append(Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-sm', textContent: action.label, onclick: () => { hideNote(); action.run(); } }));
   noteAt = at;
   placeNear(note, at);
   noteTimer = setTimeout(() => { note.hidden = true; }, ms);
@@ -229,8 +230,8 @@ export function initHints(options = {}) {
   note.setAttribute('role', 'status');
   note.hidden = true;
   document.body.appendChild(note);
-  document.addEventListener('pointerdown', hideNote, true);
-  document.addEventListener('keydown', hideNote, true);
+  document.addEventListener('pointerdown', (e) => { if (!note.contains(e.target)) hideNote(); }, true);
+  document.addEventListener('keydown', (e) => { if (!note.contains(e.target) && e.key !== 'Tab') hideNote(); }, true);
 
   applyHintsSetting(hintsOn());
   document.querySelectorAll('.splat-container').forEach(decorateSheet);

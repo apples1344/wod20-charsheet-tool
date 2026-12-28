@@ -27,9 +27,14 @@ import { initExtras, refreshExtras, raiseOffer, openDamage, canTakeDamage, pickA
 import { startingLimit } from './starting.js';
 import { fillStep, takeBack } from './fill.js';
 import { initSteps, drawSteps, inSteps, afterWho, revealInSteps, goTo } from './steps.js';
-import { IDENTITY } from './identity.js';
+import { IDENTITY, follow } from './identity.js';
 import { initNews } from './whats-new.js';
-import { identityCards, pathAbilities, openList, openGifts, initEasy, openIdentity, openBlood, openFreebies, beforePlay, drawKeptTip, saidLater } from './easy.js';
+import { ritualList } from './course.js';
+import { finishAll, mend } from './finish.js';
+import { followText, planRituals, missingRituals } from './people.js';
+import { agree } from './paths.js';
+import { specialtyIdeas } from './starters.js';
+import { identityCards, openList, openGifts, initEasy, openIdentity, openBlood, openFreebies, beforePlay, drawKeptTip, saidLater } from './easy.js';
 import { initActions, afterRoll, drawAttackButtons, spendable, spend, weaponRolls, weaponsNote, hit, ownRolls, powerGroups, poolList, setPoolByName } from './actions.js';
 import { initPowerCards, openCards, cleanCards } from './power-cards.js';
 import { initFlow, startGuiding, drawNextStep, unfold, creating, guiding, stopGuiding } from './flow.js';
@@ -292,6 +297,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     download: () => document.getElementById('saveJsonBtn').click(),
     toast: showToast
   });
+  document.getElementById('sheetForm').addEventListener('focusin', (e) => suggestSpecialty(e.target));
   initSteps({
     splat: () => currentSplat,
     slot: () => activeSlotId,
@@ -306,13 +312,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     freebies: openFreebies,
     help: (heading) => helpFor(heading, currentSplat),
     cards: identityCards,
-    paths: pathAbilities,
     list: (part) => openList(part),
-    gifts: () => openGifts(),
+    addAbility: (name, col) => addNamedAbility(name, col),
     setDots: setDotsOnSheet,
+    replace: (state, before) => replaceSheet(state, before),
+    buy: (o) => { const st = captureCurrentState(), after = { ...st, inputs: { ...st.inputs }, dots: { ...st.dots, [o.id]: o.to } }; Object.assign(after.dots, follow(st, after), { [o.id]: o.to }); if (humanType(after)?.key === 'Sorcerer' && missingRituals(after)) { const had = after.inputs.mortal_rituals; planRituals(after); const line = ritualList(after).find(r => !had.includes(r.line)); if (line) showToast(`You also learn a ritual: ${line.name}. You can swap it in Paths.`); } replaceSheet(after, st); },
+    finish: (role, options = {}) => { const st = captureCurrentState(); replaceSheet(finishAll(st, { role, traits: traitsAt, ...options }).state, st); },
+    mend: (role, look = false) => { const st = captureCurrentState(), m = mend(st, { role, traits: traitsAt }); if (!look && m.moved.length) replaceSheet(m.state, st); return m; },
     fill: (step, role, groups) => {
       const st = captureCurrentState();
       const f = fillStep(st, step, { role, groups, traits: sheetTraits() });
+      Object.assign(f.state.inputs, followText(st, f.state));
       if (f.added) replaceSheet(f.state, st);
       return f.added ? { before: st, after: captureCurrentState(), notes: f.notes, role: f.role } : { notes: f.notes, before: st, after: st, role: f.role };
     },
@@ -966,6 +976,9 @@ function setDotsOnSheet(dots) {
   refreshPlay();
 }
 
+/** The traits of a state that is not on the page yet: the same rows with other numbers and names. */
+const traitsAt = (st) => [...sheetTraits().map(t => ({ ...t, val: st.dots[t.id] || 0, name: /_(adv|custom_abi)_\d_\d+_dots$/.test(t.id) ? String(st.inputs[t.id.replace(/_dots$/, '_name')] || '').trim() : t.name })), ...Object.keys(st.inputs).filter(k => /_adv_\d_\d+_name$/.test(k) && st.inputs[k].trim() && !sheetTraits().some(t => t.id === k.replace(/_name$/, '_dots'))).map(k => ({ id: k.replace(/_name$/, '_dots'), name: st.inputs[k].trim(), val: st.dots[k.replace(/_name$/, '_dots')] || 0 }))].filter(t => t.name);
+
 /** Puts a whole state on the sheet as one change that Undo can take back. */
 function replaceSheet(state, before) {
   const put = (st) => {
@@ -1064,13 +1077,13 @@ function bindDotContainer(container) {
     if (!isSquare && playModeOn()) return; // locked: a tap on the row rolls it instead
     if (!isSquare && next > prev && inSteps()) { // starting dots only, until the Freebies step
       const nameInput = container.closest('.trait-flex-row')?.querySelector('.trait-name-input');
-      const { to, note } = startingLimit(captureCurrentState(), container.dataset.id, next, nameInput?.value || '');
+      const { to, note, key } = startingLimit(captureCurrentState(), container.dataset.id, next, nameInput?.value || '');
       if (note) {
         if (to !== prev) {
           pushUndo({ container, childClass, isSquare, paired: null, prev, label: contextLabel });
           writeDotValue(container, childClass, isSquare, null, to);
         }
-        showNote(container, note);
+        showNote(container, note, key ? 15000 : 9000, key ? { label: 'My Storyteller allows it', run: () => { const st = captureCurrentState(), after = { ...st, inputs: { ...st.inputs } }; agree(after, key); const field = document.getElementById(`${currentSplat}_agreed`); field.value = after.inputs[field.id]; field.dispatchEvent(new Event('input', { bubbles: true })); applyValue(next); } } : null);
         return;
       }
     }
@@ -1265,6 +1278,16 @@ function addCustomAbiRow(splat, catIdx) {
   const container = tr.querySelector('.dots-container');
   bindDotContainer(container);
   return tr;
+}
+
+/** A named Ability the sheet doesn't have: in the first empty line of its column, or a new one. */
+function addNamedAbility(name, catIdx) {
+  const tbody = document.getElementById(`${currentSplat}_custom_abi_${catIdx}_tbody`);
+  if (!tbody) return;
+  const free = [...tbody.children].find(r => !r.querySelector('.trait-name-input').value.trim() && !Number(r.querySelector('.dots-container').dataset.val));
+  const field = (free || addCustomAbiRow(currentSplat, catIdx)).querySelector('.trait-name-input');
+  field.value = name;
+  field.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 function reindexCustomAbiRows(tbody) {
@@ -3604,6 +3627,16 @@ function autoResizeTextareas(container = document) {
       ta.style.height = Math.max(44, ta.scrollHeight) + 'px';
     }
   });
+}
+
+/** Two examples for the specialty line that is being written: short, and easy to say yes or no to. */
+function suggestSpecialty(el) {
+  if (!el.classList?.contains('trait-spec-input')) return;
+  const row = el.closest('.trait-row, .trait-flex-row'), name = row?.querySelector('.trait-label')?.textContent || row?.querySelector('.trait-name-input')?.value || '';
+  let list = document.getElementById('specialtyIdeas');
+  if (!list) { list = document.body.appendChild(document.createElement('datalist')); list.id = 'specialtyIdeas'; }
+  list.replaceChildren(...specialtyIdeas(name).map(v => Object.assign(document.createElement('option'), { value: v })));
+  el.setAttribute('list', 'specialtyIdeas');
 }
 
 function syncSpecialtyTitle(el) {

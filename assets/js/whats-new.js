@@ -1,7 +1,7 @@
 /** whats-new.js: three short lines after an update, shown once to people who already use the site. */
 export const NEWS = {
-  version: '1.27.0',
-  lines: ['Making a character is now a conversation: one question at a time.', 'Every clan, tribe, kith, power and Background has a plain line.', 'It ends with your character on one page, and advice before you play.']
+  version: '1.29.0',
+  lines: ['Rules you break now say so, with the page. Your Storyteller can allow them.', 'Sorcerers: pick a practice, count a spell’s cost, buy Hellfire effects.', 'Specialties are one or two plain words, with two examples for every trait.']
 };
 const KEY = 'wod_sheet_news_v1';
 

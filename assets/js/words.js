@@ -3,6 +3,7 @@
  * These are this project's own short descriptions, not text from the books. They say what a choice feels like at the
  * table; what it does in full stays in the book, on the page the list shows.
  */
+import { GIFTS, ARCANOI, WRAITH_BACKGROUNDS } from './starters.js';
 const norm = (s) => String(s || '').toLowerCase().replace(/\s*\([^()]*\)\s*$/, '').replace(/[^a-z]/g, '');
 
 const KIND = {
@@ -61,6 +62,7 @@ const ART = {
   Primal: 'Speak with nature, heal, grow tough.', Pyretics: 'Fire that burns, lights and cleans.', Skycraft: 'Wind, rain and lightning.', Soothsay: 'Read fate, and nudge it.', Sovereign: 'Command, and be obeyed.', Spring: 'New life and healing growth.', Summer: 'Heat, passion and daylight.', Wayfare: 'Leap, run and vanish.', Winter: 'Cold, ice and a frozen heart.'
 };
 const NUMINA = {
+  'Path of Curses': 'Bring bad luck down on somebody.', 'Path of Divination': 'Read signs of what is coming.', 'Path of Healing': 'Close wounds with a prayer or a charm.', Telekinesis: 'Push, pull and throw with a thought.',
   Alchemy: 'Brew potions and change what things are made of.', Conjuration: 'Make objects appear, vanish and move.', Conveyance: 'Get anywhere fast, or fly there.', Divination: 'Read cards, bones or stars for answers.', Ephemera: 'Befriend spirits instead of commanding them.', Enchantment: 'Craft lasting magical objects. Rituals only.', Fascination: 'Charm people and bend their will.', Fortune: 'Bless friends and curse enemies.', Healing: 'Close wounds and cure the sick.', Hellfire: 'Throw fire and other raw force.', Illusion: 'Fool the senses.',
   Maelstroms: 'Raise storms in the land of the dead.', 'Mortal Necromancy': 'Deal with ghosts and corpses.', Necronics: 'Reach the dead through electronics.', Oneiromancy: 'Enter dreams and shape them.', 'Quintessence Manipulation': 'Move the raw energy behind magic.', Shadows: 'Bend darkness to hide or to hurt.', Shapeshifting: 'Take the shape of animals or people.', Starlight: 'Use the night sky to find and see the dead.', 'Summoning, Binding, and Warding': 'Call beings, hold them, keep them out.', 'Weather Control': 'Call rain, wind and clear skies.',
   'Animal Psychics': 'Calm animals, speak with them, lead them.', 'Anti-Psychic': 'Other psychics fail around you.', 'Astral Projection': 'Leave your body and travel as a spirit.', Biocontrol: 'Master your own body: pain, pulse, senses.', Channeling: 'Let the dead speak through you.', Clairvoyance: 'See places that are far away.', Cyberkinesis: 'Control machines by thought.', Cyberpathy: 'Read computers like minds.', 'Ectoplasmic Generation': 'Draw ghostly matter from your body.', 'Mind Shields': 'Keep others out of your head.', Precognition: 'Catch glimpses of what may come.',
@@ -70,7 +72,7 @@ const NUMINA = {
 const index = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [norm(k), v]));
 const WORDS = Object.fromEntries(Object.entries({
   char_type: KIND, char_clan: CLAN, char_breed: BREED, char_auspice: AUSPICE, char_tribe: TRIBE, char_affiliation: GROUP, char_seeming: SEEMING, char_kith: KITH,
-  Disciplines: DISCIPLINE, Backgrounds: BACKGROUND, Arts: ART, Numina: NUMINA
+  Disciplines: DISCIPLINE, Backgrounds: { ...WRAITH_BACKGROUNDS, ...BACKGROUND }, Arts: ART, Numina: NUMINA, Arcanoi: ARCANOI, Gifts: Object.fromEntries(Object.entries(GIFTS).map(([k, v]) => [k, v[1]]))
 }).map(([k, v]) => [k, index(v)]));
 
 /** The line for `name`, or ''. `kind`: an identity field or a list ('char_clan', 'Backgrounds'). */

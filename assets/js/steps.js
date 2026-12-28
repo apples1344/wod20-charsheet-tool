@@ -7,10 +7,14 @@ import { freebieOffers } from './buy.js';
 import { freebieNote, groupOf } from './starting.js';
 import { IDENTITY } from './identity.js';
 import { canFill } from './fill.js';
-import { course, courseGaps, kithDots, noLooks, stillBlank, whoRule, advice, abilitiesOf, lookAhead } from './course.js';
+import { course, courseGaps, kithDots, noLooks, whoRule, advice, lookAhead, warnings } from './course.js';
+import { specialtyIdeas, goodSpecialty } from './starters.js';
+import { mend } from './finish.js';
+import { initAsk, askPerson, askMore, askRows, askPaths, askGifts, askFocus, askBirthright, askWeakness, askTies, askBlood, askWarnings, askMageAbilities, drawSheetWarnings, drawBloodPaths } from './ask.js';
 import { QUICK_ROLES } from './quickstart.js';
 import { LISTS } from './lists.js';
-import { askFor, example, TYPE_AHEAD } from './words.js';
+import { askFor } from './words.js';
+import { bloodOf } from './identity.js';
 import { humanType } from './human.js';
 
 const WHOLE_KEY = 'wod_sheet_whole_v1'; // '1': the player prefers the whole sheet while creating
@@ -18,19 +22,12 @@ const get = () => { try { return localStorage.getItem(WHOLE_KEY) === '1'; } catc
 const set = (on) => { try { localStorage.setItem(WHOLE_KEY, on ? '1' : '0'); } catch (e) { /* this visit only */ } };
 const byId = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
-const button = (textContent, onclick, cls = '') => el('button', { type: 'button', className: `btn ${cls}`.trim(), textContent, onclick });
+const button = (textContent, onclick, cls = '', act = '') => { const b = el('button', { type: 'button', className: `btn ${cls}`.trim(), textContent, onclick }); if (act) b.dataset.act = act; return b; };
 
 /* ---------- what is done and what is left (no DOM) ---------- */
 
 const andList = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0]);
 const WHO_TAB = { mortal: 'Kind', vampire: 'Clan', werewolf: 'Birth', mage: 'Group', changeling: 'Kith' };
-/** Changeling and Wraith sheets have no Concept line: any first word about the person counts. */
-const hasConcept = (st) => (`${st.splat}_char_concept` in st.inputs ? ['char_concept'] : ['char_name', 'char_court', 'char_legacies', 'char_life', 'char_nature']).some(k => (st.inputs[`${st.splat}_${k}`] || '').trim());
-function whoNeed(st, name) {
-  const blank = [...(name ? [] : ['Name']), ...(st ? stillBlank(st).filter(b => b !== 'clan weakness') : [])];
-  return blank.length ? `Still blank: ${andList(blank)}. ${blank.length > 1 ? 'They' : 'It'} can wait.` : 'Done.';
-}
-
 /** [{ key, label, done, need, optional }] in the order of the books. `affordable`: whether any Freebie Points can still buy something. */
 export function guidedSteps(c, { affordable = true, name = '', xp = null, state = null } = {}) {
   if (!c) return [];
@@ -44,17 +41,17 @@ export function guidedSteps(c, { affordable = true, name = '', xp = null, state 
   const gaps = state ? courseGaps(st, c) : {};
   const middle = course(st).map(s => {
     const open = c.traits.filter(t => s.groups.includes(t.label) && t.left > 0), wrong = gaps[s.key] || [];
-    const need = say(s.key === 'willpower' ? `Willpower ${st.dots.mortal_wp_dots || 0}.` : (open.length ? `${open.map(t => `${t.label === 'Numina' ? s.label : t.label}: ${more(t.left, 'dot')}`).join(', ')}.` : (wrong.length ? '' : 'All placed.')), ...wrong, paid);
+    const need = say(s.key === 'willpower' ? `Willpower ${st.dots.mortal_wp_dots || 0}.` : (open.length ? `${open.map(t => (t.label === 'Gifts' ? `Choose ${more(t.left, 'Gift')}` : `${t.label === 'Numina' ? s.label : t.label}: ${more(t.left, 'dot')}`)).join(', ')}.` : (wrong.length ? '' : 'All placed.')), ...wrong, paid);
     return { key: s.key, label: s.label, groups: s.groups, rule: s.rule, stepper: s.stepper, done: !open.length && !wrong.length, need };
   });
   const f = c.freebies;
   return [
-    { key: 'concept', label: 'Concept', optional: true, done: Boolean(state ? hasConcept(st) : name), need: state ? whoNeed(st, name) : 'Done.' },
+    { key: 'concept', label: 'Concept', done: state ? !gaps.concept : Boolean(name), need: gaps.concept?.join(' ') || 'Done.' },
     ...(IDENTITY[c.splat] ? [{ key: 'who', label: WHO_TAB[c.splat], done: !c.identity.length, need: c.identity.length ? `Choose your ${andList(c.identity).replace(/^Type/, 'type')}.` : 'Done. You can change it at any time.' }] : []),
     { key: 'attributes', label: 'Attributes', done: c.attributes.started && !c.attributes.left, need: block(c.attributes, 'The first dot in each is free.') },
-    { key: 'abilities', label: 'Abilities', done: c.abilities.started && !c.abilities.left, need: block(c.abilities, 'Max 3 each. Go higher in Freebies.', 'Max 3 each. Go higher in Freebies.') },
+    { key: 'abilities', label: 'Abilities', done: c.abilities.started && !c.abilities.left && !gaps.abilities, need: gaps.abilities?.join(' ') || block(c.abilities, 'Max 3 each. Go higher in Freebies.', 'Max 3 each. Go higher in Freebies.') },
 ...middle,
-    ...(c.splat === 'vampire' ? [{ key: 'blood', label: 'Blood', groups: ['Blood'], done: !c.noBlood, need: say(c.noBlood ? 'One ten-sided die says how much Blood you start with.' : 'Rolled.', state && stillBlank(st).includes('clan weakness') ? 'Write your clan\u2019s weakness below too: its page is in V20 p.48 to 73.' : '') }] : []),
+    ...(c.splat === 'vampire' ? [{ key: 'blood', label: 'Blood', groups: ['Blood'], done: !c.noBlood && !gaps.blood, need: say(c.noBlood ? 'One ten-sided die says how much Blood you start with.' : 'Rolled.', ...(gaps.blood || [])) }] : []),
     { key: 'freebies', label: 'Freebies', done: !gaps.freebies && (beyond || f.used >= f.budget || !affordable), need: say(...(gaps.freebies || []), beyond ? 'All spent, and some XP too.' : (f.left > 0 ? `${f.left} ${f.left === 1 ? 'point' : 'points'} left to spend on anything you like.` : (f.left < 0 ? `${-f.left} more than you have.` : 'All spent.'))) },
     // only for a character whose Storyteller gave XP to start with. Keeping some for later is fine.
     ...(xp?.earned ? [{ key: 'xp', label: 'XP', done: xp.left <= 0 || !xp.any, optional: true, need: `${xp.earned} XP, ${Math.max(0, xp.left)} left.${xp.left > 0 ? ' You can keep some for later.' : ''}` }] : [])
@@ -85,6 +82,9 @@ const COLUMNS = {
   changeling: { Backgrounds: 'adv_0_', Arts: 'adv_1_', Realms: 'adv_2_', Birthright: null }, wraith: { Backgrounds: 'adv_0_', Arcanoi: 'adv_1_', Passions: 'adv_2_' }
 };
 
+/** Groups the panel asks about itself, so the bare sheet lines behind them stay out of the way. */
+const ASKED = ['Backgrounds', 'Disciplines', 'Numina', 'Gifts', 'Arts', 'Arcanoi', 'Passions', 'Focus', 'Birthright', 'Blood'];
+
 /** Notes which step every block of the sheet belongs to. Between Abilities and Freebies that goes by column. */
 function tag(root) {
   const sp = root.id.replace('splat-', '');
@@ -104,8 +104,6 @@ function tag(root) {
       col.querySelectorAll('.pool-box').forEach(b => { if (/^\s*(Experience|Nightmare)/.test(b.querySelector('.pool-title')?.textContent || '')) b.classList.add('not-in-steps'); });
     }
   }
-  for (const f of IDENTITY[sp] || []) byId(`${sp}_${f.key}`)?.closest('.text-row')?.classList.add('not-in-steps'); // these are the next step
-  for (const k of ['char_concept', 'char_name']) byId(`${sp}_${k}`)?.closest('.text-row')?.classList.add('not-in-steps'); // asked in the panel
   root.querySelector('.human-type')?.classList.add('not-in-steps');
   const focus = root.querySelector('.mage-focus');
   if (focus) { focus.dataset.step = 'groups'; focus.children[0].dataset.group = 'Focus'; }
@@ -119,7 +117,13 @@ const list = () => {
 };
 const nextStepBefore = (c) => { const n = nextStep(c); return Boolean(n) && n.target !== 'freebies'; };
 
-const STORY = 'What do you want?\n\nWho would miss you?\n\nWhat are you afraid of?\n';
+const STORY = ['What do they want?', 'Who would miss them?', 'What are they afraid of?'];
+/** The three answers as they stand in the history, or null when the player wrote it another way. */
+function storyOf(text) {
+  if (!text.trim()) return ['', '', ''];
+  const parts = STORY.map((q, i) => { const from = text.indexOf(q); const next = STORY[i + 1] ? text.indexOf(STORY[i + 1]) : text.length; return from < 0 || next < from ? null : text.slice(from + q.length, next).trim(); });
+  return parts.includes(null) || !text.startsWith(STORY[0]) || parts.some(p => p.includes('\n')) ? null : parts;
+}
 /** The person, in a few lines, then what is still open. */
 function review({ st, steps, c }) {
   const get = (k) => (st.inputs[`${st.splat}_${k}`] || '').trim(), name = get('char_name');
@@ -129,30 +133,106 @@ function review({ st, steps, c }) {
   const powers = ['Disciplines', 'Numina', 'True Faith', 'Gifts', 'Spheres', 'Arts', 'Realms', 'Arcanoi'].flatMap(of), has = of('Backgrounds');
   const born = st.splat === 'werewolf' ? [get('char_breed'), get('char_auspice'), get('char_tribe')] : (IDENTITY[st.splat] || []).map(f => get(f.key)).filter(v => v !== 'Ordinary');
   const lines = [['Best at', say(best)], ['Weak spots', weak.map(t => t.name).join(', ')], ['Powers', say(powers)], ['Has', say(has)], ['Starts with', c.pools.filter(p => p.value > 0).map(p => `${p.label} ${p.value}`).join(', ')]].filter(([, v]) => v);
-  const open = steps.filter(s => !s.done && !s.optional), tips = advice(st, c), special = noSpecialty(), blank = stillBlank(st);
-  const story = byId(`${st.splat}_history`);
+  const open = steps.filter(s => !s.done && !s.optional), tips = advice(st, c), special = noSpecialty();
+  const story = byId(`${st.splat}_history`), answers = storyOf(story?.value || '');
+  if (open.length) return [el('p', { className: 'meet-line' }, el('strong', { textContent: name || 'Someone without a name yet' }), ' is not ready to play yet.'),
+    el('p', { textContent: 'Finish these yourself, or let the site do it. It keeps every real choice you made, and you can change the rest.' }), button('Finish it for me', () => finishIt(), 'btn-accent', 'finish'),
+    el('ul', { className: 'step-review' }, ...open.map(s => el('li', { className: 'is-open' }, el('span', {}, el('b', { textContent: s.label }), el('small', { textContent: s.need })), button('Go there', () => goTo(s.key), 'btn-sm', `go-${s.key}`))))];
+  const line = (label, value, key, placeholder, save) => { const n = el('input', { type: 'text', value, placeholder, maxLength: 160, autocomplete: 'off' }); n.dataset.act = `mirror-${key}`; n.addEventListener('input', () => save(n.value)); return el('div', { className: 'ask-field' }, el('label', { className: 'ask-line' }, el('span', { textContent: label }), n)); };
+  const tell = (field, value) => { field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })); };
   return [
     el('p', { className: 'meet-line' }, el('strong', { textContent: name || 'Someone without a name yet' }), [get('char_concept'), ...born].filter(Boolean).map(x => `, ${x}`).join('') + '.'),
     lines.length ? el('dl', { className: 'meet' }, ...lines.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })])) : null,
-    open.length ? el('div', { className: 'step-open' }, el('h3', { textContent: `Not finished: ${open.length}` }), el('ul', { className: 'step-review' }, ...open.map(s => el('li', { className: 'is-open' }, el('span', {}, el('b', { textContent: s.label }), el('small', { textContent: s.need })), button('Fix', () => goTo(s.key), 'btn-sm')))), el('p', { className: 'helper-note', textContent: 'You can play anyway and come back.' })) : el('p', { className: 'meet-done', textContent: 'Everything is in place.' }),
-    adviceBox(tips),
-    special.length ? el('p', { className: 'helper-note', textContent: `At 4 dots or more a trait has a specialty: a narrow part of it where 10s count twice. Write one beside ${andList(special)}.` }) : null,
-    blank.length ? el('p', { className: 'helper-note', textContent: `Still blank: ${andList(blank)}.` }) : null,
-    el('p', { className: 'step-rule', textContent: 'Now the part that makes people remember them. Answer three questions below, one line each is plenty: what do they want, who would miss them, what are they afraid of?' }),
-    story && !story.value.trim() ? button('Write the three questions down', () => { story.value = STORY; story.dispatchEvent(new Event('input', { bubbles: true })); drawSteps(); story.focus(); }) : null,
-    el('div', { className: 'card-foot' }, button('Play at the table', () => api.play(), open.length ? '' : 'btn-accent'), button('Download a copy', () => api.download()))
+    adviceBox(tips, { st, c }),
+    special.length ? el('section', { className: 'ask-block' }, el('h3', { textContent: 'What are they known for?' }), el('p', { className: 'helper-note', textContent: 'At 4 dots a trait gets a specialty: one narrow part of it where 10s count twice. One or two words, so that anyone at the table can say yes or no when you ask \u201cdoes it count here?\u201d' }), el('div', { className: 'ask-grid' }, ...special.map(specialtyField))) : null,
+    answers ? el('section', { className: 'ask-block' }, el('h3', { textContent: 'What makes people remember them?' }), el('p', { className: 'helper-note', textContent: 'Optional, and worth more than any dot. One line each. It is kept under History.' }), el('div', { className: 'ask-grid' }, ...STORY.map((q, i) => line(q, answers[i], `story-${i}`, '', v => { answers[i] = v.replace(/\n/g, ' '); tell(story, answers.some(a => a.trim()) ? STORY.map((x, n) => `${x} ${answers[n]}`).join('\n') : ''); })))) : null,
+    el('div', { className: 'card-foot' }, button('Play at the table', () => api.play(), 'btn-accent'), button('Download a copy', () => api.download()))
   ].filter(Boolean);
 }
-/** What a Storyteller would point out. Never a rule, and it says so. */
-const adviceBox = (tips) => (tips.length ? el('div', { className: 'step-advice' }, el('b', { textContent: 'Advice, not rules' }), el('ul', {}, ...tips.map(textContent => el('li', { textContent })))) : null);
+/** One specialty: two examples to tap, or a line of one's own. */
+function specialtyField(t) {
+  const field = byId(t.specInputId), n = el('input', { type: 'text', value: field.value, placeholder: 'One or two words', maxLength: 30, autocomplete: 'off' });
+  n.dataset.act = `mirror-spec-${t.id}`;
+  const odd = el('small', { className: 'ask-odd', textContent: 'Shorter and plainer works better: one or two words, and not the trait\u2019s own name.', hidden: true });
+  const picks = specialtyIdeas(t.name).map(v => { const b = button(v, () => { n.value = v; put(); }, 'btn-sm', `spec-${t.id}-${v}`); return b; });
+  const mark = () => picks.forEach(b => b.setAttribute('aria-pressed', String(b.textContent === n.value.trim())));
+  const put = () => { field.value = n.value; field.dispatchEvent(new Event('input', { bubbles: true })); odd.hidden = true; mark(); };
+  n.addEventListener('input', put);
+  n.addEventListener('blur', () => { odd.hidden = !n.value.trim() || goodSpecialty(t.name, n.value); });
+  mark();
+  return el('div', { className: 'ask-field' }, el('label', { className: 'ask-line' }, el('span', { textContent: t.name }), n), picks.length ? el('div', { className: 'role-chips' }, ...picks) : null, odd);
+}
+/** What a Storyteller would point out. Never a rule, and it says so. One press puts right what moving dots can. */
+let mended = null; // { slot, text }: what the last fix moved
+function adviceBox(tips, { st, c } = {}) {
+  const done = mended?.slot === api.slot() ? el('p', { className: 'helper-note', role: 'status', textContent: mended.text }) : null;
+  if (!tips.length) return done;
+  const can = st && !c.attributes.left && !c.abilities.left && api.mend(role(), true).moved.length;
+  return el('div', { className: 'step-advice' }, el('b', { textContent: 'Advice, not rules' }), el('ul', {}, ...tips.map(textContent => el('li', { textContent }))), can ? button('Fix these for me', () => fixIt(), 'btn-sm', 'mend') : null, done);
+}
+function fixIt() {
+  const { moved } = api.mend(role()), names = new Map(api.traits().map(t => [t.id, t.name]));
+  const say = moved.filter(m => /_abi_/.test(m.id)).map(m => `${names.get(m.id) || 'a trait'} ${m.from} to ${m.to}`);
+  mended = { slot: api.slot(), text: `Moved without spending anything${say.length ? `: ${say.join(', ')}` : ''}. Press Undo at the top to take it back.` };
+  drawSteps();
+  return moved.length;
+}
+
+/* ---------- not finished yet ---------- */
+
+const openSteps = () => list().steps.filter(s => !s.done && !s.optional);
+/** Gives every step what it still needs, then shows who came out of it. */
+function finishIt() {
+  api.finish(role());
+  if (openSteps().some(s => s.key === 'blood') && !bloodOf(api.capture())) { goTo('blood'); api.toast('Nearly there. Roll one die for your Blood.'); return; }
+  if (inSteps()) goTo('review'); else { api.changed(); api.toast('Finished. Press Undo to take it back.'); }
+}
+function windowOf(title, note, items, ...buttons) {
+  const d = byId('stepGate') || document.body.appendChild(el('dialog', { id: 'stepGate', className: 'modal-overlay no-print easy-dialog' }));
+  const shut = (run) => () => { d.close(); run?.(); };
+  d.setAttribute('aria-label', title);
+  d.onclick = (e) => { if (e.target === d) d.close(); };
+  d.replaceChildren(el('div', { className: 'modal-content card-box easy-box' }, el('h3', { textContent: title }), note ? el('p', { textContent: note }) : null, items.length ? el('ul', { className: 'gate-list' }, ...items.map(([b, t]) => el('li', {}, b ? el('b', { textContent: `${b}: ` }) : null, t))) : null, el('div', { className: 'card-foot' }, ...buttons.map(([t, run, cls]) => button(t, shut(run), cls)))));
+  if (!d.open) d.showModal();
+  d.querySelector('.btn-accent, .btn')?.focus();
+}
+const shownTips = new Set();
+/** Before play: a half-made character is finished first. Inside the steps there is no way around it; on the whole sheet there is. */
+export function playGate(go) {
+  if (!api?.guiding()) return false;
+  const { st, c } = list(), open = openSteps();
+  if (open.length) {
+    windowOf('Not ready to play yet', open.length > 2 ? `Still open: ${andList(open.map(s => s.label))}. You can finish them yourself, or let the site do it and change what you like.` : '', open.length > 2 ? [] : open.map(s => [s.label, s.need.replace(`${s.label}: `, '')]),
+      open.length === 1 && open[0].key === 'blood' && !bloodOf(st) ? ['Roll for Blood', () => { if (inSteps()) goTo('blood', false); api.blood(); }, 'btn-accent'] : ['Finish it for me', () => finishIt(), 'btn-accent'],
+      ['Let me do it', () => { if (inSteps()) goTo(open[0].key); else whole(false); }, ''],
+      ...(inSteps() ? [] : [['Play anyway', go, '']]));
+    return true;
+  }
+  const tips = advice(st, c);
+  if (!tips.length || shownTips.has(api.slot()) || !api.mend(role(), true).moved.length) return false;
+  shownTips.add(api.slot());
+  windowOf('One thing before you play', 'The rules allow all of this. A Storyteller would still point it out:', tips.map(t => ['', t]), ['Fix it for me', () => { fixIt(); go(); }, 'btn-accent'], ['Play as they are', go, '']);
+  return true;
+}
+/** Next on a step with something open: do it, let it be done, or skip it knowingly. */
+function nextFrom(step, on) {
+  if (step.done || step.optional || step.key === 'review') { on(); return; }
+  const canDo = step.key === 'blood' ? !bloodOf(api.capture()) : canFill(step.key, step.groups) || step.stepper;
+  windowOf(`${step.label}: not done yet`, step.need, [],
+    ...(canDo ? [step.key === 'blood' ? ['Roll for Blood', () => api.blood(), 'btn-accent'] : ['Do this step for me', () => { const f = api.fill(step.key, role(), step.groups); last = { ...f, slot: api.slot(), step: cur }; drawSteps(); byId('stepNext').focus({ preventScroll: true }); }, 'btn-accent']] : []),
+    ['Back to it', null, canDo ? '' : 'btn-accent'], ['Skip for now', on, '']);
+}
+
+/** Merits and Flaws are optional, so their lines wait behind a link. */
+let merits = '';
+const meritsOpen = ({ st }) => merits === api.slot() || Object.keys(st.inputs).some(k => /_(merit|flaw)_\d+_(name|cost)$/.test(k) && st.inputs[k].trim());
 
 /** "Fill the rest for me", and "Try another" once it has. Places only what this step still has to give. */
 function fillRow(data) {
   const step = data.steps.find(s => s.key === cur);
   if (!canFill(cur, step?.groups)) return [];
-  if (data.st.splat === 'wraith' && cur === 'backgrounds' && !Object.keys(data.st.inputs).some(k => /^wraith_adv_0_\d+_name$/.test(k) && data.st.inputs[k].trim())) return []; // no list to choose from: that book was not opened
   const again = last?.slot === api.slot() && last.step === cur ? last : null;
-  const type = el('select', { onchange: () => { setRole(type.value); } }, el('option', { value: '', textContent: 'To suit my dots' }), ...QUICK_ROLES.map(r => el('option', { value: r.key, textContent: r.label })));
+  const type = el('select', { onchange: () => { setRole(type.value); } }, el('option', { value: '', textContent: 'To suit my choices' }), ...QUICK_ROLES.map(r => el('option', { value: r.key, textContent: r.label })));
   type.value = role();
   type.dataset.act = 'type';
   const run = (redo) => () => {
@@ -161,7 +241,7 @@ function fillRow(data) {
     last = { ...f, slot: api.slot(), step: cur };
     drawSteps();
   };
-  const go = step.done ? null : button('Fill the rest for me', run(false));
+  const go = step.done ? null : button('Do the rest for me', run(false));
   const redo = again ? button('Try another', run(true)) : null;
   if (!go && !redo) return [];
   if (go) go.dataset.act = 'fill';
@@ -206,8 +286,29 @@ const freebieRule = ({ st, c }) => {
   const type = st.inputs.mortal_char_type, starts = c.pools.filter(p => p.value).map(p => `${p.label} ${p.value}`).join(', ');
   return [st.splat !== 'mortal' ? FREEBIE_RULE[st.splat] : { Psychic: 'A power stops at half your Willpower, so raise Willpower first.', Sorcerer: 'A Path stops at the Ability it is based on. A ritual beyond one per Path dot costs 3.', 'True Faith': 'Your first dot of True Faith costs 7, and adds 1 Willpower.' }[type], starts ? `You have ${starts}.` : ''].filter(Boolean).join(' ');
 };
+const specs = new Set(); // asked on this visit: the line stays while it is being typed
 /** Every book: an Attribute or Ability at 4 or more has a specialty. */
-const noSpecialty = () => api.traits().filter(t => /_(attr|abi)_/.test(t.id) && t.val >= 4 && t.specInputId && !t.spec).map(t => t.name);
+const noSpecialty = () => api.traits().filter(t => /_(attr|abi)_/.test(t.id) && t.val >= 4 && t.specInputId && (!t.spec || specs.has(t.id))).map(t => { specs.add(t.id); return t; });
+
+/** The few purchases that help this character most, one press each. The full list is a press away. */
+function worthBuying(data) {
+  if (data.c.freebies.left <= 0) return [];
+  const { offers } = freebieOffers(data.st, api.traits()), type = QUICK_ROLES.find(r => r.key === role()), norm = (n) => String(n).toLowerCase().replace(/[^a-z]/g, '');
+  const dex = data.st.dots[`${data.st.splat}_attr_dex`] || 0, out = [], add = (o, why) => { if (o && o.cost <= data.c.freebies.left && !out.some(x => x[0].id === o.id)) out.push([o, why]); };
+  const at = (test) => offers.filter(test).sort((a, b) => b.from - a.from)[0];
+  if (humanType(data.st)?.key === 'True Faith') add(at(o => o.group === 'True Faith' && !o.from), 'what this person is about');
+  add(at(o => o.group === 'Arete' && o.from < 2), 'two dice for magic, not one');
+  add(at(o => o.group === 'Willpower' && o.from < 6), 'saves bad rolls');
+  add(at(o => ['Disciplines', 'Numina', 'Arts', 'Arcanoi', 'Spheres'].includes(o.group) && o.from), 'your best power, stronger');
+  add(at(o => o.group === 'Abilities' && o.from >= 2 && type?.picks.includes(norm(o.name))), 'what you are good at');
+  add(at(o => o.group === 'Abilities' && norm(o.name) === 'athletics' && dex + o.from < 4), 'dodging');
+  if (!out.length) return [];
+  return [el('p', { className: 'chip-title', textContent: 'Worth a look' }), el('div', { className: 'choice-grid buy-grid' }, ...out.slice(0, 4).map(([o, why]) => {
+    const b = el('button', { type: 'button', className: 'choice-card', onclick: () => { api.buy(o); drawSteps(); } }, el('strong', { textContent: `${o.name.replace(/\s*\?$/, '')} ${o.from} to ${o.to}` }), el('span', { textContent: why }), el('small', { textContent: `${o.cost} ${o.cost === 1 ? 'point' : 'points'}` }));
+    b.dataset.act = `buy-${o.id}`;
+    return b;
+  }))];
+}
 
 /** A quiet line in the Freebies step; the XP step appears once there is some. */
 function xpRow(data) {
@@ -229,48 +330,53 @@ function xpRow(data) {
   return [form, ages].filter(Boolean);
 }
 
-/** A line of the sheet, shown large where the question is asked. It writes straight to the sheet. */
-function mirror(sp, key, label, placeholder) {
-  const field = byId(`${sp}_${key}`);
-  if (!field) return null;
-  const n = el('input', { type: 'text', value: field.value, placeholder, maxLength: 80, autocomplete: 'off' });
-  n.dataset.act = `mirror-${key}`;
-  n.addEventListener('input', () => { field.value = n.value; field.dispatchEvent(new Event('input', { bubbles: true })); });
-  return el('label', {}, el('span', { textContent: label }), n);
-}
-
 function panel(data) {
   if (cur === 'xp') {
     const ready = data.steps.find(s => s.key === 'freebies').done;
     return [el('p', { textContent: ready ? 'Raise anything you can afford. Each purchase is written in your XP log.' : 'Spend your Freebie Points first: the two have different prices.' }), ready ? button('Spend XP', () => api.openXp(), 'btn-accent') : button('Go to Freebies', () => goTo('freebies'), 'btn-accent')];
   }
   if (cur === 'concept') {
-    const chosen = QUICK_ROLES.find(r => r.key === role());
+    const chosen = QUICK_ROLES.find(r => r.key === role()), asked = ['char_concept', 'char_name', 'char_nature', 'char_demeanor', 'char_essence', 'char_court', 'char_legacies', 'char_life', 'char_death', ...(IDENTITY[data.st.splat] || []).map(f => f.key)];
     return [
-      el('p', { textContent: 'A few words are enough. Everything after this gets easier once you know the person.' }),
-      el('div', { className: 'concept-fields' }, mirror(data.st.splat, 'char_concept', 'Concept', `Like \u201c${example(data.st.splat)}\u201d`), mirror(data.st.splat, 'char_name', 'Name', 'You can decide later')),
-      el('p', { className: 'chip-title', id: 'roleTitle', textContent: 'Closest to which type? It only guides what the site suggests.' }),
-      el('div', { className: 'role-chips' }, ...QUICK_ROLES.map(r => { const b = button(r.label, () => { setRole(role() === r.key ? '' : r.key); drawSteps(); }, 'btn-sm'); b.dataset.act = `role-${r.key}`; b.title = r.blurb; b.setAttribute('aria-pressed', String(r.key === role())); return b; })),
-      el('p', { className: 'helper-note', textContent: chosen ? chosen.blurb : 'Skip this if none fits.' })
-    ];
+      el('p', { className: 'chip-title', textContent: 'Start with a type. It guides everything the site suggests, and limits nothing.' }),
+      el('div', { className: 'role-chips' }, ...QUICK_ROLES.map(r => { const b = button(r.label, () => { setRole(role() === r.key ? '' : r.key); drawSteps(); }, 'btn-sm', `role-${r.key}`); b.title = r.blurb; b.setAttribute('aria-pressed', String(r.key === role())); return b; })),
+      el('p', { className: 'helper-note', textContent: chosen ? chosen.blurb : 'Skip this if none fits.' }),
+      askPerson(data.st), askMore(data.st, asked),
+      data.steps[0].done ? null : button('Do the rest for me', () => { api.fill('concept', role()); drawSteps(); byId('stepNext').focus({ preventScroll: true }); }, '', 'fill')
+    ].filter(Boolean);
   }
-  if (cur === 'who') return [rule(whoRule(data.st)), ...api.cards()].filter(Boolean);
-  if (cur === 'blood') return [el('p', { textContent: data.c.noBlood ? 'This is the one die you roll while making a vampire. Roll it here, or use your own.' : 'You have your starting Blood.' }), button(data.c.noBlood ? 'Roll for Blood' : 'Roll again', () => api.blood(), data.c.noBlood ? 'btn-accent' : '')];
-  if (cur === 'freebies') return [el('p', { textContent: 'Buy anything you like, and go past 3 dots if you want. The list shows each price.' }), rule(freebieRule(data)), button(data.steps.find(s => s.key === 'freebies').done ? 'See the list' : 'Spend points', () => api.freebies(), data.steps.find(s => s.key === 'freebies').done ? '' : 'btn-accent'), adviceBox(advice(data.st, data.c)), ...fillRow(data), ...xpRow(data), el('p', { className: 'helper-note', textContent: 'Merits cost points and Flaws give some back, 7 at most. Ask your Storyteller first, then write them below.' })].filter(Boolean);
+  if (cur === 'who') return [rule(whoRule(data.st)), ...api.cards(), data.steps.find(s => s.key === 'who').done ? null : button('Choose for me', () => { api.fill('who', role()); drawSteps(); byId('stepNext').focus({ preventScroll: true }); }, '', 'fill')].filter(Boolean);
+  if (cur === 'blood') return [el('p', { textContent: data.c.noBlood ? 'This is the one die you roll while making a vampire. Roll it here, or use your own.' : `You start with ${bloodOf(data.st)} Blood.` }), button(data.c.noBlood ? 'Roll for Blood' : 'Roll again', () => api.blood(), data.c.noBlood ? 'btn-accent' : ''), askWeakness(data.st)];
+  if (cur === 'freebies') {
+    const before = data.steps.slice(0, data.steps.findIndex(s => s.key === 'freebies')).filter(s => !s.done && !s.optional), done = data.steps.find(s => s.key === 'freebies').done;
+    if (before.length) return [ // prices depend on what the starting dots already cover
+      el('p', { textContent: 'Freebies come last, because what they cost depends on the steps before. Still open:' }),
+      el('ul', { className: 'step-review' }, ...before.map(s => el('li', { className: 'is-open' }, el('span', {}, el('b', { textContent: s.label }), el('small', { textContent: s.need })), button('Go there', () => goTo(s.key), 'btn-sm', `go-${s.key}`)))),
+      button('Finish those for me', () => { api.finish(role(), { freebies: false }); drawSteps(); }, 'btn-accent', 'finish-before')];
+    return [el('p', { textContent: 'Fifteen or so points to make them special. Buy anything you like, and go past 3 dots if you want.'.replace('Fifteen or so points', `${data.c.freebies.budget} points`) }), rule(freebieRule(data)), ...worthBuying(data), button(done ? 'See the list' : 'Show everything', () => api.freebies(), done ? '' : 'btn-accent', 'spend'), adviceBox(advice(data.st, data.c), data), ...fillRow(data), ...xpRow(data),
+      meritsOpen(data) ? el('p', { className: 'helper-note', textContent: 'Merits cost points and Flaws give some back, 7 at most. Ask your Storyteller first. Each needs its name and its cost from the book.' }) : el('button', { type: 'button', className: 'link-btn', textContent: 'Add a Merit or a Flaw (optional)', onclick: () => { merits = api.slot(); drawSteps(); } })].filter(Boolean);
+  }
   if (cur === 'review') return review(data);
   if (cur === 'attributes') return [rule('1 is weak, 2 is average, 3 is good, 4 is outstanding and 5 is as good as people get. Tap a name to see what it does.'), rule(attributeRule(data)), rule(lookAhead(data.st, cur)), ...fillRow(data)].filter(Boolean);
-  if (cur === 'abilities') return [rule('0 is never learned, 1 a beginner, 2 does it regularly, 3 an expert others ask for help. Most stay at 0. Tap a name to see what it does.'), rule(lookAhead(data.st, cur)), ...fillRow(data)].filter(Boolean);
+  if (cur === 'abilities') return [rule('0 is never learned, 1 a beginner, 2 does it regularly, 3 an expert others ask for help. Most stay at 0. Tap a name to see what it does.'), rule(lookAhead(data.st, cur)), askMageAbilities(data.st), data.steps.find(s => s.key === 'abilities').done ? adviceBox(advice(data.st, data.c), data) : null, ...fillRow(data)].filter(Boolean);
   const step = data.steps.find(s => s.key === cur);
   const lists = Object.entries(LISTS[data.st.splat] || {}).filter(([, [kind]]) => step?.groups?.includes(kind));
   const choose = lists.map(([part, [kind]]) => { const b = button(`Choose ${kind === 'Numina' ? step.label : kind}`, () => api.list(part), step.done ? '' : 'btn-accent'); b.dataset.act = `list-${part}`; return b; });
-  if (step?.groups?.includes('Gifts')) choose.push(button('Write down three Gifts', () => api.gifts(), step.done ? '' : 'btn-accent'));
-  const paths = humanType(data.st)?.key === 'Sorcerer' && step?.groups?.includes('Numina') ? api.paths(abilitiesOf(data.st)) : [];
-  return [rule(step?.rule), step?.stepper ? stepper(step.stepper, data) : null, choose.length ? el('div', { className: 'step-choose' }, ...choose) : null, paths.length ? el('div', { className: 'path-abilities' }, el('b', { textContent: 'Based on' }), ...paths) : null, ...fillRow(data)].filter(Boolean);
+  const has = (g) => Boolean(step?.groups?.includes(g)), sorcerer = humanType(data.st)?.key === 'Sorcerer' && has('Numina');
+  const listed = choose.length ? el('div', { className: 'step-choose' }, ...choose) : null;
+  const own = [
+    ...(sorcerer ? askPaths(data.st, listed) : lists.map(([part]) => askRows(data.st, part))), ...(has('Disciplines') ? askBlood(data.st) : []),
+    ...(has('Gifts') ? askGifts(data.st) : []), ...(has('Focus') ? askFocus(data.st) : []), ...(has('Birthright') ? askBirthright(data.st) : []), ...(has('Passions') ? askTies(data.st) : [])
+  ];
+  const thin = /^You have \d+ powers/, tips = has('Numina') || has('Arcanoi') ? advice(data.st, data.c).filter(t => thin.test(t)) : [];
+  return [rule(step?.rule), askWarnings(data.st, data.c, cur), step?.stepper ? stepper(step.stepper, data) : null, sorcerer ? null : listed, ...own, adviceBox(tips, data), ...fillRow(data)].filter(Boolean);
 }
 
 export function drawSteps() {
   if (!api) return;
   const on = api.guiding() && !api.playing() && !api.fresh() && !get();
+  drawSheetWarnings(on || api.playing() || api.fresh());
+  if (!on) drawBloodPaths();
   const was = inSteps();
   document.body.classList.toggle('mode-steps', on);
   byId('stepBar').hidden = byId('stepNav').hidden = !on;
@@ -283,12 +389,12 @@ export function drawSteps() {
   const at = all.findIndex(s => s.key === cur), now = all[at], next = all[at + 1];
   const root = byId(`splat-${data.st.splat}`);
   for (const k of root.children) {
-    if (k.dataset.step !== 'groups') { k.classList.toggle('step-off', k.dataset.step !== cur); continue; }
+    if (k.dataset.step !== 'groups') { k.classList.toggle('step-off', k.dataset.step !== cur || cur === 'concept' || (cur === 'freebies' && !meritsOpen(data))); continue; }
     let any = false;
-    for (const col of k.children) { const here = Boolean(now.groups?.includes(col.dataset.group)); col.classList.toggle('step-off', !here); any ||= here; }
+    for (const col of k.children) { const here = Boolean(now.groups?.includes(col.dataset.group)) && !ASKED.includes(col.dataset.group) && !(col.dataset.group === 'Story' && storyOf(byId(`${data.st.splat}_history`)?.value || '')); col.classList.toggle('step-off', !here); any ||= here; }
     k.classList.toggle('step-off', !any);
   }
-  root.classList.toggle('step-bare', ['who', 'willpower', 'xp'].includes(cur));
+  root.classList.toggle('step-bare', ![...root.children].some(k => !k.classList.contains('step-off') && !k.classList.contains('not-in-steps')));
 
   const kept = document.activeElement?.closest('#stepBar, #stepNav, #stepPanel') ? document.activeElement.dataset.step || document.activeElement.dataset.act : '';
   byId('stepList').replaceChildren(...all.map(s => {
@@ -299,11 +405,14 @@ export function drawSteps() {
     return b;
   }));
   const help = { attributes: 'Attributes', abilities: 'Abilities', freebies: 'Freebie Points', xp: 'Experience' }[cur];
-  if (byId('stepNeed').dataset.now !== `${cur}${now.need}`) {
-    byId('stepNeed').dataset.now = `${cur}${now.need}`;
-    byId('stepNeed').replaceChildren(now.need, ...(help && api.help(help) ? [' ', api.help(help)] : []));
+  // a broken rule stands in full just below, so the bar only points at it
+  const rules = warnings(data.st, data.c).filter(w => w.step === cur && w.stops && !w.agreed).map(w => `${w.text} (${w.page})`), rest = rules.reduce((t, r) => t.replace(r, ''), now.need).replace(/\s+/g, ' ').trim();
+  const need = rules.length ? `${rest ? `${rest} ` : ''}${rules.length === 1 ? 'One rule' : `${rules.length} rules`} to look at below.` : now.need;
+  if (byId('stepNeed').dataset.now !== `${cur}${need}`) {
+    byId('stepNeed').dataset.now = `${cur}${need}`;
+    byId('stepNeed').replaceChildren(need, ...(help && api.help(help) ? [' ', api.help(help)] : []));
   }
-  const go = () => goTo(next.key);
+  const go = () => nextFrom(now, () => goTo(next.key));
   const nextBtn = byId('stepNext'), nextBottom = byId('stepNextBottom'), back = byId('stepBack');
   for (const b of [nextBtn, nextBottom]) { b.hidden = !next; b.textContent = next ? `Next: ${next.label}` : ''; b.onclick = go; b.classList.toggle('btn-accent', now.done); }
   back.hidden = at === 0;
@@ -345,20 +454,10 @@ export function revealInSteps(target) {
 }
 export function whole(on) { set(on); shownFor = ''; drawSteps(); api.changed(); }
 
-/** Names to pick from while typing a Nature, a Court or an Essence. Anything else can still be written. */
-function typeAhead() {
-  for (const [sp, fields] of Object.entries(TYPE_AHEAD)) for (const [key, names] of Object.entries(fields)) {
-    const field = byId(`${sp}_${key}`), id = `names_${sp}_${key}`;
-    if (!field || field.hasAttribute('list')) continue;
-    document.body.append(el('datalist', { id }, ...names.map(value => el('option', { value }))));
-    field.setAttribute('list', id);
-  }
-}
-
 export function initSteps(options) {
   api = options;
   document.querySelectorAll('.splat-container').forEach(tag);
-  typeAhead();
+  initAsk({ ...options, role, redraw: () => drawSteps() });
   document.querySelectorAll('[data-act="whole"]').forEach(b => b.addEventListener('click', () => { whole(true); scrollTo({ top: 0 }); }));
   byId('nextStepOne').addEventListener('click', () => whole(false));
   drawSteps();

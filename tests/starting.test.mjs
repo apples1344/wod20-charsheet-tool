@@ -69,15 +69,15 @@ for (const [sp, whos] of Object.entries(WHO)) for (const who of whos) {
       const mine = { [`${sp}_attr_dex`]: 4, [`${sp}_abi_1_firearms`]: 3 };
       if (n % 2) for (const [k, v] of Object.entries(mine)) if (k in st.dots) st.dots[k] = v;
       const start = structuredClone(st);
-      st = step(step(st, 'attributes', role).state, 'abilities', role).state;
+      st = step(step(step(st, 'concept', role).state, 'attributes', role).state, 'abilities', role).state;
       for (const s of course(st)) st = step(st, s.key, role, s.groups).state;
       let c = computeCreation(st);
       const label = `${sp} ${role} ${n}`;
       assert.equal(c.attributes.left + c.attributes.over, 0, `${label} attributes`);
       assert.equal(c.abilities.left + c.abilities.over + c.abilities.aboveThree, 0, `${label} abilities`);
       assert.equal(c.freebies.used, 0, `${label} nothing spent ${JSON.stringify(c.freebies.parts)}`);
-      for (const t of c.traits) if (!['Gifts', 'Numina', 'True Faith', 'Arcanoi', 'Passions', 'Fetters'].includes(t.label) && !(sp === 'wraith' || (who.vampire_char_clan === 'Caitiff' && t.label === 'Disciplines'))) assert.equal(t.left, 0, `${label} ${t.label}`);
-      const gaps = Object.fromEntries(Object.entries(courseGaps(st, c)).filter(([k]) => !['focus', 'renown', 'birthright', 'freebies'].includes(k) && who.mortal_char_type !== 'Sorcerer'));
+      for (const t of c.traits) if (!(['Numina', 'True Faith'].includes(t.label) && !t.limit) && !(sp === 'mortal' && !who.mortal_char_type)) assert.equal(t.left, 0, `${label} ${t.label}`);
+      const gaps = Object.fromEntries(Object.entries(courseGaps(st, c)).filter(([k]) => !['freebies', 'blood'].includes(k)));
       assert.deepEqual(gaps, {}, label);
       st = step(st, 'freebies', role).state;
       c = computeCreation(st);

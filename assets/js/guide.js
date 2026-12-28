@@ -40,7 +40,7 @@ export const DOT_SCALE_GUIDE_HTML = `
   <table class="guide-scale-table">
     <thead><tr><th>Dots</th><th>Attributes: what you are born with</th><th>Abilities: what you have learned</th></tr></thead>
     <tbody>${ABILITY_SCALE.map((a, n) => `
-      <tr><td class="guide-scale-dots">${n}</td><td>${step(ATTRIBUTE_SCALE[n])}${n === 5 ? ', e.g. Usain Bolt, Albert Einstein' : ''}</td><td>${step(a)}${n === 5 ? ', e.g. Lionel Messi, Nikola Tesla, Sherlock Holmes' : ''}</td></tr>`).join('')}
+      <tr><td class="guide-scale-dots">${n}</td><td>${step(ATTRIBUTE_SCALE[n])}${n === 5 ? ', e.g. Fred Astaire, Albert Einstein' : ''}</td><td>${step(a)}${n === 5 ? ', e.g. Lionel Messi, Nikola Tesla, Sherlock Holmes' : ''}</td></tr>`).join('')}
     </tbody>
   </table>
   <details id="guideElderScaleDetails" class="guide-elder-details">

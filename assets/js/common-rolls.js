@@ -46,7 +46,7 @@ const ROLLS = {
     ['Fire a burst', 'dex', ['firearms'], [...W, ...M], '3 extra dice, 1 harder: usually 7. Uses 3 bullets.', ARMED, '', 3],
     ['Dodge', 'dex', ['athletics'], [...V, ...M], 'Usually difficulty 6. Each success takes one from the attacker.', DEFEND],
     ['Dodge', 'dex', ['athletics'], W, 'Difficulty 5 up close, 9 or 10 against guns at close range.', DEFEND],
-    ['Dodge', 'dex', ['athletics'], C, 'Difficulty 6, or 8 against bows and 9 against guns.', DEFEND],
+    ['Dodge', 'dex', ['athletics'], C, 'Difficulty 6, or 8 against bows, 9 against guns and 10 against bursts or shotguns.', DEFEND],
     ['Dodge', 'dex', ['athletics'], WR, '', DEFEND],
     ['Block', 'dex', ['brawl'], [...V, ...C], 'Difficulty 6. For bashing attacks, unless you wear armor.', DEFEND],
     ['Block', 'dex', ['brawl'], W, 'From 5 against a fist to 8 against a blade.', DEFEND],
@@ -73,7 +73,7 @@ const ROLLS = {
   ],
   Talk: [
     ['Lie', 'man', ['subterfuge'], V, 'Usually difficulty 7. Fast-talk uses the same dice, usually at 6.'],
-    ['Lie', 'man', ['subterfuge'], W, 'Fast-talk uses the same dice: the difficulty is their Wits + Streetwise.'],
+    ['Lie', 'man', ['subterfuge'], W, 'The difficulty is their Subterfuge plus the better of their Intelligence and Perception. To fast-talk: their Wits + Streetwise.'],
     ['Lie', 'man', ['subterfuge'], M, 'The difficulty is their Wits + Subterfuge.'],
     ['Fast-talk', 'man', ['subterfuge'], C, 'The difficulty is their Willpower.'],
     ['Lie', 'man', ['subterfuge'], WR],
@@ -90,7 +90,8 @@ const ROLLS = {
     ['Question gently', 'man', ['empathy'], V, 'Usually difficulty 6, against their Willpower.'],
     ['Threaten', 'man', ['intimidation'], V, 'Usually difficulty 6, against their Willpower.'],
     ['Threaten', 'man', ['intimidation'], [...W, ...C], 'For questioning someone, the difficulty is their Willpower.'],
-    ['Threaten', 'man', ['intimidation'], [...M, ...WR]],
+    ['Threaten', 'man', ['intimidation'], M, 'To question someone: usually difficulty 6, against their Willpower.'],
+    ['Threaten', 'man', ['intimidation'], WR],
     ['Loom over someone', 'str', ['intimidation'], V, 'Usually difficulty 6, against their Willpower or Strength + Intimidation.'],
     ['Stare down', 'cha', ['intimidation'], W, 'The difficulty is their Willpower. If your Rage is higher than this pool, roll Rage.'],
     ['Stare down', 'cha', ['intimidation'], M, 'Usually difficulty 8, against their Willpower.'],
@@ -290,8 +291,10 @@ export function drawCommonRolls() {
   if (mine) {
     const all = TABS.flatMap(entriesOf);
     const kept = pins.map(k => all.find(e => e.key === k)).filter(Boolean);
-    host.hidden = !kept.length;
-    host.replaceChildren(...kept.map(card));
+    // nothing kept yet: the best roll of each kind, so the first screen of Play is never empty
+    const best = kept.length || api.mine() ? [] : ['Powers', 'Fight', 'Notice', 'Talk', 'Do'].map(t => entriesOf(t).filter(e => !e.off && !e.warn).map(e => [e, parseInt(e.lines.join(' ').match(/(\d+) (?:die|dice)/)?.[1], 10) || 0]).sort((a, b) => b[1] - a[1])[0]?.[0]).filter(Boolean);
+    host.hidden = !kept.length && !best.length;
+    host.replaceChildren(...(best.length ? [heading('What you are best at')] : []), ...[...kept, ...best].map(card));
     return;
   }
   let under = '';

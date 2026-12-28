@@ -5,7 +5,8 @@ import { missingIdentity, bloodOf } from './identity.js';
 import { CREATION_LIMITS, POOL_BASES, XP_ESTIMATE } from './rules.js';
 import { rulesKey, unifyFaith, humanType } from './human.js';
 import { startingPools } from './tools.js';
-import { kithDots, noLooks, limitsAt, rituals } from './course.js';
+import { effectsIn, effectCost } from './paths.js';
+import { kithDots, noLooks, limitsAt, rituals, sphereCap } from './course.js';
 
 const ATTR_GROUPS = [['Physical', ['str', 'dex', 'sta']], ['Social', ['cha', 'man', 'app']], ['Mental', ['per', 'int', 'wit']]];
 const ABIL_GROUPS = [['Talents', 0], ['Skills', 1], ['Knowledges', 2]];
@@ -246,6 +247,7 @@ export function computeCreation(rawState) {
         .filter(k => t.prefixes.some(p => k.startsWith(p)) && (!t.rowName || t.rowName(inputs[k.replace(/_dots$/, '_name')] || '')))
         .reduce((s, k) => s + d(k) * rowWeight(t, k, inputs), 0);
     }
+    if (t.label === 'Virtues' && spent) spent += Object.keys(dots).filter(k => t.prefixes.some(p => k.startsWith(p)) && !d(k)).length; // the first dot in each is free: giving it up buys nothing
     spent += (t.ids || []).reduce((s, id) => s + d(id), 0);
     return { label: t.label, spent, limit: t.limit, cost: t.cost, freebieMax: t.freebieMax, over: Math.max(0, spent - t.limit), left: Math.max(0, t.limit - spent) };
   }).filter(t => !(typed && t.limit === 0 && t.spent === 0)); // a chosen Human type hides what it can't buy
@@ -259,6 +261,7 @@ export function computeCreation(rawState) {
 
   // One ritual comes with each Path dot; more cost 3 each (M20 Sorcerer p.105).
   const extraRituals = typed?.key === 'Sorcerer' ? Math.max(0, rituals(state) - traits.find(t => t.label === 'Numina').spent) * 3 : 0;
+  const effects = typed?.key === 'Sorcerer' ? effectsIn(inputs.mortal_effects).reduce((s, e) => s + effectCost(e), 0) : 0; // Hellfire's extras: dots + 1 each (p.34)
 
   const costOf = (kind) => Object.keys(inputs)
     .filter(k => new RegExp(`^${sp}_${kind}_\\d+_cost$`).test(k))
@@ -273,6 +276,7 @@ export function computeCreation(rawState) {
     ...traits.map(t => ({ label: t.label, pts: Math.min(t.over, t.freebieMax ?? Infinity) * t.cost })),
     ...pools.filter(p => p.over !== null).map(p => ({ label: p.label, pts: p.over * p.cost })),
     { label: 'Extra rituals', pts: extraRituals },
+    { label: 'Hellfire effects', pts: effects },
     { label: 'Merits', pts: merits },
     { label: 'Flaws (bonus, max 7)', pts: -flaws }
   ].filter(p => p.pts !== 0);
@@ -289,7 +293,7 @@ export function computeCreation(rawState) {
   const xp = estimateXp(state, limits,
     assignPriorities(attrSpents, limits.attributes),
     assignPriorities(abilSpents, limits.abilities),
-    pools, merits + extraRituals, flaws);
+    pools, merits + extraRituals + effects, flaws);
 
   const name = (inputs[`${sp}_char_name`] || '').trim();
   const stage = (block) => (!block.started ? 'todo' : (block.left > 0 ? 'doing' : 'done'));
@@ -304,9 +308,9 @@ export function computeCreation(rawState) {
   ];
   if (xp && xp.beyond) steps.push({ key: 'xp', label: 'XP', state: 'xp', hint: `About ${xp.total} XP beyond creation` });
 
-  // A Sphere can't stand above Arete (M20). Freebies can raise either, so this is said, not blocked.
-  const arete = d('mage_arete_dots');
-  const high = sp === 'mage' ? Object.keys(dots).find(k => k.startsWith('mage_adv_0_') && d(k) > Math.max(1, arete)) : '';
+  // A Sphere can't stand above Arete or Willpower (M20 p.329). Freebies can raise either, so this is said, not blocked.
+  const top = sp === 'mage' ? sphereCap(state) : 0;
+  const high = sp === 'mage' ? Object.keys(dots).find(k => k.startsWith('mage_adv_0_') && d(k) > top) : '';
   const highSphere = high ? high.replace('mage_adv_0_', '').replace(/^./, x => x.toUpperCase()) : '';
 
   return { highSphere, splat: sp, identity: missingIdentity(state), noBlood: sp === 'vampire' && !bloodOf(state), attributes, abilities, traits, pools, freebies, xp, steps };

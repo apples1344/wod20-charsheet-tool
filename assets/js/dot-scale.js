@@ -1,7 +1,6 @@
 // What a number of dots means in everyday terms. Pure data and lookups.
-// Names are text-only comparisons with people admired for that very skill, and imply no
-// endorsement. Keep living people out of traits where a comparison could sting
-// (Appearance, Manipulation, Subterfuge, Intimidation).
+// Names are text-only comparisons with people admired for that very skill. Historical and
+// fictional people only: nobody living, so nobody seems to endorse this site.
 
 /** [word, plain description] for 0 to 5 dots. */
 export const ATTRIBUTE_SCALE = [
@@ -23,22 +22,22 @@ export const ABILITY_SCALE = [
 
 /** Who 5 dots looks like, by trait name. Traits without an obvious name are left out. */
 export const FIVE_DOT_NAMES = {
-  'Strength': 'Eddie Hall',
-  'Dexterity': 'Simone Biles',
-  'Stamina': 'Eliud Kipchoge',
+  'Strength': 'Hercules',
+  'Dexterity': 'Fred Astaire',
+  'Stamina': 'Pheidippides, who ran from Marathon',
   'Charisma': 'Martin Luther King Jr.',
   'Perception': 'Sherlock Holmes',
   'Intelligence': 'Albert Einstein',
-  'Wits': 'Magnus Carlsen',
-  'Athletics': 'Lionel Messi, Michael Jordan or Usain Bolt',
+  'Wits': 'Oscar Wilde',
+  'Athletics': 'Jesse Owens or Pelé',
   'Brawl': 'Muhammad Ali',
   'Empathy': 'Fred Rogers',
   'Expression': 'William Shakespeare',
   'Leadership': 'Nelson Mandela',
-  'Animal Ken': 'Jane Goodall',
+  'Animal Ken': 'Francis of Assisi',
   'Art': 'Leonardo da Vinci',
   'Crafts': 'Antonio Stradivari',
-  'Drive': 'Max Verstappen or Ayrton Senna',
+  'Drive': 'Ayrton Senna',
   'Larceny': 'Harry Houdini, with any lock',
   'Martial Arts': 'Bruce Lee',
   'Melee': 'Miyamoto Musashi',
@@ -46,7 +45,7 @@ export const FIVE_DOT_NAMES = {
   'Survival': 'Ernest Shackleton',
   'Academics': 'Aristotle',
   'Computer': 'Alan Turing',
-  'Finance': 'Warren Buffett',
+  'Finance': 'J. P. Morgan',
   'Investigation': 'Sherlock Holmes',
   'Law': 'Cicero',
   'Medicine': 'Hippocrates',

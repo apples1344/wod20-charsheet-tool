@@ -1,0 +1,165 @@
+/**
+ * finish.js: "Finish it for me" and "Fix these for me". No DOM.
+ * Finishing walks the steps in order and gives each what it still needs. It keeps every choice that is a real one.
+ * The one die a vampire rolls for Blood stays the player's to roll.
+ */
+import { fillStep } from './fill.js';
+import { QUICK_ROLES } from './quickstart.js';
+import { computeCreation } from './creation.js';
+import { course, courseGaps, tribeRules, pathParts, scattered, ritualList, ritualDots, sphereCap, isBatini, startingRenown } from './course.js';
+import { agreements, bloodPath } from './paths.js';
+import { follow } from './identity.js';
+import { groupOf } from './starting.js';
+import { rowsOn, CLAN_DISCIPLINES, clanOf } from './lists.js';
+import { clearOdd, followText, planRituals, giveAbilities, fixAffinity, fillBloodPaths, fixVirtues } from './people.js';
+import { humanType, psychicCap, faithDots } from './human.js';
+
+const copy = (st) => ({ ...st, inputs: { ...st.inputs }, dots: { ...st.dots } });
+const val = (st, id) => Number(st.dots?.[id]) || 0;
+const norm = (s) => String(s).toLowerCase().replace(/[^a-z]/g, '');
+
+/** Rules that a sheet breaks because something was changed later: the least that puts it right. Changes `st`. */
+function putRight(st) {
+  if (['vampire', 'mortal'].includes(st.splat)) fixVirtues(st);
+  const sp = st.splat, yes = agreements(st), clear = (r) => { st.dots[r.id] = 0; st.inputs[r.id.replace(/_dots$/, '_name')] = ''; };
+  if (sp === 'vampire') {
+    const own = CLAN_DISCIPLINES[clanOf(st)], c = computeCreation(st), over = c.traits.find(t => t.label === 'Disciplines')?.over || 0;
+    if (own) { const others = rowsOn(st, 'adv_0').filter(r => r.dots && !own.some(d => norm(r.name).startsWith(norm(d))) && !bloodPath(r.name) && !yes.has(`clan:${norm(r.name)}`)); if (others.reduce((s, r) => s + r.dots, 0) > over) others.forEach(clear); }
+  }
+  const power = { mortal: 'adv_0', vampire: 'adv_0', changeling: 'adv_1', wraith: 'adv_1' }[sp]; // the same power on two lines: the higher one stays
+  if (power) { const had = new Set(); rowsOn(st, power).filter(r => r.dots).sort((a, b) => b.dots - a.dots).forEach(r => { const k = norm(sp === 'mortal' ? pathParts(r.name).path : r.name); if (had.has(k)) clear(r); else had.add(k); }); }
+  if (sp === 'werewolf') {
+    const seen = new Set(); // one Gift written twice: the second line opens up for another
+    rowsOn(st, 'adv_1').forEach(r => { const k = norm(r.name); if (seen.has(k)) clear(r); else seen.add(k); });
+    const ids = ['glory', 'honor', 'wisdom'].map(k => `werewolf_${k}_dots`), sum = () => ids.reduce((s, id) => s + val(st, id), 0);
+    if (sum() < 3) Object.assign(st.dots, startingRenown(st)); // set by the auspice; a Ragabash gets the rest where there is least
+    while (sum() < 3) { const id = [...ids].sort((a, b) => val(st, a) - val(st, b))[0]; st.dots[id] = val(st, id) + 1; }
+    const t = tribeRules(st);
+    if (t) rowsOn(st, 'adv_0').filter(r => t.never.some(n => r.name.toLowerCase().startsWith(n.toLowerCase())) && !yes.has(`tribe:${norm(r.name)}`)).forEach(clear);
+    if (t?.needs && !yes.has('tribe:needs')) { // make room for what the tribe needs
+      let has = rowsOn(st, 'adv_0').find(r => /^pure breed/i.test(r.name))?.dots || 0;
+      const left = () => computeCreation(st).traits.find(x => x.label === 'Backgrounds').left;
+      while (has + left() < t.needs[1]) { const r = rowsOn(st, 'adv_0').filter(x => x.dots && !/^pure breed/i.test(x.name)).sort((a, b) => b.dots - a.dots)[0]; if (!r) break; if (r.dots === 1) clear(r); else st.dots[r.id] -= 1; has = rowsOn(st, 'adv_0').find(x => /^pure breed/i.test(x.name))?.dots || 0; }
+    }
+  }
+  if (sp === 'mage') {
+    const top = sphereCap(st);
+    Object.keys(st.dots).filter(k => k.startsWith('mage_adv_0_') && val(st, k) > top && !yes.has(`sphere:${norm(k.replace('mage_adv_0_', ''))}`)).forEach(k => { st.dots[k] = top; });
+    if (isBatini(st) && !yes.has('batini')) st.dots.mage_adv_0_entropy = 0;
+  }
+  const type = humanType(st)?.key;
+  if (type === 'Psychic') { const top = psychicCap(val(st, 'mortal_wp_dots')); rowsOn(st, 'adv_0').filter(r => r.dots > top && !yes.has(`cap:${norm(r.name)}`)).forEach(r => { st.dots[r.id] = top; }); }
+  if (type === 'Sorcerer') { giveAbilities(st); }
+}
+/** A Merit or Flaw with points and no name, or a name and no points, goes: nobody can say what it is. */
+function dropOdd(st) {
+  for (const [key, list] of Object.entries(courseGaps(st, computeCreation(st)))) {
+    if (key !== 'freebies' && key !== 'abilities') continue;
+    if (key === 'freebies' && !list.some(t => /Merit or Flaw|no cost/.test(t))) continue;
+    for (const k of Object.keys(st.inputs)) {
+      const m = k.match(/^(.*_(merit|flaw)_\d+)_(name|cost)$/);
+      if (key === 'freebies' && m && !(String(st.inputs[`${m[1]}_name`] || '').replace(/[^\p{L}]/gu, '').length >= 3 && parseInt(st.inputs[`${m[1]}_cost`], 10) >= 1)) { st.inputs[`${m[1]}_name`] = ''; st.inputs[`${m[1]}_cost`] = ''; }
+    }
+    if (key === 'abilities') Object.keys(st.dots).filter(k => k.startsWith(`${st.splat}_custom_abi_`) && val(st, k) > 0 && String(st.inputs[k.replace(/_dots$/, '_name')] || '').replace(/[^\p{L}]/gu, '').length < 3).forEach(k => { st.dots[k] = 0; st.inputs[k.replace(/_dots$/, '_name')] = ''; });
+  }
+}
+
+/** True Faith costs 7 Freebies and is what that kind of human is about. When they are gone, the highest dots bought with them make room. */
+function makeRoomForFaith(st) {
+  if (humanType(st)?.key !== 'True Faith' || faithDots(st)) return;
+  const used = () => computeCreation(st).freebies.used;
+  for (let i = 0; i < 200 && computeCreation(st).freebies.left < 7; i += 1) {
+    const now = used();
+    const id = Object.keys(st.dots).filter(k => /_(attr|abi|custom_abi|adv)_|_wp_dots$|humanity_dots$/.test(k) && val(st, k) > (/_attr_|_adv_2_|_wp_|humanity/.test(k) ? 1 : 0)).sort((a, b) => val(st, b) - val(st, a)).find(k => { st.dots[k] -= 1; const less = used() < now; st.dots[k] += 1; return less; });
+    if (!id) return;
+    st.dots[id] -= 1;
+  }
+}
+
+/** Everything still missing, in the order of the steps. `traits(st)` lists the traits of the sheet. Returns { state, role }. */
+export function finishAll(state, { role = '', traits, rng = Math.random, freebies = true } = {}) {
+  let st = copy(state), key = role;
+  const run = (step, groups) => {
+    const f = fillStep(st, step, { role: key, traits: traits(st), rng, ...(groups ? { groups } : {}) });
+    const next = f.state;
+    Object.assign(next.dots, follow(st, next));
+    Object.assign(next.inputs, followText(st, next));
+    st = next;
+    if (!key) key = f.role.key;
+  };
+  ['adv_0', 'adv_1', 'adv_2'].forEach(part => clearOdd(st, part));
+  run('concept'); run('who');
+  dropOdd(st);
+  run('attributes'); run('abilities');
+  st = mend(st, { role: key, traits, only: 'abilities' }).state;
+  for (let pass = 0; pass < 2; pass += 1) {
+    putRight(st);
+    for (const s of course(st)) if (s.groups.length) run(s.key, s.groups);
+    if (st.splat === 'vampire') fillBloodPaths(st);
+    if (!Object.keys(courseGaps(st, computeCreation(st))).some(k => !['freebies', 'blood'].includes(k))) break;
+  }
+  if (st.splat === 'vampire') run('blood');
+  if (freebies) makeRoomForFaith(st);
+  if (freebies && computeCreation(st).freebies.left > 0) {
+    run('freebies');
+  }
+  if (st.splat === 'vampire') fillBloodPaths(st);
+  return { state: st, role: key };
+}
+
+/* ---------- weak spots, put right with the dots that are there ---------- */
+
+const FIGHT = ['brawl', 'melee', 'firearms', 'martialarts'], HIDE = ['stealth'], NOTICE = ['alertness', 'awareness'];
+const TALK = ['subterfuge', 'empathy', 'leadership', 'expression', 'intimidation', 'etiquette', 'persuasion', 'streetwise'];
+
+/**
+ * Moves starting dots from what this person hardly needs to what would get them killed. Nothing is bought.
+ * Returns { state, moved: ['Alertness 0 to 1'] }.
+ */
+export function mend(state, { role = '', traits, only = '' } = {}) {
+  const st = copy(state), before = state, all = traits(st).filter(t => /_abi_/.test(t.id) && !/_custom_/.test(t.id));
+  const c = computeCreation(st);
+  if (!c.abilities.started) return { state: st, moved: [] };
+  const by = (id) => all.find(t => norm(t.name) === id), v = (id) => (by(id) ? val(st, by(id).id) : 0), top = (ids) => Math.max(0, ...ids.map(v));
+  const magic = new Set(rowsOn(st, 'adv_0').map(r => norm(pathParts(r.name).ability)).filter(Boolean));
+  const liked = new Set(QUICK_ROLES.find(r => r.key === role)?.picks || []);
+  const needed = new Set();
+  const lift = (id, to) => {
+    const t = by(id);
+    if (!t) return false;
+    const group = groupOf(st, t.id)?.label;
+    const spare = () => all.filter(o => o.id !== t.id && groupOf(st, o.id)?.label === group && val(st, o.id) > 0 && val(st, o.id) <= 3 && !needed.has(norm(o.name)) && !(st.splat === 'mortal' && magic.has(norm(o.name))))
+      .sort((a, b) => Number(liked.has(norm(a.name))) - Number(liked.has(norm(b.name))) || val(st, a.id) - val(st, b.id))[0];
+    while (val(st, t.id) < to) { const o = spare(); if (!o) return val(st, t.id) > val(before, t.id); st.dots[o.id] -= 1; st.dots[t.id] = val(st, t.id) + 1; }
+    return true;
+  };
+  const best = (ids) => [...ids].filter(by).sort((a, b) => v(b) - v(a) || Number(liked.has(b)) - Number(liked.has(a)));
+  const guard = (ids, n) => ids.filter(i => v(i) >= n).slice(0, 1).forEach(i => needed.add(i));
+  if (!c.abilities.left) {
+    if (st.splat === 'changeling' && !v('kenning')) { lift('kenning', 1); } needed.add('kenning');
+    if (top(NOTICE) < 1) lift('alertness', 1);
+    NOTICE.forEach(i => { if (v(i)) needed.add(i); });
+    if (top(FIGHT) < 2 && top(HIDE) < 2) best([...FIGHT, ...HIDE]).some(i => lift(i, 2) && v(i) >= 2);
+    guard([...FIGHT, ...HIDE], 2);
+    if (top(TALK) < 2 && val(st, `${st.splat}_attr_app`) < 3) best(TALK).some(i => lift(i, 2) && v(i) >= 2);
+    guard(TALK, 2);
+    const dodge = 3 - val(st, `${st.splat}_attr_dex`);
+    if (v('athletics') < dodge) lift('athletics', Math.min(3, dodge));
+  }
+  if (!only) gather(st);
+  const moved = Object.keys(st.dots).filter(k => val(st, k) !== val(before, k)).map(k => ({ id: k, from: val(before, k), to: val(st, k) }));
+  return { state: st, moved };
+}
+
+/** Five powers of one dot each become two that work. */
+function gather(st) {
+  const r = scattered(st);
+  if (!r.length) return;
+  const extras = Math.max(0, ritualList(st).length - ritualDots(st)), type = humanType(st)?.key, total = r.reduce((s, x) => s + x.dots, 0), order = [...r].sort((a, b) => b.dots - a.dots);
+  const best = Object.fromEntries(Object.keys(st.dots).filter(k => /_abi_/.test(k)).map(k => [norm(k.replace(/^.*_abi_\d_/, '')), val(st, k)]));
+  const max = (x) => (type === 'Sorcerer' ? best[norm(pathParts(x.name).ability)] || 1 : (type === 'Psychic' ? psychicCap(val(st, 'mortal_wp_dots')) : 3));
+  let left = total;
+  order.forEach(x => { st.dots[x.id] = 0; });
+  for (const x of order) { const n = Math.min(left, 3, max(x)); st.dots[x.id] = n; left -= n; if (!n) st.inputs[x.id.replace(/_dots$/, '_name')] = ''; }
+  if (type === 'Sorcerer') { fixAffinity(st); planRituals(st, { extras }); }
+}

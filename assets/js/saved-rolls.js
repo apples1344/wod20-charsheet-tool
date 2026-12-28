@@ -52,7 +52,7 @@ export function drawSavedRolls() {
     const list = host.querySelector('.saved-rolls-list');
     if (!rolls.length) {
       if (!editable && api.pinned?.()) { list.replaceChildren(); return; }
-      list.replaceChildren(Object.assign(document.createElement('p'), { className: 'saved-rolls-empty', textContent: 'Nothing here yet. Press the star on any card, or set up a roll and press Save roll.' }));
+      list.replaceChildren(Object.assign(document.createElement('p'), { className: 'saved-rolls-empty', textContent: 'Press the star on any card to keep it here, or set up a roll and press Save roll.' }));
       return;
     }
     list.replaceChildren(...rolls.map((r, i) => {

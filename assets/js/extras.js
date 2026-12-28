@@ -2,6 +2,8 @@
  * extras.js: XP log, starting-pool helper, Mage casting, Human types, damage helper and screen-reader names.
  * Everything typed by the player is shown with textContent / value, never as HTML.
  */
+import { aspectLabel, aspectsOf, pathFacts, spellCount, PRACTICE_ABILITIES } from './paths.js';
+import { fromHunters } from './lists.js';
 import {
   cantripRoll, healthIds, extraBruised, hasHugeSize, parseXpLog, xpTotals, XP_LOG_MAX, startingPools, CASTING_KINDS, castingRoll,
   DAMAGE_TYPES, SOAK_SPECIAL, soakPool, damageAfterSoak, markDamage, nextHealing, healsLikeHuman
@@ -16,7 +18,7 @@ import { purchases } from './buy.js';
 import { keepPoolsInStep } from './easy.js';
 import { creating } from './flow.js';
 import { computeCreation } from './creation.js';
-import { pathParts } from './course.js';
+import { pathParts, findAbility } from './course.js';
 
 let api; // { splat, capture, applyDots, setDice, changed, toast }
 
@@ -192,10 +194,11 @@ function bindCasting() {
   const quint = () => Math.min(3, Math.max(0, parseInt(byId('castQuint').value, 10) || 0));
   const read = () => castingRoll({
     sphere: byId('castSphere').value, kind: kind.value, modifier: (parseInt(byId('castMod').value, 10) || 0) + changes() - quint(),
-    arete: api.capture().dots?.mage_arete_dots
+    arete: api.capture().dots?.mage_arete_dots, willpower: api.capture().dots?.mage_wp_dots
   });
+  const low = () => { const d = api.capture().dots || {}; return d.mage_wp_dots > 0 && d.mage_wp_dots < (d.mage_arete_dots || 1); };
   const about = (r) => ({
-    parts: [['Arete', r.pool]],
+    parts: [[low() ? 'Willpower' : 'Arete', r.pool]],
     why: `It comes from your highest Sphere, the kind of effect and any modifier (M20 p.502–503).`
   });
   const how = howBox('casting', { pool: 1, difficulty: 6, noWounds: true, ...about({ pool: 1 }) });
@@ -203,14 +206,14 @@ function bindCasting() {
   const show = () => {
     const r = read();
     how.update({ ...r, noWounds: true, ...about(r) });
-    out.textContent = `Roll ${r.pool}d10 (your Arete) at difficulty ${r.difficulty}. ${r.note}`;
+    out.textContent = `Roll ${r.pool}d10 (${low() ? 'your Willpower, because it is below your Arete: M20 p.329' : 'your Arete'}) at difficulty ${r.difficulty}. ${r.note}`;
   };
   root.addEventListener('input', show);
   root.addEventListener('change', show);
   root.addEventListener('toggle', show);
   byId('castRollBtn').addEventListener('click', () => {
     const r = read();
-    api.setDice(r.pool, r.difficulty, 'Magick (Arete)', { wounds: false, long: true, ...about(r), after: afterCasting(kind.value, byId('castSphere').value, quint()) });
+    api.setDice(r.pool, r.difficulty, 'Magick (Arete)', { wounds: false, long: true, ...about(r), after: afterCasting(kind.value, byId('castSphere').value, quint(), r.extra) });
   });
 }
 
@@ -223,12 +226,12 @@ function drawCantrip() {
   if (!box) return;
   const traits = api.traits();
   const arts = traits.filter(t => /^changeling_adv_1_/.test(t.id) && t.val > 0);
-  const realms = traits.filter(t => /^changeling_adv_2_/.test(t.id) && t.val > 0);
+  const every = traits.filter(t => /^changeling_adv_2_/.test(t.id)), realms = every.filter(t => t.val > 0);
   if (!arts.length) { box.replaceChildren(note('Give an Art and a Realm some dots first. Then this works out the dice, the difficulty and the Glamour.')); return; }
   const key = (t) => t.id.replace(/^changeling_adv_2_/, '');
   const c = cantrip;
   if (!arts.some(a => a.id === c.art)) c.art = arts[0].id;
-  [...c.realms].forEach(k => { if (!realms.some(t => key(t) === k)) c.realms.delete(k); });
+  [...c.realms].forEach(k => { if (!every.some(t => key(t) === k)) c.realms.delete(k); });
   const num = (min, max, prop) => { const i = el('input', { type: 'number', min, max, value: c[prop] }); i.addEventListener('input', () => { c[prop] = i.value; show(); }); return i; };
   const sel = (options, prop) => { const s = pick(options, c[prop]); s.addEventListener('change', () => { c[prop] = s.value; show(); }); return s; };
   const out = el('p', { className: 'cast-result' });
@@ -241,18 +244,18 @@ function drawCantrip() {
     }, { title: `Cantrip: ${art.name}`, hint: 'Worked out in the cantrip helper. Change it if your Storyteller says so.', after: afterCost('glamour', r.glamour) });
   }, 'btn btn-accent');
   const read = () => cantripRoll({
-    art: arts.find(a => a.id === c.art)?.val, realms: Object.fromEntries(realms.filter(t => c.realms.has(key(t))).map(t => [key(t), t.val])),
+    art: arts.find(a => a.id === c.art)?.val, realms: Object.fromEntries(every.filter(t => c.realms.has(key(t))).map(t => [key(t), t.val])),
     missing: c.missing, wyrd: c.wyrd === 'wyrd', bunk: c.bunk, affinity: c.affinity, modifier: c.mod
   });
   const show = () => {
     const r = read(), art = arts.find(a => a.id === c.art), realm = realms.find(t => key(t) === r.realm);
     go.disabled = !r.ready;
     out.textContent = r.ready
-      ? `Roll ${r.pool} ${r.pool === 1 ? 'die' : 'dice'} (${art.name} ${art.val}${realm ? ` + ${realm.name} ${realm.val}` : ''}) at difficulty ${r.difficulty}. ${r.glamour ? `Costs ${r.glamour} Glamour.` : 'Costs no Glamour.'}`
+      ? `Roll ${r.pool} ${r.pool === 1 ? 'die' : 'dice'} (${art.name} ${art.val}${realm ? ` + ${realm.name} ${realm.val}` : ''}) at difficulty ${r.difficulty}. ${r.glamour ? `Costs ${r.glamour} Glamour.` : 'Costs no Glamour.'}${r.ask ? ' You lack the main Realm, and the book doesn\u2019t say what it counts as in the pool. Ask your Storyteller (C20 p.232).' : ''}`
       : 'Tap the Realm that covers your target: Actor, Fae, Nature or Prop.';
   };
-  const chips = el('div', { className: 'realm-picks', role: 'group' }, ...realms.map(t => {
-    const b = button(`${t.name} ${t.val}`, () => { const k = key(t); if (c.realms.has(k)) c.realms.delete(k); else c.realms.add(k); b.setAttribute('aria-pressed', String(c.realms.has(k))); show(); });
+  const chips = el('div', { className: 'realm-picks', role: 'group' }, ...every.map(t => {
+    const b = button(t.val ? `${t.name} ${t.val}` : `${t.name}: none`, () => { const k = key(t); if (c.realms.has(k)) c.realms.delete(k); else c.realms.add(k); b.setAttribute('aria-pressed', String(c.realms.has(k))); show(); });
     b.setAttribute('aria-pressed', String(c.realms.has(key(t))));
     return b;
   }));
@@ -262,10 +265,10 @@ function drawCantrip() {
   box.replaceChildren(
     el('div', { className: 'cast-grid' }, field('Art', sel(arts.map(a => [a.id, `${a.name} ${a.val}`]), 'art')), field('Type', sel([['wyrd', 'Wyrd: 1 Glamour'], ['chimerical', 'Chimerical: free']], 'wyrd'))),
     el('p', { className: 'realm-label', textContent: 'Realms used' }), chips,
-    el('div', { className: 'cast-grid' }, field('Realms you lack', num(0, 6, 'missing')), field('Bunk', sel([[0, 'None'], ...[1, 2, 3, 4, 5].map(n => [n, `${n} easier`])], 'bunk')), field('Other modifier', num(-5, 5, 'mod'))),
+    el('div', { className: 'cast-grid' }, field('Realms too low for the target', num(0, 6, 'missing')), field('Bunk', sel([[0, 'None'], ...[1, 2, 3, 4, 5].map(n => [n, `${n} easier`])], 'bunk')), field('Other modifier', num(-5, 5, 'mod'))),
     el('label', { className: 'damage-special' }, tick, ' Uses your kith\'s affinity Realm (1 easier)'),
     out, go,
-    note('Art + your lowest Realm used, difficulty 8 (C20 p.194-196). Scene and Time add no dice and make it 1 harder each. Every Realm you lack costs 1 Glamour (p.232). Your Storyteller rates the bunk.')
+    note('Art + your lowest Realm used, difficulty 8 (C20 p.194-196). Scene and Time add no dice and make it 1 harder each. A Realm you lack, or have too low, costs 1 Glamour (p.232). Your Storyteller rates the bunk.')
   );
   show();
 }
@@ -288,7 +291,7 @@ function humanParts() {
   const col = (n) => n?.closest('.col');
   return {
     numina: { nodes: [col(byId('mortal_adv_0_tbody')), byId('numinaHelper')], hideFor: ['Ordinary', 'True Faith'], used: (st) => Object.entries(st.inputs).some(([k, v]) => /^mortal_adv_0_/.test(k) && v.trim()) || Object.entries(st.dots).some(([k, v]) => /^mortal_adv_0_/.test(k) && v > 0) },
-    rituals: { nodes: [byId('numinaExtra')], hideFor: ['Ordinary', 'True Faith', 'Psychic', ''], used: (st) => ['mortal_cast_attr', 'mortal_affinity', 'mortal_rituals'].some(k => (st.inputs[k] || '').trim()) },
+    rituals: { nodes: [byId('numinaExtra')], hideFor: ['Ordinary', 'True Faith', 'Psychic', ''], used: (st) => ['mortal_cast_attr', 'mortal_affinity', 'mortal_rituals', 'mortal_practice', 'mortal_effects'].some(k => (st.inputs[k] || '').trim()) },
     virtues: { nodes: [col(dotsBox('mortal_adv_2_courage'))], hideFor: ['Sorcerer', 'Psychic'], used: (st) => Object.entries(st.dots).some(([k, v]) => /^mortal_adv_2_/.test(k) && v > 1) },
     humanity: { nodes: [dotsBox('mortal_humanity_dots')?.closest('.pool-box')], hideFor: ['Sorcerer', 'Psychic'], used: (st) => st.dots.mortal_humanity_dots > 0 },
     faith: { nodes: [dotsBox('mortal_faith_dots')?.closest('.pool-box')], hideFor: ['Ordinary', 'Sorcerer', 'Psychic'], used: (st) => st.dots.mortal_faith_dots > 0 }
@@ -368,41 +371,57 @@ function drawNumina(st) {
     const prev = box.dataset;
     const which = pick(known.map((r, i) => [i, `${r.input.value.trim()} ${r.dots}`]), prev.which);
     const cur = known[which.value];
+    const hunters = fromHunters(cur.input.value);
     const { path: name, ability: basis } = pathParts(cur.input.value);
     const isPhen = Boolean(find(PHENOMENA, name)) && !PATHS.some(([x]) => x.toLowerCase() === name.toLowerCase());
     const mind = isPhen && /mind shields/i.test(name);
-    const mode = isPhen ? 'psychic' : 'path';
+    const mode = isPhen || hunters ? 'psychic' : 'path';
     const level = pick(Array.from({ length: Math.min(5, cur.dots) }, (_, i) => [i + 1, `Level ${i + 1}`]), prev.level || cur.dots);
+    const facts = pathFacts(name), aspects = mode === 'path' && facts.spells ? aspectsOf(name) : [];
+    const spell = aspects.length > 0 && (!facts.rituals || prev.cast !== 'ritual'); // a spell counts its Aspects, a ritual has a level
     const out = el('p', { className: 'cast-result' });
     out.setAttribute('aria-live', 'polite');
-    const grid = el('div', { className: 'cast-grid' }, field('Power', which), ...(mind ? [] : [field('Level used', level)]));
+    const kindOf = aspects.length && facts.rituals ? pick([['spell', 'Spell'], ['ritual', 'Ritual']], spell ? 'spell' : 'ritual') : null;
+    kindOf?.addEventListener('change', () => { box.dataset.cast = kindOf.value; drawNumina(api.capture()); });
+    const grid = el('div', { className: 'cast-grid' }, field('Power', which), ...(kindOf ? [field('What you cast', kindOf)] : []), ...(mind || hunters || spell ? [] : [field('Level used', level)]));
     let ability;
     if (mode === 'path') {
       const list = [...document.querySelectorAll('#splat-mortal .dots-container[data-id]')]
         .filter(d => /^mortal_(custom_)?abi_/.test(d.dataset.id) && Number(d.dataset.val) > 0)
         .map(d => [d.dataset.id, `${(d.closest('.trait-row, .trait-flex-row')?.querySelector('.trait-label')?.textContent || d.closest('.trait-row, .trait-flex-row')?.querySelector('.trait-name-input')?.value || 'Ability').trim()} ${d.dataset.val}`]);
-      const own = basis && list.find(([, t]) => t.replace(/ \d+$/, '').toLowerCase() === basis.toLowerCase()); // chosen while making the character
+      const based = basis && findAbility(st, basis), own = based && list.find(([id]) => id === based.id); // chosen while making the character
       ability = pick(own ? [own] : (list.length ? list : [['', 'No Abilities yet']]), own ? own[0] : prev.ability || 'mortal_abi_2_occult');
       grid.append(field('Based on Ability', ability));
     }
+    // the spell counter: names and numbers only. What each level of an Aspect does is in the book.
+    const memo = spellMemo[name] ||= {}, asked = spell ? aspects.map(a => {
+      const s = pick([[0, 'none'], ...Array.from({ length: Math.min(5, cur.dots) }, (_, i) => [i + 1, i + 1])], memo[a] || 0);
+      s.addEventListener('change', () => { memo[a] = Number(s.value); show(); });
+      return field(aspectLabel(a), s);
+    }) : [];
+    const extraIn = (label, k, min, max) => { const n = el('input', { type: 'number', min, max, value: memo[k] || 0 }); n.addEventListener('input', () => { memo[k] = parseInt(n.value, 10) || 0; show(); }); return field(label, n); };
+    const spellGrid = spell ? el('div', { className: 'cast-grid' }, ...asked, extraIn('Extra successes', 'extra', 0, 20), extraIn('Turns saved', 'saved', 0, 4), extraIn('Harder or easier', 'mod', -5, 5)) : null;
+    const count = () => spellCount({ levels: aspects.map(a => memo[a]), extra: memo.extra, saved: memo.saved, modifier: memo.mod });
     const warn = note('', 'helper-warn');
     const roll = () => {
       if (mode === 'psychic') return psychicRoll({ willpower: st.dots.mortal_wp_dots, level: level.value });
       const a = (byId('mortal_cast_attr')?.value || '').trim().slice(0, 3).toLowerCase();
-      return pathRoll({ attribute: st.dots[`mortal_attr_${a}`] || 0, ability: st.dots[ability.value] || 0, level: level.value });
+      const r = pathRoll({ attribute: st.dots[`mortal_attr_${a}`] || 0, ability: st.dots[ability.value] || 0, level: spell ? count().level || 1 : level.value });
+      return spell ? { ...r, difficulty: count().difficulty || r.difficulty } : r;
     };
     const about = () => {
-      const lvl = Number(level.value);
+      const lvl = spell ? count().level || 1 : Number(level.value);
       const first = 'First spend 1 Willpower to use the power. That point adds no success.';
       if (mode === 'psychic') return { first, parts: [['Willpower', st.dots.mortal_wp_dots || 0]], why: `That is the level used (${lvl}) + 3.` };
       const a = (byId('mortal_cast_attr')?.value || '').trim();
       return {
         first,
         parts: [[a || 'Casting Attribute', st.dots[`mortal_attr_${a.slice(0, 3).toLowerCase()}`] || 0], [(ability.selectedOptions[0]?.textContent || 'Ability').replace(/ \d+$/, ''), st.dots[ability.value] || 0]],
-        why: `That is the level used (${lvl}) + 4.`
+        why: spell ? `That is the highest Aspect (${lvl}) + 4${memo.mod || memo.saved ? ', with your changes' : ''}.` : `That is the level used (${lvl}) + 4.`
       };
     };
-    const how = mind ? null : howBox('numina', { ...roll(), ...about(), wound: api.wound(), applyWound: true });
+    const go = button('Set up roll', () => { const r = roll(), n = spell ? count() : null; api.setDice(r.pool, r.difficulty, name, { ...about(), ...(n ? { long: true } : {}), after: (res) => [...(n ? [{ text: res.netSuccesses >= n.needed ? `${n.needed} needed: the spell works.` : (res.isBotch ? 'A botch. The Path\u2019s own page says what goes wrong.' : `${n.needed} needed: the spell fails. It can\u2019t become a weaker one.`) }] : []), afterCost('wp', 1)(res)].filter(Boolean) }); }, 'btn btn-accent btn-sm');
+    const how = mind || hunters ? null : howBox('numina', { ...roll(), ...about(), wound: api.wound(), applyWound: true });
     const show = () => {
       how?.update({ ...roll(), ...about(), wound: api.wound(), applyWound: true });
       const w = [];
@@ -414,24 +433,31 @@ function drawNumina(st) {
       }
       warn.textContent = w.join(' ');
       if (mind) { out.textContent = 'Mind Shields uses its own dice (M20 Sorcerer p.65).'; return; }
+      if (hunters) { out.textContent = `This one is from ${hunters.page}, where each power names its own roll. Read it there, then tap those two traits on the sheet.`; warn.textContent = ''; return; }
+      const n = spell ? count() : null;
+      go.disabled = Boolean(n && !n.level);
+      if (n && !n.level) { out.textContent = 'Set a level for at least one Aspect. The book says what each level does.'; return; }
       const r = roll();
-      out.textContent = `Spend 1 Willpower, then roll ${r.pool}d10 at difficulty ${r.difficulty}.`;
+      out.textContent = `Spend 1 Willpower, then roll ${r.pool}d10 at difficulty ${r.difficulty}.${n ? ` You need ${n.needed} ${n.needed === 1 ? 'success' : 'successes'}. It takes ${n.turns} ${n.turns === 1 ? 'turn' : 'turns'}.` : ''}`;
     };
     which.addEventListener('change', () => { box.dataset.which = which.value; delete box.dataset.level; drawNumina(api.capture()); });
     level.addEventListener('change', () => { box.dataset.level = level.value; show(); });
     ability?.addEventListener('change', () => { box.dataset.ability = ability.value; show(); });
     show();
-    kids.push(grid, out, warn);
-    if (!mind) kids.push(button('Set up roll', () => { const r = roll(); api.setDice(r.pool, r.difficulty, name, { ...about(), after: afterCost('wp', 1) }); }, 'btn btn-accent btn-sm'), how);
-    kids.push(note(mode === 'path'
-      ? 'Casting Attribute + Ability, difficulty level + 4 (M20 Sorcerer p.12). Spells take one turn per level, rituals ten minutes per level.'
+    kids.push(grid, ...(spellGrid ? [spellGrid] : []), out, warn);
+    if (!mind && !hunters) kids.push(go, how);
+    if (!hunters) kids.push(note(mode === 'path'
+      ? `Casting Attribute + Ability, difficulty level + 4 (M20 Sorcerer p.12). ${spell ? 'One success for the spell and one for every level of every Aspect. ' : ''}${facts.note ? `${facts.note} (p.${facts.page})` : 'Spells take one turn per level, rituals ten minutes per level.'}`
       : 'Willpower rating, difficulty level + 3 (M20 Sorcerer p.54). Some Phenomena name their own roll; check the page.'));
   } else {
     kids.push(note('Add a power and give it dots to set up its roll. The list gives names and pages only; what each one does is in the book.'));
   }
   box.replaceChildren(...kids);
   box.open = open;
+  // Hellfire's bought extras, only for somebody with that Path
+  byId('hellfireRow')?.classList.toggle('type-hidden', !(st.inputs.mortal_effects || '').trim() && !numinaRows().some(r => /^hellfire/i.test(r.input.value) && r.dots));
 }
+const spellMemo = {}; // { Path: { Aspect: level } }: what was set last, for this visit
 
 function drawFaith(st) {
   const box = byId('faithHelper');
@@ -681,6 +707,8 @@ export function initExtras(options) {
   api = options;
   document.querySelectorAll('[data-xplog]').forEach(b => b.addEventListener('click', () => openXpLog(b.dataset.xplog)));
   bindCasting();
+  const ways = el('datalist', { id: 'practiceList' }, ...Object.keys(PRACTICE_ABILITIES).map(value => el('option', { value })));
+  document.body.append(ways);
   nameFields();
   const sheet = byId('sheetForm');
   let t = 0;

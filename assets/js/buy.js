@@ -3,9 +3,9 @@
  * Prices come from XP_ESTIMATE in rules.js, so the Guide, the estimate and the shop always agree.
  */
 import { CREATION_LIMITS, POOL_BASES, XP_ESTIMATE } from './rules.js';
-import { rulesKey, humanType, psychicCap } from './human.js';
+import { rulesKey } from './human.js';
 import { computeCreation } from './creation.js';
-import { ruleLimit } from './course.js';
+import { ruleLimit, sphereCap } from './course.js';
 import { follow } from './identity.js';
 
 const MAX_BY_GENERATION = { 7: 6, 6: 7, 5: 8, 4: 9, 3: 10 };
@@ -32,7 +32,6 @@ export function purchases(state, traits) {
     const gen = parseInt(String(inputs.vampire_char_gen || '').match(/\d+/)?.[0], 10) || 13;
     cap = Math.min(cap, gen <= 3 ? 10 : (MAX_BY_GENERATION[gen] || 5));
   }
-  const arete = Number(state.dots?.mage_arete_dots) || 0;
   const caitiff = /caitiff/i.test(inputs.vampire_char_clan || '');
   const out = [];
   traits.forEach(({ id, name, val }) => {
@@ -52,7 +51,7 @@ export function purchases(state, traits) {
       if (group.double?.test(name)) weight = 2;
       if (group.label === 'Virtues') max = 5;
       if (group.label === 'Arete') max = 10;
-      if (group.label === 'Spheres') max = Math.min(cap, arete);
+      if (group.label === 'Spheres') max = Math.min(cap, sphereCap(state));
       const at = (mult) => (val > 0 ? val * mult : rate.new);
       if (group.label === 'Disciplines') prices = caitiff ? [{ label: '', xp: at(6) }] : (val > 0 ? [{ label: 'Clan', xp: at(5) }, { label: 'Other', xp: at(7) }] : null);
       if (group.label === 'Spheres' && val > 0) prices = [{ label: 'Affinity', xp: at(7) }, { label: 'Other', xp: at(8) }];
@@ -83,7 +82,6 @@ export function freebieOffers(state, traits) {
   if (!limits || !now) return { left: 0, offers: [] };
   const left = now.freebies.left;
   const val = (id) => Number(state.dots?.[id]) || 0;
-  const psychic = humanType(state)?.key === 'Psychic';
   const offers = [];
   for (const t of traits) {
     let group, max = 5;
@@ -97,8 +95,7 @@ export function freebieOffers(state, traits) {
       group = g.label;
       if (g.freebieMax) max = g.freebieMax;
       if (group === 'Arete') max = 3;
-      if (group === 'Spheres') max = Math.min(5, val('mage_arete_dots'));
-      if (group === 'Numina' && psychic) max = Math.min(5, psychicCap(val('mortal_wp_dots')));
+      if (group === 'Spheres') max = 5; // ruleLimit() knows Arete, Willpower and what the Storyteller allowed
     }
     const from = val(t.id);
     if (from >= max || ruleLimit(state, t.id, from + 1, t.name, true)) continue;

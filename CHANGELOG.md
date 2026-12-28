@@ -1,5 +1,49 @@
 # Changelog
 
+## 1.29.0
+
+The rules, numbers, names and page references were checked against the books again. Wraith was not: its book was not opened.
+
+- Rules a character breaks are said in one place: what, why and the page. "My Storyteller allows it" or "Agreed with Storyteller" keeps the answer with the character. In the steps a hard limit still stops a dot, with that button beside it; the whole sheet only tells you.
+- Sorcerers:
+  - A practice, "How do you work it?". It puts the Abilities the book lists with it first (M20 p.573 to 586, Book of Secrets p.199 to 204). One Path can be worked another way.
+  - Alchemy, Enchantment, and Summoning, Binding, and Warding have only rituals, so nobody is offered a "stronger spell" there. Weather Control has none, so nobody is asked for them.
+  - Enchantment says it needs an object, and somebody to make it. It never stops you.
+  - Hellfire's Special Effects can be bought, for their dots + 1.
+  - A spell counter in Numina tools: set a level for each Aspect and see the difficulty, successes and turns. Names and numbers only.
+  - Abilities from the Mage book can be added with a tap. Animal Kinship is Animal Ken, and "Alchemy (Esoterica (Alchemy))" is understood.
+  - The Children of Osiris favor Alchemy, which now holds Herbalism (p.18). Chantry, Node, Retainers and Sanctum were missing from the Backgrounds (p.104).
+- Hunters: the Numina of Hunters Hunted II are offered first, with that book in the name where M20 Sorcerer uses the same one.
+- Vampire: paths of Thaumaturgy and Necromancy have their own lines and each book rule (V20 p.160, 212). They no longer count as Disciplines from outside the clan.
+- Mage: Willpower below Arete holds the dice and the Spheres down (p.329). Past difficulty 10 the helper says how many more successes you need (p.536). Batini can't learn Entropy (p.203).
+- Changeling: Realms you lack can be tapped in the cantrip helper. A missing main Realm says "ask your Storyteller", because the book doesn't settle it.
+- Everyday rolls: Werewolf lies have their difficulty, Mage questioning too, and Changeling dodging covers bursts and shotguns.
+- Corrected: the page of the Gift Create Element, and the Essence called Static in one place and Pattern in another.
+- Specialties: one or two words that anyone at the table can say yes or no to, and never the trait's own name. Two examples to tap for every Attribute and Ability. 167 in the samples were vague and have been replaced.
+- Clan weaknesses are one short line and the page. The Dot Scale names nobody who is alive.
+- Dead ends found by stress tests, where "Finish it for me" could not finish: the same Gift twice, too little Renown, a kith's free dot taken off, a Virtue at 0, one Path on two lines, and a True Faith character with no Freebies left. A second dot of True Faith was free by mistake while creating; it now waits for the Storyteller (Hunters Hunted II p.83).
+- The site says what a thing is and where to read it, not how it works in play. That rule is now in the README.
+
+## 1.28.0
+
+- Play stays shut until a character is complete. What is missing is listed, with "Finish it for me" beside it. The whole sheet still has "Play anyway".
+- Finish it for me: gives every step what it still needs, keeps every real choice, and takes out what is not an answer. Undo takes it back. The one die for a vampire's Blood stays the player's to roll.
+- Next on an unfinished step asks: do this step for me, back to it, or skip for now.
+- Answers are checked: "4", "idk?" and "asdf" no longer count as a name, a concept, a ritual, an Affinity, a tool or a power.
+- Picked from lists, with a plain line each, instead of typed into empty boxes:
+  - Sorcerer: society, casting Attribute, Paths, Affinity Path, and a ritual for every dot (M20 Sorcerer p.14, 18 to 48, 80 to 95). The first two and the Affinity follow the society.
+  - Werewolf: level 1 Gifts of every breed, auspice and tribe (W20 p.152 to 200).
+  - Mage: paradigm, practice and tools, with the usual ones of your group first (M20 p.566 to 586).
+  - Changeling: Birthrights and Frailty from the kith, antithesis, Legacies. Vampire: clan weakness from the clan.
+  - Wraith: Arcanoi, Backgrounds, Passions with their feeling, Fetters. Names only: that book was not opened.
+  - Nature, Demeanor, Essence and Court. Name and concept have a Suggest button.
+- Advice has a "Fix these for me" button. It moves starting dots and spends nothing. New advice: four or more powers with one dot each.
+- Freebies come after everything else, and start with up to four purchases worth a look.
+- A bought Path dot brings its ritual. Merits and Flaws wait behind a link and need a name and a cost.
+- Review asks for specialties and the three questions right there.
+- Play: with nothing under Mine yet, it shows what the character is best at.
+- Samples: the witch and Van Helsing have a ritual for every Path dot.
+
 ## 1.27.0
 
 - Making a character asks one question at a time, in each book's order, and starts with the person: "Who were you before you died?" Name and concept come first, and a type you pick there guides every suggestion after it.

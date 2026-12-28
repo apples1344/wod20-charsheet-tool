@@ -9,7 +9,7 @@ const int = (v, lo, hi, dflt) => { const n = Number.parseInt(v, 10); return Numb
 
 
 /** A power's name without what stands in brackets behind it, so a Path keeps its cards when its Ability is chosen. */
-export const powerKey = (name) => String(name || '').trim().toLowerCase().replace(/\s*\([^()]*\)$/, '');
+export const powerKey = (name) => String(name || '').trim().toLowerCase().replace(/\s*\(.*\)$/, '');
 /** A safe copy of a card list from a file or storage. */
 export function cleanCards(raw, splat) {
   if (!Array.isArray(raw)) return [];

@@ -3,8 +3,11 @@
  * Checked against V20 p.79-86, W20 p.111-117, M20 p.250-258, C20 p.141-149, Hunters Hunted II p.35-40 and
  * M20 Sorcerer p.12, 54, 103-105. Rules are in this project's own words. Wraith: not checked, the book was not opened.
  */
-import { humanType, psychicCap, faithDots } from './human.js';
+import { humanType, psychicCap, faithDots, PATHS, PHENOMENA } from './human.js';
 import { CLAN_DISCIPLINES, clanOf } from './lists.js';
+import { sensible } from './sense.js';
+import { fellowshipOf } from './starters.js';
+import { abilityKey, agreements, suits, practiceOf, practices, pathFacts, effectsIn, NEEDS_AREA, bloodPath, readPaths, pathProblems, PATH_PAGE } from './paths.js';
 
 const val = (st, id) => Number(st.dots?.[id]) || 0;
 const text = (st, key) => String(st.inputs?.[`${st.splat}_${key}`] || '').trim();
@@ -58,6 +61,9 @@ export function affinityOf(st) {
   const who = `${text(st, 'char_affiliation')} ${text(st, 'char_sect')}`;
   return AFFINITY.find(([re]) => re.test(who))?.[1] || null;
 }
+/** The highest a Sphere can stand: Arete, and Willpower when that is lower (M20 p.329). */
+export const sphereCap = (st) => { const a = Math.max(1, val(st, 'mage_arete_dots')), w = val(st, 'mage_wp_dots'); return w ? Math.min(a, w) : a; };
+export const isBatini = (st) => st.splat === 'mage' && /batin/i.test(`${text(st, 'char_affiliation')} ${text(st, 'char_sect')}`);
 const TECHNOCRACY = /iteration|new world|progenitor|syndicate|void|technocra/i;
 
 /* ---------- what a clan or kith does to Attributes ---------- */
@@ -77,9 +83,9 @@ export const noLooks = (st) => st.splat === 'vampire' && /nosferatu|samedi/i.tes
 /* ---------- the steps ---------- */
 
 const plain = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
-/** A Path carries the Ability it is based on in brackets: "Fortune (Occult)". It is part of the name, so files, links and paper keep it. */
+/** A Path carries the Ability it is based on in brackets: "Fortune (Occult)", or "Alchemy (Esoterica (Alchemy))". It is part of the name, so files, links and paper keep it. */
 export function pathParts(name) {
-  const m = String(name || '').match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+  const m = String(name || '').match(/^([^()]*?)\s*\((.+)\)\s*$/);
   return { path: (m ? m[1] : String(name || '')).trim(), ability: m ? m[2].trim() : '' };
 }
 /** Every Ability with dots: [{ name, dots }], best first. */
@@ -88,26 +94,42 @@ export const abilitiesOf = (st) => Object.keys(st.dots).filter(k => /_(custom_)?
   .filter(a => a.name).sort((a, b) => b.dots - a.dots || a.name.localeCompare(b.name));
 /** The Abilities people usually work magic with, for the top of a list. Any other can be chosen too. */
 export const MAGIC_ABILITIES = ['Occult', 'Academics', 'Science', 'Medicine', 'Crafts', 'Expression', 'Technology', 'Computer', 'Awareness', 'Performance'];
-const ratingOf = (st, ability) => abilitiesOf(st).find(a => plain(a.name) === plain(ability))?.dots || 0;
+const hedge = (st) => named(st, 'mortal_adv_0_').map(r => ({ ...r, ...pathParts(r.name) }));
+/** Path dots that bring a ritual. Weather Control has none, so its dots don't ask for one (M20 Sorcerer p.50). */
+export const ritualDots = (st) => hedge(st).filter(r => pathFacts(r.path).rituals).reduce((s, r) => s + r.dots, 0);
+/** The Ability a Path names, whatever the book calls it: the exact name first, then the same trait under another. */
+export const findAbility = (st, ability) => { const all = abilitiesOf(st); return all.find(a => plain(a.name) === plain(ability)) || (ability ? all.find(a => abilityKey(a.name) === abilityKey(ability)) : undefined); };
+const ratingOf = (st, ability) => findAbility(st, ability)?.dots || 0;
 
 const psychic = (st) => humanType(st)?.key === 'Psychic';
 const sorcerer = (st) => humanType(st)?.key === 'Sorcerer';
 const sum = (st, re) => Object.keys(st.dots).filter(k => re.test(k)).reduce((s, k) => s + val(st, k), 0);
-export const instruments = (st) => text(st, 'focus_instruments').split(/[,;\n]+/).filter(s => s.trim()).length;
-export const rituals = (st) => String(st.inputs?.mortal_rituals || '').split(/[;\n]+|\),\s*/).filter(s => s.trim()).length;
+/** The tools written down, each once. */
+export const instrumentList = (st) => [...new Map(text(st, 'focus_instruments').split(/[,;\n]+/).map(s => s.trim()).filter(Boolean).map(s => [s.toLowerCase(), s])).values()];
+/** Rituals as written: "Healing Slumber (Healing 1)" on each line. Older sheets may have only a name. */
+export const ritualList = (st) => String(st.inputs?.mortal_rituals || '').replace(/\),\s*/g, ')\n').split(/[;\n]+/).map(s => s.trim()).filter(Boolean).map(line => {
+  const m = line.match(/^(.*?)\s*\((.+?)\s+(\d)\)$/);
+  return m ? { line, name: m[1], path: m[2], level: Number(m[3]) } : { line, name: line, path: '', level: 0 };
+});
+export const rituals = (st) => ritualList(st).length;
+/** On paper a list on one line saves a page; names without a Path need a line of their own to stay apart. */
+export const joinRituals = (lines) => lines.join(lines.every(l => /\)$/.test(l)) ? ', ' : '\n');
+export const ritualLine = (name, path, level) => `${name} (${path} ${level})`;
 
 const BACKGROUND_RULE = 'What your character has: money, friends, followers. One can take all the dots.';
 
 /** What each book's first step asks for besides the choices the rules need. Blank ones are named, never required. */
 const FIRST_STEP = {
-  mortal: [['char_concept', 'Concept'], ['char_nature', 'Nature'], ['char_demeanor', 'Demeanor']], vampire: [['char_concept', 'Concept'], ['char_nature', 'Nature'], ['char_demeanor', 'Demeanor']],
-  werewolf: [['char_concept', 'Concept']], mage: [['char_concept', 'Concept'], ['char_nature', 'Nature'], ['char_demeanor', 'Demeanor'], ['char_essence', 'Essence']],
-  changeling: [['char_court', 'Court'], ['char_legacies', 'Legacies']], wraith: [['char_nature', 'Nature'], ['char_demeanor', 'Demeanor']]
+  mortal: [['char_nature', 'Nature'], ['char_demeanor', 'Demeanor'], ['char_concept', 'Concept']], vampire: [['char_nature', 'Nature'], ['char_demeanor', 'Demeanor'], ['char_concept', 'Concept']],
+  werewolf: [['char_concept', 'Concept']], mage: [['char_nature', 'Nature'], ['char_demeanor', 'Demeanor'], ['char_essence', 'Essence'], ['char_concept', 'Concept']],
+  changeling: [['char_court', 'Court'], ['char_legacies', 'Legacies']], wraith: [['char_nature', 'Nature'], ['char_demeanor', 'Demeanor'], ['char_life', 'Life'], ['char_death', 'Death']]
 };
-export function stillBlank(st) {
-  const ask = [...FIRST_STEP[st.splat], ...(psychic(st) || sorcerer(st) ? [['char_affiliation', 'Affiliation']] : []), ...(st.splat === 'vampire' ? [['weakness_box', 'clan weakness']] : [])];
-  return ask.filter(([k]) => !text(st, k)).map(([, label]) => label);
+/** What the first step still needs: [{ key, label, blank }]. An answer that is not one ("idk") counts as missing. */
+export function personGaps(st) {
+  const ask = [['char_name', 'Name'], ...FIRST_STEP[st.splat]];
+  return ask.filter(([k]) => !sensible(text(st, k), k === 'char_name' ? 2 : 3)).map(([key, label]) => ({ key, label, blank: !text(st, key) }));
 }
+export const stillBlank = (st) => (st.splat === 'vampire' && !text(st, 'weakness_box') ? ['clan weakness'] : []);
 export const whoRule = (st) => (psychic(st) || sorcerer(st) ? 'This kind of human has no Virtues or Humanity. The book gives Willpower 5 instead (M20 Sorcerer p.104). For a hunter with a small gift, choose Ordinary and buy Numina with Freebies (Hunters Hunted II p.35).'
   : (/metis/i.test(text(st, 'char_breed')) ? 'A metis always has a deformity. Choose one with your Storyteller and write it under Flaws or in your notes (W20 p.74).' : ''));
 
@@ -131,7 +153,7 @@ export function course(st) {
     ];
     if (sorcerer(st)) return [
       backgrounds(),
-      { key: 'powers', label: 'Paths', groups: ['Numina'], rule: 'Each Path is based on one of your Abilities, the one you work it with, and can\'t go above it. Every Path dot also gives you one ritual, no higher than that Path. Take each lower level first (M20 Sorcerer p.12, 104).' }
+      { key: 'powers', label: 'Paths', groups: ['Numina'], rule: `A few short questions. A Path is a kind of magic, and one or two strong ones beat five weak ones (M20 Sorcerer p.12, 104).${/fenian/i.test(text(st, 'char_affiliation')) ? ' For a Fenian, Paths outside the family cost more XP later (p.85).' : ''}` }
     ];
     return [backgrounds(), virtues(st, 'Hunters Hunted II p.40')];
   }
@@ -158,19 +180,19 @@ export function course(st) {
     const aff = affinityOf(st), arete = Math.max(1, val(st, 'mage_arete_dots'));
     return [
       backgrounds('What your character has: money, allies, a strong Avatar. Your Avatar rating is also your starting Quintessence (M20 p.257).'),
-      { key: 'focus', label: 'Focus', groups: ['Focus'], rule: 'How your mage does magic. You need a belief, a way of working and at least seven tools (M20 p.256).' },
-      { key: 'powers', label: 'Spheres', groups: ['Spheres', 'Arete'], stepper: { id: 'mage_arete_dots', name: 'Arete', min: 1, max: 3 }, rule: `Choose Arete first: no Sphere goes above it, so yours stop at ${arete}. The first dot of Arete is free, the rest cost Freebies, and a new mage stops at 3.${Array.isArray(aff) ? ` Put your first Sphere dot in ${list(aff.map(cap), 'or')}, your group's Affinity.` : ' Your first Sphere dot is your Affinity.'} (M20 p.257)` }
+      { key: 'focus', label: 'Focus', groups: ['Focus'], rule: 'Three questions, and no wrong answers. What your group usually picks comes first (M20 p.256).' },
+      { key: 'powers', label: 'Spheres', groups: ['Spheres', 'Arete'], stepper: { id: 'mage_arete_dots', name: 'Arete', min: 1, max: 3 }, rule: `Choose Arete first: no Sphere goes above it, so yours stop at ${arete}. The first dot of Arete is free, the rest cost Freebies, and a new mage stops at 3.${Array.isArray(aff) ? ` Put your first Sphere dot in ${list(aff.map(cap), 'or')}, your group's Affinity.` : ' Your first Sphere dot is your Affinity.'}${isBatini(st) ? ' Batini never learn Entropy (p.203).' : ''} (M20 p.257)` }
     ];
   }
   if (st.splat === 'changeling') return [
     backgrounds('What your character has: money, friends, a place of their own. A noble needs the Title Background (C20 p.142).'),
     { key: 'powers', label: 'Arts and Realms', groups: ['Arts', 'Realms'], rule: 'An Art is what your magic does. A Realm is who or what it works on, so take the ones you want to affect (C20 p.143).' },
-    { key: 'birthright', label: 'Birthright', groups: ['Birthright'], rule: 'Write what your kith can do and its weakness, from its page in C20 p.88 to 113. Your antithesis is the dull thing that hurts your fae side most. A Threshold, your favorite way to gather Glamour, can wait (C20 p.145).' }
+    { key: 'birthright', label: 'Birthright', groups: ['Birthright'], rule: 'Your kith decides most of this. The rest is yours to choose (C20 p.145).' }
   ];
   return [
     backgrounds(),
     { key: 'powers', label: 'Arcanoi', groups: ['Arcanoi'], rule: 'Your ghostly powers. Check the limits in your book.' },
-    { key: 'passions', label: 'Passions', groups: ['Passions', 'Fetters'], rule: 'What still ties you to the living. Write "Fetter" in front of a Fetter so it is counted as one.' }
+    { key: 'passions', label: 'Passions', groups: ['Passions', 'Fetters'], rule: 'Two kinds of ties: what you still want, and what you can\'t let go of. Check the limits in your book.' }
   ];
 }
 function virtues(st, page) {
@@ -195,12 +217,19 @@ export function limitsAt(st, limits) {
 
 /* ---------- advice, which is never a rule ---------- */
 
+/** Paths, powers of the mind or Arcanoi spread so thin that none of them does much. */
+export function scattered(st) {
+  const part = { mortal: 'mortal_adv_0_', wraith: 'wraith_adv_1_' }[st.splat], r = part ? named(st, part) : [];
+  return r.length >= 4 && r.filter(x => x.dots >= 2).length < 2 ? r : [];
+}
 /** What an experienced Storyteller would point out, most important first. Nothing here is required. */
 export function advice(st, c) {
   const sp = st.splat, out = [], at = (k) => val(st, `${sp}_attr_${k}`);
   const abi = (...n) => Math.max(0, ...n.map(x => ratingOf(st, x)));
   const wp = val(st, `${sp}_wp_dots`), app = val(st, `${sp}_attr_app`);
   if (!c.attributes.started || !c.abilities.started) return out;
+  const thin = scattered(st);
+  if (thin.length) out.push(`You have ${thin.length} powers and none of them is strong. One or two good ones work better at the table.`);
   if (sp === 'werewolf' && val(st, 'werewolf_rage_dots') > wp && wp) out.push('Your Rage is above your Willpower. Until they match, you lose dice when you deal with people (W20 p.146). Willpower costs 1 a dot.');
   if (wp && wp < 4) out.push(`Willpower ${wp} runs out fast, and it is what saves a bad roll. It costs only 1 Freebie a dot.`);
   if (sp === 'mage' && val(st, 'mage_arete_dots') < 2) out.push('With Arete 1 you roll a single die for magic. Many players buy a second dot.');
@@ -211,7 +240,7 @@ export function advice(st, c) {
   const fights = abi('Brawl', 'Melee', 'Firearms', 'Martial Arts'), hides = abi('Stealth'), talks = abi('Subterfuge', 'Expression', 'Empathy', 'Leadership', 'Intimidation', 'Etiquette', 'Persuasion', 'Streetwise');
   if (fights < 2 && hides < 2) out.push('When things turn violent you can neither fight nor hide. Two dots in one of them gives you a way out.');
   if (abi('Alertness', 'Awareness') < 1) out.push('With no Alertness, trouble will find you first.');
-  if (at('dex') + abi('Athletics') < 4) out.push('You are easy to hit: dodging uses Dexterity and Athletics.');
+  if (at('dex') + abi('Athletics') < 3) out.push('You are easy to hit: dodging uses Dexterity and Athletics.');
   if (talks < 2 && app < 3) out.push('You have little to work with when a scene is about talking.');
   if (at('sta') < 2) out.push('With Stamina 1, one good hit can end the fight for you.');
   return out.slice(0, 3);
@@ -219,52 +248,145 @@ export function advice(st, c) {
 
 /* ---------- what is still wrong, by step ---------- */
 
-/** { stepKey: [sentence] }: rules a sheet breaks that no count of dots shows. */
-export function courseGaps(st, c) {
-  const out = {}, say = (key, s) => { (out[key] ||= []).push(s); };
-  const over = (label) => c.traits.find(t => t.label === label)?.over || 0;
+const samePath = (a, b) => plain(a) === plain(b);
+/** What a Sorcerer has not answered yet, in the order the step asks. */
+function sorcererGaps(st, paths, dots) {
+  const out = [], who = fellowshipOf(text(st, 'char_affiliation')), cast = text(st, 'cast_attr'), best = text(st, 'affinity');
+  if (!sensible(text(st, 'char_affiliation'))) out.push('Say who taught you.');
+  if (!val(st, `mortal_attr_${cast.slice(0, 3).toLowerCase()}`)) out.push('Choose what you cast with.');
+  if (!sensible(practices(text(st, 'practice')).all)) out.push('Say how you work your magic.');
+  const open = paths.filter(r => r.name && !pathParts(r.name).ability).map(r => r.name);
+  if (open.length) out.push(`Choose the Ability for ${list(open)}.`);
+  if (!dots) return out;
+  const mine = paths.map(r => pathParts(r.name).path);
+  if (!(who && !mine.some(m => who[3].includes(m)) ? who[3] : mine.filter(m => !who || who[3].includes(m))).some(p => samePath(p, best))) out.push('Choose the Path that comes easiest.');
+  const all = ritualList(st), good = all.filter(r => sensible(r.name)), need = ritualDots(st);
+  if (good.length < need) out.push(`${need - good.length} more ${need - good.length === 1 ? 'ritual' : 'rituals'} to choose.`);
+  if (good.length < all.length && good.length >= need) out.push(`\u201c${all.find(r => !sensible(r.name)).name}\u201d is not a ritual.`);
+  if (new Set(good.map(r => r.line.toLowerCase())).size < good.length) out.push('One ritual is there twice.');
+  return out;
+}
+
+/* ---------- rules a sheet breaks, which a Storyteller may allow ---------- */
+
+const SORC = 'M20 Sorcerer';
+/**
+ * [{ step, key, text, page, stops, start, agreed }]. `stops`: a rule of the book, so the step counts as open until it is
+ * fixed or allowed; the others are only worth knowing. `start`: holds for a new character, not for one who has grown.
+ */
+export function warnings(st, c) {
+  const out = [], yes = agreements(st);
+  const add = (step, key, words, page, { stops = true, start = false } = {}) => out.push({ step, key, text: words, page, stops, start, agreed: yes.has(key) });
+  const over = (label) => c?.traits.find(t => t.label === label)?.over || 0;
+  const type = humanType(st)?.key;
   if (st.splat === 'vampire') {
-    const own = CLAN_DISCIPLINES[clanOf(st)];
-    const others = own ? named(st, 'vampire_adv_0_').filter(r => r.name && !own.includes(r.name)) : [];
-    if (others.reduce((s, r) => s + r.dots, 0) > over('Disciplines')) say('disciplines', `${others[0].name} is not one of your clan's three. Lower it for now: Freebies can buy it later.`);
+    const own = CLAN_DISCIPLINES[clanOf(st)], rows = named(st, 'vampire_adv_0_').filter(r => sensible(r.name));
+    const others = own ? rows.filter(r => !own.some(d => plain(r.name).startsWith(plain(d))) && !bloodPath(r.name)) : [];
+    if (others.reduce((s, r) => s + r.dots, 0) > over('Disciplines')) add('disciplines', `clan:${plain(others[0].name)}`, `${others[0].name} is not one of your clan's three. Freebies can buy it later.`, 'V20 p.85', { start: true });
+    const stray = rows.find(r => bloodPath(r.name));
+    if (stray) add('disciplines', `row:${plain(stray.name)}`, `${stray.name} is a path of ${bloodPath(stray.name)}, not a Discipline. Give ${bloodPath(stray.name)} the dots and write the path under Blood magic paths.`, PATH_PAGE[bloodPath(stray.name)]);
+    const paths = readPaths(text(st, 'paths'));
+    for (const d of ['Thaumaturgy', 'Necromancy']) {
+      const dots = Math.max(0, ...rows.filter(r => plain(r.name).startsWith(plain(d))).map(r => r.dots));
+      if (dots) for (const p of pathProblems(paths, d, dots)) add('disciplines', p.key, p.text, PATH_PAGE[d]);
+    }
   }
   if (st.splat === 'werewolf') {
     const t = tribeRules(st), has = named(st, 'werewolf_adv_0_');
     const bad = t && has.find(r => t.never.some(n => r.name.toLowerCase().startsWith(n.toLowerCase())));
-    if (bad) say('backgrounds', `${t.who} can't take ${bad.name}.`);
-    if (t?.needs && (has.find(r => /^pure breed/i.test(r.name))?.dots || 0) < t.needs[1]) say('backgrounds', `${t.who} need Pure Breed at 3 or more.`);
+    if (bad) add('backgrounds', `tribe:${plain(bad.name)}`, `${t.who} can't take ${bad.name}.`, 'W20 p.113', { start: true });
+    if (t?.needs && (has.find(r => /^pure breed/i.test(r.name))?.dots || 0) < t.needs[1]) add('backgrounds', 'tribe:needs', `${t.who} need Pure Breed at 3 or more.`, 'W20 p.113', { start: true });
+  }
+  if (st.splat === 'mage') {
+    const aff = affinityOf(st), top = sphereCap(st), arete = Math.max(1, val(st, 'mage_arete_dots'));
+    if (Array.isArray(aff) && sum(st, /^mage_adv_0_/) && !aff.some(s => val(st, `mage_adv_0_${s}`))) add('powers', 'affinity', `You need at least one dot in ${list(aff.map(cap), 'or')}, your group's Affinity.`, 'M20 p.257', { start: true });
+    for (const k of Object.keys(st.dots).filter(x => x.startsWith('mage_adv_0_') && val(st, x) > top)) { const s = cap(k.replace('mage_adv_0_', '')); add('powers', `sphere:${plain(s)}`, `${s} is above your ${top < arete ? 'Willpower' : 'Arete'}.`, 'M20 p.329'); }
+    if (isBatini(st) && val(st, 'mage_adv_0_entropy')) add('powers', 'batini', 'Batini never learn Entropy.', 'M20 p.203');
+  }
+  if (type === 'Psychic') {
+    const top = psychicCap(val(st, 'mortal_wp_dots'));
+    for (const r of named(st, 'mortal_adv_0_').filter(x => x.dots > top)) add('powers', `cap:${plain(r.name)}`, `${r.name || 'A power'} is above half your Willpower.`, `${SORC} p.54`);
+  }
+  if (type === 'Psychic' || type === 'Sorcerer') {
+    const other = (type === 'Psychic' ? PATHS : PHENOMENA).map(([n]) => plain(n));
+    if (hedge(st).some(r => other.includes(plain(r.path)))) add('powers', 'mixed', 'A new character takes Paths or psychic powers, not both. The other kind can come later, with XP.', `${SORC} p.104`, { start: true });
+  }
+  if (type === 'Sorcerer') {
+    const paths = hedge(st).filter(r => r.path), who = fellowshipOf(text(st, 'char_affiliation')), cast = text(st, 'cast_attr');
+    if (who && cast && !who[2].includes(cast)) add('powers', 'cast', `${who[0]} cast with ${list(who[2], 'or')}.`, `${SORC} p.${who[1]}`);
+    for (const r of paths) {
+      if (r.ability && r.dots > ratingOf(st, r.ability)) add('powers', `cap:${plain(r.path)}`, `${r.path} is above your ${r.ability}.`, `${SORC} p.12`);
+      const how = practiceOf(text(st, 'practice'), r.path);
+      if (r.ability && how && suits(how, r.ability) === false) add('powers', `practice:${plain(r.path)}`, `The book doesn't list ${r.ability} with ${how}, the way you work ${r.path}. Ask your Storyteller, or choose another Ability.`, `${SORC} p.12`, { stops: false });
+    }
+    const good = ritualList(st).filter(r => sensible(r.name)), levels = new Set(good.map(r => r.level));
+    const high = good.find(r => r.path && r.level > (paths.find(p => samePath(p.path, r.path))?.dots || 0));
+    if (high) add('powers', `ritual:${plain(high.name)}`, `${high.name} is above your ${high.path}.`, `${SORC} p.104`);
+    const gap = good.every(r => r.path) && good.find(r => r.level > 1 && !levels.has(r.level - 1));
+    if (gap) add('powers', 'ladder', `${gap.name} is level ${gap.level}: take a level ${gap.level - 1} ritual first.`, `${SORC} p.104`);
+    if (paths.some(p => samePath(p.path, 'Enchantment')) && !['Crafts', 'Technology', 'Hypertech'].some(a => ratingOf(st, a))) add('powers', 'enchant', 'Enchantment works on an object, and somebody has to make it. You have no Crafts, Technology or Hypertech. A rare or very old object can serve too.', `${SORC} p.26-27`, { stops: false });
+    if (paths.some(p => samePath(p.path, 'Weather Control'))) add('powers', 'weather', 'Weather Control has no rituals, yet each Path dot gives you one. The book doesn\u2019t say what happens then: ask your Storyteller if you may take one from another Path.', `${SORC} p.50, 104`, { stops: false });
+    const effects = effectsIn(text(st, 'effects')), fire = paths.find(p => samePath(p.path, 'Hellfire'))?.dots || 0;
+    if (effects.length && !fire) add('powers', 'effects', 'Special Effects belong to the Path of Hellfire, and you don\u2019t have it.', `${SORC} p.34`, { stops: false });
+    const wide = fire && fire < 3 && effects.find(([n]) => NEEDS_AREA.includes(n));
+    if (wide) add('powers', 'area', `${wide[0]} needs an Area of 3, so it won't work until Hellfire is at 3.`, `${SORC} p.34`, { stops: false });
+  }
+  return out;
+}
+/** Those that hold for this sheet now: a grown character is past the rules of creation. */
+export const liveWarnings = (st, c) => warnings(st, c).filter(w => !(w.start && c?.xp?.beyond));
+
+/** { stepKey: [sentence] }: rules a sheet breaks that no count of dots shows. */
+export function courseGaps(st, c) {
+  const out = {}, say = (key, s) => { (out[key] ||= []).push(s); };
+  for (const w of warnings(st, c)) if (w.stops && !w.agreed) say(w.step, `${w.text} (${w.page})`);
+  const people = personGaps(st);
+  if (people.length) { const blank = people.filter(p => p.blank).map(p => p.label), odd = people.filter(p => !p.blank).map(p => p.label); say('concept', [blank.length ? `Still needs: ${list(blank)}.` : '', odd.length ? `${list(odd)}: write a real answer, or press Suggest.` : ''].filter(Boolean).join(' ')); }
+  if (st.splat === 'vampire') {
+    if (clanOf(st) && !sensible(text(st, 'weakness_box'))) say('blood', 'Your clan weakness is missing.');
+    else if (/\(choose which\)/.test(text(st, 'weakness_box'))) say('blood', 'Your clan weakness needs a choice.');
+    const paths = readPaths(text(st, 'paths')), magic = named(st, 'vampire_adv_0_').filter(r => /^(thaumaturgy|necromancy)/i.test(r.name) && !pathParts(r.name).ability);
+    const open = magic.find(r => !paths.some(p => plain(r.name).startsWith(plain(p.of))));
+    if (open) say('disciplines', `Choose your first path of ${pathParts(open.name).path}.`);
+  }
+  if (st.splat === 'werewolf') {
+    const gifts = named(st, 'werewolf_adv_1_').filter(r => sensible(r.name)).map(r => r.name.toLowerCase());
+    if (new Set(gifts).size < gifts.length) say('powers', 'One Gift is there twice.');
     const a = auspiceOf(st), total = RENOWN_IDS.reduce((s, id) => s + val(st, id), 0);
     if (!a) say('renown', 'Choose your auspice in Who first.');
     else if (total < 3) say('renown', `${3 - total} more to place.`);
   }
   if (st.splat === 'mage') {
-    const aff = affinityOf(st);
-    if (Array.isArray(aff) && sum(st, /^mage_adv_0_/) && !aff.some(s => val(st, `mage_adv_0_${s}`))) say('powers', `You need at least one dot in ${list(aff.map(cap), 'or')}.`);
-    if (c.highSphere) say('powers', `${c.highSphere} is above your Arete.`);
-    const n = instruments(st), miss = [!text(st, 'focus_paradigm') && 'a paradigm', !text(st, 'focus_practice') && 'a practice', n < 7 && (n ? `${7 - n} more ${n === 6 ? 'instrument' : 'instruments'}, with commas between them` : 'seven instruments, with commas between them')].filter(Boolean);
-    if (miss.length) say('focus', `Write ${list(miss)}.`);
+    const n = instrumentList(st).filter(i => sensible(i, 2)).length, miss = [!sensible(text(st, 'focus_paradigm')) && 'a belief', !sensible(text(st, 'focus_practice')) && 'a practice', n < 7 && (n ? `${7 - n} more ${n === 6 ? 'tool' : 'tools'}` : 'seven tools')].filter(Boolean);
+    if (miss.length) say('focus', `Choose ${list(miss)}.`);
   }
   if (st.splat === 'changeling') {
-    const miss = [!text(st, 'birthright_box') && 'your Birthright and Frailty', !text(st, 'antithesis') && 'an antithesis'].filter(Boolean);
-    if (miss.length) say('birthright', `Write ${list(miss)}.`);
+    const miss = [!sensible(text(st, 'birthright_box')) && 'your Birthright and Frailty', /\(choose your animal\)/.test(text(st, 'birthright_box')) && 'your animal', !sensible(text(st, 'antithesis')) && 'your antithesis'].filter(Boolean);
+    if (miss.length) say('birthright', `Still needs ${list(miss)}.`);
   }
   if (humanType(st)?.key === 'True Faith' && !faithDots(st)) say('freebies', 'You have no True Faith yet: the first dot costs 7.');
-  if (psychic(st)) {
-    const top = psychicCap(val(st, 'mortal_wp_dots')), high = named(st, 'mortal_adv_0_').find(r => r.dots > top);
-    if (high) say('powers', `${high.name || 'A power'} is above half your Willpower.`);
-  }
   if (sorcerer(st)) {
     const paths = named(st, 'mortal_adv_0_'), dots = paths.reduce((s, r) => s + r.dots, 0);
-    const open = paths.filter(r => r.name && !pathParts(r.name).ability).map(r => r.name);
-    if (open.length) say('powers', `Choose the Ability for ${list(open)}.`);
-    for (const r of paths) { const { path, ability } = pathParts(r.name); if (ability && r.dots > ratingOf(st, ability)) say('powers', `${path} is above your ${ability}.`); }
-    const basics = [!text(st, 'cast_attr') && 'casting Attribute', !text(st, 'affinity') && 'Affinity Path'].filter(Boolean);
-    if (basics.length) say('powers', `Write your ${list(basics)}.`);
-    if (dots && rituals(st) < dots) say('powers', `Rituals: ${rituals(st)} of ${dots} written, one on each line.`);
+    for (const t of sorcererGaps(st, paths, dots)) say('powers', t);
   }
   for (const [key, prefix] of Object.entries({ vampire: { disciplines: 'adv_0_', backgrounds: 'adv_1_' }, werewolf: { backgrounds: 'adv_0_', powers: 'adv_1_' }, mage: { backgrounds: 'adv_1_' }, changeling: { backgrounds: 'adv_0_', powers: 'adv_1_' }, mortal: { backgrounds: 'adv_1_', powers: 'adv_0_' }, wraith: { backgrounds: 'adv_0_', powers: 'adv_1_', passions: 'adv_2_' } }[st.splat] || {})) {
     if (named(st, `${st.splat}_${prefix}`).some(r => !r.name)) say(key, 'One row has dots but no name.');
+    const odd = named(st, `${st.splat}_${prefix}`).find(r => r.name && !sensible(r.name));
+    if (odd) say(key, `\u201c${odd.name}\u201d is not a real name for it. Take it off, or choose from the list.`);
   }
+  const [power, step] = { mortal: ['mortal_adv_0_', 'powers'], vampire: ['vampire_adv_0_', 'disciplines'], changeling: ['changeling_adv_1_', 'powers'], wraith: ['wraith_adv_1_', 'powers'] }[st.splat] || [];
+  if (power) { const names = named(st, power).filter(r => r.name).map(r => plain(st.splat === 'mortal' ? pathParts(r.name).path : r.name)), twice = named(st, power).find(r => r.name && names.filter(n => n === plain(st.splat === 'mortal' ? pathParts(r.name).path : r.name)).length > 1); if (twice) say(step, `${st.splat === 'mortal' ? pathParts(twice.name).path : twice.name} is there twice.`); }
+  if (['vampire', 'mortal'].includes(st.splat) && !psychic(st) && !sorcerer(st)) {
+    const v = Object.keys(st.dots).filter(k => k.startsWith(`${st.splat}_adv_2_`));
+    if (v.some(k => val(st, k)) && v.some(k => !val(st, k))) say('virtues', 'Every Virtue has at least 1 dot.');
+  }
+  const loose = Object.keys(st.inputs || {}).filter(k => new RegExp(`^${st.splat}_(merit|flaw)_\\d+_cost$`).test(k) && String(st.inputs[k]).trim() && !sensible(st.inputs[k.replace(/_cost$/, '_name')]));
+  const unreal = Object.keys(st.inputs || {}).some(k => new RegExp(`^${st.splat}_(merit|flaw)_\\d+_name$`).test(k) && String(st.inputs[k]).trim() && !sensible(st.inputs[k]));
+  if (loose.length || unreal) say('freebies', 'A Merit or Flaw has no real name.');
+  const priced = Object.keys(st.inputs || {}).find(k => new RegExp(`^${st.splat}_(merit|flaw)_\\d+_name$`).test(k) && sensible(st.inputs[k]) && !(Number.parseInt(st.inputs[k.replace(/_name$/, '_cost')], 10) >= 1));
+  if (priced) say('freebies', `${st.inputs[priced].trim()} has no cost yet. The book gives one from 1 to 7.`);
+  const nameless = Object.keys(st.dots).find(k => k.startsWith(`${st.splat}_custom_abi_`) && val(st, k) > 0 && !sensible(st.inputs?.[k.replace(/_dots$/, '_name')]));
+  if (nameless) say('abilities', 'An Ability you added has no real name.');
   return out;
 }
 
@@ -273,31 +395,35 @@ export function courseGaps(st, c) {
  * `paying`: Freebies are being spent, which lifts the limits that only hold for starting dots.
  */
 export function ruleLimit(st, id, want, name = '', paying = false) {
-  const from = val(st, id), stop = (max, note) => (want > max ? { to: Math.max(from, max), note } : null);
+  const from = val(st, id), yes = agreements(st);
+  // `key`: a rule the Storyteller may allow, the same as in warnings()
+  const stop = (max, note, key = '') => (want > max && !yes.has(key) ? { to: Math.max(from, max), note, key } : null);
   if (want <= from) return null;
   if (id === 'vampire_attr_app' && noLooks(st)) return stop(0, `${text(st, 'char_clan')} have no Appearance (V20 p.84).`);
   if (id.startsWith('vampire_adv_0_') && !paying) {
     const own = CLAN_DISCIPLINES[clanOf(st)];
-    if (own && name.trim() && !own.some(d => name.trim().toLowerCase().startsWith(d.toLowerCase()))) return stop(0, `Starting dots go in ${list(own, 'or')}. You can buy others in the Freebies step.`);
+    if (own && name.trim() && !own.some(d => name.trim().toLowerCase().startsWith(d.toLowerCase()))) return stop(0, `Starting dots go in ${list(own, 'or')} (V20 p.85). You can buy others in the Freebies step.`, `clan:${plain(name)}`);
   }
   if (id.startsWith('werewolf_adv_0_')) {
     const t = tribeRules(st);
-    if (t?.never.some(n => name.trim().toLowerCase().startsWith(n.toLowerCase()))) return stop(0, `${t.who} can't take this one (W20 p.113).`);
+    if (t?.never.some(n => name.trim().toLowerCase().startsWith(n.toLowerCase()))) return stop(0, `${t.who} can't take this one (W20 p.113).`, `tribe:${plain(name)}`);
   }
   if (RENOWN_IDS.includes(id)) {
     const set = startingRenown(st), a = auspiceOf(st);
     if (id in set) return stop(set[id], `This is what every ${a} starts with. More comes in play.`);
     if (a === 'Ragabash') return stop(from + 3 - RENOWN_IDS.reduce((s, x) => s + val(st, x), 0), 'That is all 3. Lower one to move a dot.');
   }
+  if (id === 'mortal_faith_dots') return stop(1, 'A new character has 1 dot of True Faith at most. Your Storyteller grants the rest (Hunters Hunted II p.83).', 'faith');
   if (/^mage_adv_0_/.test(id)) {
-    const arete = Math.max(1, val(st, 'mage_arete_dots'));
-    return stop(arete, `Your Arete is ${arete}, so no Sphere goes above ${arete}. Raise Arete ${paying ? 'first' : 'above'} to go higher.`);
+    const top = sphereCap(st), arete = Math.max(1, val(st, 'mage_arete_dots')), sphere = plain(id.replace('mage_adv_0_', ''));
+    if (sphere === 'entropy' && isBatini(st)) return stop(0, 'Batini never learn Entropy (M20 p.203).', 'batini');
+    return stop(top, top < arete ? `Your Willpower is ${top}, so no Sphere goes above ${top} (M20 p.329).` : `Your Arete is ${arete}, so no Sphere goes above ${arete} (M20 p.329). Raise Arete ${paying ? 'first' : 'above'} to go higher.`, `sphere:${sphere}`);
   }
   if (/^mortal_adv_0_/.test(id)) {
-    if (psychic(st)) { const max = psychicCap(val(st, 'mortal_wp_dots')); return stop(max, `Your Willpower is ${val(st, 'mortal_wp_dots')}, so ${max} is the most: half of it. Raise Willpower to go higher.`); }
+    if (psychic(st)) { const max = psychicCap(val(st, 'mortal_wp_dots')); return stop(max, `Your Willpower is ${val(st, 'mortal_wp_dots')}, so ${max} is the most: half of it (M20 Sorcerer p.54). Raise Willpower to go higher.`, `cap:${plain(name)}`); }
     if (sorcerer(st) && name.trim()) {
       const { path, ability } = pathParts(name), max = ability ? ratingOf(st, ability) : 1;
-      return stop(max, ability ? `${path} is based on ${ability}, and yours is ${max}. Raise ${ability} to go higher.` : `First choose the Ability ${path} is based on, just above.`);
+      return stop(max, ability ? `${path} is based on ${ability}, and yours is ${max} (M20 Sorcerer p.12). Raise ${ability} to go higher.` : `First choose the Ability ${path} is based on, just above.`, ability ? `cap:${plain(path)}` : '');
     }
   }
   return null;
