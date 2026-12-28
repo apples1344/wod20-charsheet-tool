@@ -1,14 +1,17 @@
 /**
- * human.js: the four Human types, True Faith, and the names of Paths and Phenomena.
+ * human.js: the Human types (those touched by another game are in addons.js), True Faith, and the names of Paths and Phenomena.
  * Pure data and maths (no DOM). Names and page numbers only: what a power does stays in the book.
  * Pages: HH2 = Hunters Hunted II, Sorcerer = M20 Sorcerer.
  */
+
+import { ADDONS } from './addons.js';
 
 export const HUMAN_TYPES = [
   { key: 'Ordinary', label: 'Ordinary', blurb: 'No powers. Skill, nerve and friends.', rules: 'mortal', source: 'Hunters Hunted II p.35' },
   { key: 'Sorcerer', label: 'Sorcerer', blurb: 'Learned magic, bought as Paths and rituals.', rules: 'mortal_numina', source: 'M20 Sorcerer p.103–105' },
   { key: 'Psychic', label: 'Psychic', blurb: 'Powers of the mind, driven by Willpower.', rules: 'mortal_numina', source: 'M20 Sorcerer p.103–105' },
-  { key: 'True Faith', label: 'True Faith', blurb: 'Belief strong enough to hold back monsters.', rules: 'mortal', source: 'Hunters Hunted II p.83–85' }
+  { key: 'True Faith', label: 'True Faith', blurb: 'Belief strong enough to hold back monsters.', rules: 'mortal', source: 'Hunters Hunted II p.83–85' },
+  ...Object.entries(ADDONS).map(([key, a]) => ({ key, label: key, blurb: a.blurb, rules: a.rules, source: a.source, from: a.from }))
 ];
 
 export const humanType = (state) => {
@@ -18,6 +21,9 @@ export const humanType = (state) => {
 
 /** Which rule set the creation counter and guide use. */
 export const rulesKey = (state) => humanType(state)?.rules || state?.splat;
+/** Kinds of human whose book gives them neither Virtues nor Humanity, only a starting Willpower. */
+const NO_VIRTUES = ['mortal_numina', 'mortal_kinfolk', 'mortal_fomor', 'mortal_kinain', 'mortal_enchanted', 'mortal_consor', 'mortal_acolyte'];
+export const noVirtues = (state) => NO_VIRTUES.includes(rulesKey(state));
 
 /* [name, page] in the order of the book's own contents. */
 export const PATHS = [

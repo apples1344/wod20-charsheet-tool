@@ -3,7 +3,8 @@
  * Numbers only, with printed page references; no rules text from the books.
  */
 
-import { rulesKey, faithDots } from './human.js';
+import { rulesKey, faithDots, humanType } from './human.js';
+import { addonOf, addonPools, hasVitae, hasPower, POOL_NAMES } from './addons.js';
 import { WEREWOLF_FORMS } from './rules.js';
 
 /* ---------- merging two tabs that edit the same character ---------- */
@@ -88,6 +89,7 @@ const SEEMINGS = {
   Grump: [{ glamour: 4, wp: 5 }]
 };
 
+const label_ = (h, w) => [h ? `Humanity ${h}` : '', w ? `Willpower ${w}` : ''].filter(Boolean).join(' · ');
 /**
  * What the sheet's choices say the starting pools are.
  * @returns {null | {note:string, missing:string[], options:{label:string, dots:Object}[]}}
@@ -122,6 +124,11 @@ export function startingPools(state) {
     }) : [];
     return { note: 'Glamour 4, Willpower 4 and Banality 3, then your Seeming adds its bonus (C20 p.148).', missing: seeming ? [] : ['Seeming (Childling, Wilder or Grump)'], options };
   }
+  if (addonOf(state) && !hasVitae(state)) { // Kinfolk, fomori, kinain, the enchanted and the people around mages
+    const extra = addonPools(state), dots = { mortal_wp_dots: 3, mortal_wp_sq: 3 }, shown = ['Willpower 3'];
+    for (const [id, v] of Object.entries(extra)) if (v) { dots[id] = v; dots[id.replace(/_dots$/, '_sq')] = v; shown.push(`${POOL_NAMES[id.split('_')[1]]} ${v}`); }
+    return { note: `Starting values (${humanType(state).source}).`, missing: [], options: [{ label: shown.join(' · '), dots }] };
+  }
   if (rulesKey(state) === 'mortal_numina') {
     return { note: 'Sorcerers and psychics start with Willpower 5 (M20 Sorcerer p.104).', missing: [], options: [set('Willpower 5', [['wp', 5]])] };
   }
@@ -133,13 +140,14 @@ export function startingPools(state) {
     const faith = sp === 'mortal' ? faithDots(state) : 0;
     const w = courage && Math.min(10, courage + faith);
     const missing = h && w ? [] : ['Virtues'];
-    const dots = {};
+    const dots = {}, blood = hasVitae(state);
     const hid = sp === 'vampire' ? 'vampire_path_dots' : 'mortal_humanity_dots';
     if (h) dots[hid] = h;
     if (sp === 'mortal' && h) dots.mortal_humanity_sq = h;
     if (w) { dots[`${sp}_wp_dots`] = w; dots[`${sp}_wp_sq`] = w; }
-    const label = [h ? `Humanity ${h}` : '', w ? `Willpower ${w}` : ''].filter(Boolean).join(' · ');
-    return { note: `Humanity is Conscience + Self-Control; Willpower equals Courage (${sp === 'vampire' ? 'V20 p.86' : 'Hunters Hunted II p.35'}).${faith ? ' True Faith adds 1 Willpower per dot (Hunters Hunted II p.84).' : ''}`, missing, options: label ? [{ label, dots }] : [] };
+    if (blood && label_(h, w)) { Object.assign(dots, addonPools(state)); if (!d('mortal_blood_sq')) dots.mortal_blood_sq = 1; }
+    const label = [label_(h, w), blood && label_(h, w) ? 'Blood 1' : ''].filter(Boolean).join(' · ');
+    return { note: `Humanity is Conscience + Self-Control; Willpower equals Courage (${sp === 'vampire' ? 'V20 p.86' : (blood ? 'Ghouls & Revenants p.116' : 'Hunters Hunted II p.35')}).${faith ? ' True Faith adds 1 Willpower per dot (Hunters Hunted II p.84).' : ''}`, missing, options: label ? [{ label, dots }] : [] };
   }
   if (sp === 'mage') {
     const avatar = Object.keys(i).filter(k => /^mage_adv_1_\d+_name$/.test(k) && /avatar|genius/i.test(i[k]))
@@ -279,13 +287,22 @@ export function soakPool(state, type, special = false) {
     else if (breed === 'Metis' && form === 'crinos' && type !== 'bashing') note = 'Crinos is a metis\' breed form; whether Stamina soaks here is your Storyteller\'s call.';
   } else if (sp === 'changeling') {
     useStamina = type === 'bashing' || (type === 'lethal' && special);
+  } else if (sp === 'mortal' && hasVitae(state)) {
+    useStamina = type !== 'aggravated';
+    fortitude = hasPower(state, 'Fortitude');
+    if (type === 'lethal') note = 'Vampire blood lets you soak this with Stamina (Ghouls & Revenants p.42).';
+  } else if (sp === 'mortal' && hasPower(state, 'Armored Skin')) {
+    useStamina = type !== 'aggravated';
+    if (type === 'lethal') note = 'Armored Skin lets you soak this like bashing (W20 p.430).';
   }
+  const hide = sp === 'mortal' && hasPower(state, 'Armored Hide') ? 3 : 0;
   if (!useStamina && !note) note = 'Stamina doesn\'t help against this; only armor does.';
 
   if (useStamina) parts.push(`Stamina ${stamina}`);
   if (fortitude) parts.push(`Fortitude ${fortitude}`);
+  if (hide) parts.push('Armored Hide 3');
   if (armor) parts.push(`armor ${armor}`);
-  return { pool: (useStamina ? stamina : 0) + fortitude + armor, difficulty: 6, parts: parts.length ? parts : ['nothing'], note, pages: SOAK_PAGES[sp] };
+  return { pool: (useStamina ? stamina : 0) + fortitude + hide + armor, difficulty: hide && !fortitude && type === 'aggravated' ? 8 : 6, parts: parts.length ? parts : ['nothing'], note, pages: SOAK_PAGES[sp] };
 }
 
 /** Homid and lupus werewolves heal like humans while in their breed form (W20 p.256). */

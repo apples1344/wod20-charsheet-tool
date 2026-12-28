@@ -1,12 +1,13 @@
+import { ADDONS } from '../assets/js/addons.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import { blank, traitsOf } from './sheet-helper.mjs';
 import { finishAll, mend } from '../assets/js/finish.js';
 import { guidedSteps } from '../assets/js/steps.js';
 import { computeCreation } from '../assets/js/creation.js';
 import { advice, ritualList, scattered, courseGaps } from '../assets/js/course.js';
 import { sensible } from '../assets/js/sense.js';
-import { IDENTITY, startingDots, follow } from '../assets/js/identity.js';
+import { IDENTITY, follow } from '../assets/js/identity.js';
 import { QUICK_ROLES } from '../assets/js/quickstart.js';
 import { giftSources, giftNames, rowsOn, giftPage } from '../assets/js/lists.js';
 import { GIFTS, GIFT_SOURCES, RITUALS, FELLOWSHIPS, PARADIGMS, PRACTICES, INSTRUMENTS, GROUP_FOCUS, ARCHETYPES, WEAKNESS, birthrightText } from '../assets/js/starters.js';
@@ -17,17 +18,6 @@ let seed = Number(process.env.SEED) || 7;
 const RUNS = Number(process.env.RUNS) || 12;
 const rng = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const pick = (l) => l[Math.floor(rng() * l.length)];
-const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-export function blank(sp) {
-  const at = html.indexOf(`id="splat-${sp}"`), end = html.indexOf('class="splat-container"', at + 80), part = html.slice(at, end < 0 ? undefined : end);
-  const st = { splat: sp, inputs: {}, dots: {}, dynCounts: {} };
-  for (const m of part.matchAll(new RegExp(`data-id="(${sp}_[^"]+)"`, 'g'))) st.dots[m[1]] = /_attr_/.test(m[1]) ? 1 : 0;
-  for (const m of part.matchAll(new RegExp(`id="(${sp}_[a-z0-9_]+)"`, 'g'))) if (!/_tbody|_blk/.test(m[1])) st.inputs[m[1]] = '';
-  Object.assign(st.dots, startingDots(st));
-  return st;
-}
-const title = (s) => s.replace(/_/g, ' ').replace(/\b[a-z]/g, x => x.toUpperCase());
-export const traitsOf = (st) => Object.keys(st.dots).filter(k => /_(attr|abi|adv|custom_abi)_|_dots$/.test(k) && !(/_(adv|custom_abi)_\d_\d+_dots$/.test(k) && !st.inputs[k.replace(/_dots$/, '_name')])).map(id => ({ id, val: st.dots[id], name: st.inputs[id.replace(/_dots$/, '_name')] || title(id.replace(/^.*_(abi|adv|attr)_(\d_)?/, '').replace(/_dots$/, '')) }));
 const JUNK = ['4', 'idk?', 'asdf', '???', 'x', 'lol', '1', 'none', 'aaaa', 'qwerty', '-', 'no idea'];
 /** Somebody who types whatever and clicks dots without reading. */
 function mess(sp, type) {
@@ -40,7 +30,7 @@ function mess(sp, type) {
   if (rng() < 0.2) { const k = Object.keys(st.inputs).find(x => /_flaw_0_cost$/.test(x)); if (k) st.inputs[k] = '7'; }
   return st;
 }
-const KINDS = [['mortal', 'Ordinary'], ['mortal', 'Sorcerer'], ['mortal', 'Psychic'], ['mortal', 'True Faith'], ['mortal', ''], ['vampire'], ['werewolf'], ['mage'], ['changeling'], ['wraith']];
+const KINDS = [['mortal', 'Ordinary'], ['mortal', 'Sorcerer'], ['mortal', 'Psychic'], ['mortal', 'True Faith'], ['mortal', ''], ...Object.keys(ADDONS).map(t => ['mortal', t]), ['vampire'], ['werewolf'], ['mage'], ['changeling'], ['wraith']];
 /** An outside look at the sheet: nothing here asks the site whether it is content. */
 function wrong(st) {
   const sp = st.splat, t = (k) => st.inputs[`${sp}_${k}`] || '', out = [];

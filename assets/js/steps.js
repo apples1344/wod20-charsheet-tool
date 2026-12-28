@@ -5,14 +5,14 @@
 import { computeCreation, nextStep } from './creation.js';
 import { freebieOffers } from './buy.js';
 import { freebieNote, groupOf } from './starting.js';
-import { IDENTITY } from './identity.js';
+import { IDENTITY, identityOf } from './identity.js';
+import { addonOf } from './addons.js';
 import { canFill } from './fill.js';
 import { course, courseGaps, kithDots, noLooks, whoRule, advice, lookAhead, warnings } from './course.js';
 import { specialtyIdeas, goodSpecialty } from './starters.js';
-import { mend } from './finish.js';
-import { initAsk, askSuits, askMerits, suitsOn, askPerson, askMore, askRows, askPaths, askGifts, askFocus, askBirthright, askWeakness, askTies, askBlood, askWarnings, askMageAbilities, drawSheetWarnings, drawBloodPaths, askNames, drawNames } from './ask.js';
+import { initAsk, askSuits, askMerits, suitsOn, askPerson, askMore, askRows, askPaths, askGifts, askFocus, askBirthright, askWeakness, askTies, askBlood, askWarnings, askTeacher, askKin, askMageAbilities, drawSheetWarnings, drawBloodPaths, askNames, drawNames } from './ask.js';
 import { QUICK_ROLES } from './quickstart.js';
-import { LISTS } from './lists.js';
+import { listsOn } from './lists.js';
 import { askFor } from './words.js';
 import { bloodOf } from './identity.js';
 import { weakSpot } from './suggest.js';
@@ -43,7 +43,7 @@ export function guidedSteps(c, { affordable = true, name = '', xp = null, state 
   const gaps = state ? courseGaps(st, c) : {};
   const middle = course(st).map(s => {
     const open = c.traits.filter(t => s.groups.includes(t.label) && t.left > 0), wrong = gaps[s.key] || [];
-    const need = say(s.key === 'willpower' ? `Willpower ${st.dots.mortal_wp_dots || 0}.` : (open.length ? `${open.map(t => (t.label === 'Gifts' ? `Choose ${more(t.left, 'Gift')}` : `${t.label === 'Numina' ? s.label : t.label}: ${more(t.left, 'dot')}`)).join(', ')}.` : (wrong.length ? '' : 'All placed.')), ...wrong, paid);
+    const need = say(s.key === 'willpower' ? `Willpower ${st.dots.mortal_wp_dots || 0}.` : (open.length ? `${open.map(t => (t.label === 'Gifts' ? `Choose ${more(t.left, 'Gift')}` : `${t.label === 'Numina' ? s.label : t.label}: ${['Powers', 'Bestowments'].includes(t.label) ? `${t.left} more to choose` : more(t.left, 'dot')}`)).join(', ')}.` : (wrong.length ? '' : 'All placed.')), ...wrong, paid);
     return { key: s.key, label: s.label, groups: s.groups, rule: s.rule, stepper: s.stepper, done: !open.length && !wrong.length, need };
   });
   const f = c.freebies;
@@ -85,7 +85,7 @@ const COLUMNS = {
 };
 
 /** Groups the panel asks about itself, so the bare sheet lines behind them stay out of the way. */
-const ASKED = ['Backgrounds', 'Disciplines', 'Numina', 'Gifts', 'Arts', 'Arcanoi', 'Passions', 'Focus', 'Birthright', 'Blood'];
+const ASKED = ['Backgrounds', 'Disciplines', 'Numina', 'Powers', 'Bestowments', 'Realms_', 'Gifts', 'Arts', 'Arcanoi', 'Passions', 'Focus', 'Birthright', 'Blood'];
 
 /** Notes which step every block of the sheet belongs to. Between Abilities and Freebies that goes by column. */
 function tag(root) {
@@ -132,8 +132,8 @@ function review({ st, steps, c }) {
   const all = api.traits(), of = (label) => c.traits.some(t => t.label === label) ? all.filter(t => t.val > 0 && groupOf(st, t.id, t.name)?.label === label) : [];
   const rated = all.filter(t => /_(attr|(custom_)?abi)_/.test(t.id)), say = (l) => l.map(t => `${callIt(st, t.name)} ${t.val}`).join(', ');
   const best = rated.filter(t => t.val >= 3).sort((a, b) => b.val - a.val).slice(0, 5), weak = rated.filter(t => /_attr_/.test(t.id) && t.val <= 1);
-  const powers = ['Disciplines', 'Numina', 'True Faith', 'Gifts', 'Spheres', 'Arts', 'Realms', 'Arcanoi'].flatMap(of), has = of('Backgrounds');
-  const born = st.splat === 'werewolf' ? [get('char_breed'), get('char_auspice'), get('char_tribe')] : (IDENTITY[st.splat] || []).map(f => get(f.key)).filter(v => v !== 'Ordinary');
+  const powers = ['Disciplines', 'Numina', 'Powers', 'Bestowments', 'True Faith', 'Gifts', 'Spheres', 'Arts', 'Realms', 'Arcanoi'].flatMap(of), has = of('Backgrounds');
+  const born = st.splat === 'werewolf' ? [get('char_breed'), get('char_auspice'), get('char_tribe')] : identityOf(st).map(f => get(f.key)).filter(v => v !== 'Ordinary');
   const lines = [['Best at', say(best)], ['Weak spots', weak.map(t => t.name).join(', ')], ['Powers', say(powers)], ['Has', say(has)], ['Starts with', c.pools.filter(p => p.value > 0).map(p => `${p.label} ${p.value}`).join(', ')]].filter(([, v]) => v);
   const open = steps.filter(s => !s.done && !s.optional), tips = advice(st, c), special = noSpecialty();
   const story = byId(`${st.splat}_history`), answers = storyOf(story?.value || '');
@@ -286,7 +286,7 @@ const FREEBIE_RULE = {
 };
 const freebieRule = ({ st, c }) => {
   const type = st.inputs.mortal_char_type, starts = c.pools.filter(p => p.value).map(p => `${p.label} ${p.value}`).join(', ');
-  return [st.splat !== 'mortal' ? FREEBIE_RULE[st.splat] : { Psychic: 'A power stops at half your Willpower, so raise Willpower first.', Sorcerer: 'A Path stops at the Ability it is based on. A ritual beyond one per Path dot costs 3.', 'True Faith': 'Your first dot of True Faith costs 7, and adds 1 Willpower.' }[type], starts ? `You have ${starts}.` : ''].filter(Boolean).join(' ');
+  return [st.splat !== 'mortal' ? FREEBIE_RULE[st.splat] : { Psychic: 'A power stops at half your Willpower, so raise Willpower first.', Sorcerer: 'A Path stops at the Ability it is based on. A ritual beyond one per Path dot costs 3.', 'True Faith': 'Your first dot of True Faith costs 7, and adds 1 Willpower.', Ghoul: 'A Discipline costs 10 here, so most ghouls buy Willpower and Abilities.', Revenant: 'A Discipline costs 10 here, so most revenants buy Virtues and Willpower.', Kinfolk: 'Gifts can\u2019t be bought here. The Gnosis Merit costs 5 to 7 (W20 p.383).', Kinain: 'An Art costs 5 and a Realm 2. Another Art comes later, with Faerie Blood and XP.', Consor: 'Willpower costs 2 a dot for the people around mages.', Acolyte: 'Willpower costs 2 a dot for the people around mages.' }[type], starts ? `You have ${starts}.` : ''].filter(Boolean).join(' ');
 };
 const specs = new Set(); // asked on this visit: the line stays while it is being typed
 /** Every book: an Attribute or Ability at 4 or more has a specialty. */
@@ -340,7 +340,7 @@ function panel(data) {
     return [el('p', { textContent: ready ? 'Raise anything you can afford. Each purchase is written in your XP log.' : 'Spend your Freebie Points first: the two have different prices.' }), ready ? button('Spend XP', () => api.openXp(), 'btn-accent') : button('Go to Freebies', () => goTo('freebies'), 'btn-accent')];
   }
   if (cur === 'concept') {
-    const chosen = QUICK_ROLES.find(r => r.key === role()), asked = ['char_concept', 'char_name', 'char_nature', 'char_demeanor', 'char_essence', 'char_court', 'char_legacies', 'char_life', 'char_death', ...(IDENTITY[data.st.splat] || []).map(f => f.key)];
+    const chosen = QUICK_ROLES.find(r => r.key === role()), asked = ['char_concept', 'char_name', 'char_nature', 'char_demeanor', 'char_essence', 'char_court', 'char_legacies', 'char_life', 'char_death', ...identityOf(data.st).map(f => f.key)];
     return [
       el('p', { className: 'chip-title', textContent: 'Start with a type. It guides everything the site suggests, and limits nothing.' }),
       el('div', { className: 'role-chips' }, ...QUICK_ROLES.map(r => { const b = button(r.label, () => { setRole(role() === r.key ? '' : r.key); drawSteps(); }, 'btn-sm', `role-${r.key}`); b.title = r.blurb; b.setAttribute('aria-pressed', String(r.key === role())); return b; })),
@@ -349,7 +349,7 @@ function panel(data) {
       data.steps[0].done ? null : button('Do the rest for me', () => { api.fill('concept', role()); drawSteps(); byId('stepNext').focus({ preventScroll: true }); }, '', 'fill')
     ].filter(Boolean);
   }
-  if (cur === 'who') return [rule(whoRule(data.st)), ...api.cards(role()), data.st.splat === 'mage' ? askNames(data.st) : null, data.steps.find(s => s.key === 'who').done ? null : button('Choose for me', () => { api.fill('who', role()); drawSteps(); byId('stepNext').focus({ preventScroll: true }); }, '', 'fill')].filter(Boolean);
+  if (cur === 'who') return [rule(whoRule(data.st)), ...api.cards(role()), humanType(data.st)?.key === 'Sorcerer' ? askTeacher(data.st) : null, data.st.splat === 'mage' ? askNames(data.st) : null, data.steps.find(s => s.key === 'who').done ? null : button('Choose for me', () => { api.fill('who', role()); drawSteps(); byId('stepNext').focus({ preventScroll: true }); }, '', 'fill')].filter(Boolean);
   if (cur === 'blood') return [el('p', { textContent: data.c.noBlood ? 'This is the one die you roll while making a vampire. Roll it here, or use your own.' : `You start with ${bloodOf(data.st)} Blood.` }), button(data.c.noBlood ? 'Roll for Blood' : 'Roll again', () => api.blood(), data.c.noBlood ? 'btn-accent' : ''), askWeakness(data.st)];
   if (cur === 'freebies') {
     const before = data.steps.slice(0, data.steps.findIndex(s => s.key === 'freebies')).filter(s => !s.done && !s.optional), done = data.steps.find(s => s.key === 'freebies').done;
@@ -357,6 +357,7 @@ function panel(data) {
       el('p', { textContent: 'Freebies come last, because what they cost depends on the steps before. Still open:' }),
       el('ul', { className: 'step-review' }, ...before.map(s => el('li', { className: 'is-open' }, el('span', {}, el('b', { textContent: s.label }), el('small', { textContent: s.need })), button('Go there', () => goTo(s.key), 'btn-sm', `go-${s.key}`)))),
       button('Finish those for me', () => { api.finish(role(), { freebies: false }); drawSteps(); }, 'btn-accent', 'finish-before')];
+    if (!data.c.freebies.budget && data.c.freebies.left <= 0) return [el('p', { textContent: 'The book gives this kind of character no Freebies, so there is nothing to spend. Your Storyteller may allow Flaws, which give a few.' }), adviceBox(advice(data.st, data.c), data), ...xpRow(data), meritsOpen(data) ? askMerits(data.st) : el('button', { type: 'button', className: 'link-btn', textContent: 'Add a Merit or a Flaw (optional)', onclick: () => { merits = api.slot(); drawSteps(); } })].filter(Boolean);
     return [el('p', { textContent: 'Fifteen or so points to make them special. Buy anything you like, and go past 3 dots if you want.'.replace('Fifteen or so points', `${data.c.freebies.budget} points`) }), rule(freebieRule(data)), ...worthBuying(data), button(done ? 'See the list' : 'Show everything', () => api.freebies(), done ? '' : 'btn-accent', 'spend'), adviceBox(advice(data.st, data.c), data), ...fillRow(data), ...xpRow(data),
       meritsOpen(data) ? el('p', { className: 'helper-note', textContent: 'Merits cost points and Flaws give some back, 7 at most. Ask your Storyteller first. Each needs its name and its cost from the book.' }) : null, meritsOpen(data) ? askMerits(data.st) : el('button', { type: 'button', className: 'link-btn', textContent: 'Add a Merit or a Flaw (optional)', onclick: () => { merits = api.slot(); drawSteps(); } })].filter(Boolean);
   }
@@ -364,12 +365,13 @@ function panel(data) {
   if (cur === 'attributes') return [rule('1 is weak, 2 is average, 3 is good, 4 is outstanding and 5 is as good as people get. Tap a name to see what it does.'), rule(attributeRule(data)), rule(lookAhead(data.st, cur)), askSuits(data.st, cur), ...fillRow(data)].filter(Boolean);
   if (cur === 'abilities') return [rule('0 is never learned, 1 a beginner, 2 does it regularly, 3 an expert others ask for help. Most stay at 0. Tap a name to see what it does.'), rule(lookAhead(data.st, cur)), askSuits(data.st, cur), askMageAbilities(data.st), data.steps.find(s => s.key === 'abilities').done ? adviceBox(advice(data.st, data.c, { soon: true }), data) : null, ...fillRow(data)].filter(Boolean);
   const step = data.steps.find(s => s.key === cur);
-  const lists = Object.entries(LISTS[data.st.splat] || {}).filter(([, [kind]]) => step?.groups?.includes(kind));
-  const choose = lists.map(([part, [kind]]) => { const b = button(`Choose ${kind === 'Numina' ? step.label : kind}`, () => api.list(part, role()), step.done ? '' : 'btn-accent'); b.dataset.act = `list-${part}`; return b; });
+  const lists = Object.entries(listsOn(data.st)).filter(([, [kind]]) => step?.groups?.includes(kind));
+  const choose = lists.map(([part, [kind]]) => { const b = button(`Choose ${['Numina', 'Arts'].includes(kind) ? step.label : kind}`, () => api.list(part, role()), step.done ? '' : 'btn-accent'); b.dataset.act = `list-${part}`; return b; });
   const has = (g) => Boolean(step?.groups?.includes(g)), sorcerer = humanType(data.st)?.key === 'Sorcerer' && has('Numina');
   const listed = choose.length ? el('div', { className: 'step-choose' }, ...choose) : null;
   const own = [
     ...(sorcerer ? askPaths(data.st, listed) : lists.map(([part]) => askRows(data.st, part))), ...(has('Disciplines') ? askBlood(data.st) : []),
+    ...(cur === 'powers' && addonOf(data.st) ? askKin(data.st) : []),
     ...(has('Gifts') ? askGifts(data.st) : []), ...(has('Focus') ? askFocus(data.st) : []), ...(has('Birthright') ? askBirthright(data.st) : []), ...(has('Passions') ? askTies(data.st) : [])
   ];
   const thin = /^You have \d+ powers/, tips = has('Numina') || has('Arcanoi') ? advice(data.st, data.c).filter(t => thin.test(t)) : [];
@@ -423,7 +425,7 @@ export function drawSteps() {
   for (const b of [nextBtn, nextBottom]) { b.hidden = !next; b.textContent = next ? `Next: ${next.label}` : ''; b.onclick = go; b.classList.toggle('btn-accent', now.done); }
   back.hidden = at === 0;
   back.onclick = () => goTo(all[at - 1].key);
-  const kids = [el('h2', { className: 'step-ask', textContent: askFor(cur, data.st.splat, humanType(data.st)?.key === 'Psychic') }), ...panel(data)];
+  const kids = [el('h2', { className: 'step-ask', textContent: askFor(cur, data.st.splat, humanType(data.st)?.key || '') }), ...panel(data)];
   byId('stepPanel').hidden = !kids.length;
   const typing = document.activeElement?.dataset?.act?.startsWith('mirror-') && shownStep === cur; // never redraw a field under the player's cursor
   shownStep = cur;

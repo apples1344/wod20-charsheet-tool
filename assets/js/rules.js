@@ -12,6 +12,7 @@
  */
 
 import { faithDots } from './human.js';
+import { isRealm } from './addons.js';
 
 export const SPLAT_RULES = {
   "mortal": {
@@ -823,6 +824,36 @@ export const DICE_RULES = {
   initiative: { die: 10 }
 };
 
+/* ---------- humans touched by another game: the same tables, by that game's own book ---------- */
+
+const ATTR_ROW = ['Attributes', '+6 / +4 / +3 priority dots', 'Starts with 1 dot each (9 / 7 / 6 category totals; 22 total)'];
+const guideFor = ({ book, abilities = '11 / 7 / 4', rows, points = 21, key, costs, xp, note }) => ({
+  book, creationTitle: `Creation Process (${book})`,
+  creation: [ATTR_ROW, ['Abilities', `${abilities} (max 3 before Freebies)`], ...rows, ['Freebie Points', points ? String(points) : 'None in the book']],
+  keyTraits: key, freebieTitle: points ? `Freebie Point Costs (${points} pts)` : 'Freebie Points', freebie: points ? [['Attribute', '5 / dot'], ['Ability', '2 / dot'], ...costs, ['Merits / Flaws', 'Rating (Flaws max +7)']] : [['Merits / Flaws', 'Only if your Storyteller uses them']],
+  xp, xpNote: note, specialties: 'Attributes and Abilities rated 4+ gain a Specialty.'
+});
+const BLOOD_COSTS = [['Discipline', '10 / dot'], ['Background', '1 / dot'], ['Virtue', '2 / dot'], ['Humanity', '1 / dot'], ['Willpower', '1 / dot']];
+const BLOOD_XP = [['New Ability', '3'], ['New Discipline', '20'], ['Attribute', 'current &times; 5'], ['Ability', 'current &times; 2'], ['Clan or family Discipline', 'current &times; 15'], ['Other Discipline', 'current &times; 25'], ['Virtue / Humanity', 'current &times; 2'], ['Willpower', 'current']];
+const PLAIN_XP = [['New Ability', '3'], ['Attribute', 'current &times; 4'], ['Ability', 'current &times; 2']];
+const BLOOD_NOTE = 'Prices are from Ghouls &amp; Revenants p.140; V20 p.499 has Attributes at current &times; 4. The first dot of a Discipline beyond what your donor&rsquo;s blood allows waits for older blood (V20 p.499).';
+Object.assign(SPLAT_RULES, {
+  mortal_ghoul: guideFor({ book: 'Ghouls & Revenants', rows: [['Disciplines', 'Potence 1 and 1 more dot'], ['Backgrounds', '5'], ['Virtues', '+7 dots', 'Starts with 1 dot each (10 total). The Sabbat&rsquo;s ghouls get 5']],
+    key: [['Humanity', 'Conscience + Self-Control'], ['Willpower', 'Equal to Courage'], ['Blood', 'Starts at 1. Holds 2, and 1 more for every 200 years'], ['Feeding', 'Once a month. Past 250 years, one missed month is the end (V20 p.501)']], costs: BLOOD_COSTS, xp: BLOOD_XP, note: BLOOD_NOTE }),
+  mortal_revenant: guideFor({ book: 'Ghouls & Revenants', rows: [['Disciplines', 'Potence 1 and 1 of your family&rsquo;s'], ['Backgrounds', '5'], ['Virtues', '+5 dots', 'Starts with 1 dot each (8 total)']],
+    key: [['Humanity', 'Conscience + Self-Control'], ['Willpower', 'Equal to Courage'], ['Blood', 'Starts at 1. Holds 2, and 1 more for every 100 years. Your body makes 1 a day']], costs: BLOOD_COSTS, xp: BLOOD_XP, note: BLOOD_NOTE }),
+  mortal_kinfolk: guideFor({ book: 'W20', rows: [['Backgrounds', '5', 'Allies, Contacts, Equipment, Mentor, Pure Breed or Resources']], key: [['Willpower', 'Starts at 3'], ['Gnosis', 'Only with the Merit: 5 to 7 points give 1 to 3'], ['Gifts', 'Never at creation. Level 1 only, taught in play']],
+    costs: [['Background', '1 / dot'], ['Willpower', '1 / dot']], xp: [...PLAIN_XP, ['Gift of your breed or tribe', '15'], ['Any other Gift', '20'], ['Taught by a Garou, not a spirit', '5 more'], ['Willpower', 'current']], note: 'Gifts: W20 p.383.' }),
+  mortal_fomor: guideFor({ book: 'W20', abilities: '11 / 7 / 3', points: 0, rows: [['Powers', '1 to 3 of your own, 1 common one, and usually Immunity to the Delirium'], ['Backgrounds', '3', 'Allies, Contacts or Resources']], key: [['Willpower', 'Starts at 3'], ['Rage', '5 with Berserker'], ['Gnosis', '1 for each dot of Spirit Ties']],
+    costs: [], xp: [...PLAIN_XP, ['Willpower', 'current']], note: 'The book has no price for new powers: that is your Storyteller&rsquo;s call (W20 p.429).' }),
+  mortal_kinain: guideFor({ book: 'C20', rows: [['Arts', '1 dot'], ['Realms', '2 dots', 'One in the Realm of your heritage, one anywhere'], ['Backgrounds', '5']], key: [['Glamour', '2 at most. 1 comes back each chapter'], ['Banality', '3. It can&rsquo;t hurt you'], ['Faerie Blood', 'Each dot lets you learn 1 more Art'], ['Birthright', 'One of the two your heritage has']],
+    costs: [['Art', '5 / dot'], ['Realm', '2 / dot'], ['Background', '1 / dot'], ['Willpower', '1 / dot']], xp: [...PLAIN_XP, ['New Art / Art', '7 / current &times; 4'], ['New Realm / Realm', '5 / current &times; 3'], ['Willpower', 'current &times; 2']], note: 'C20 gives no numbers for a kinain&rsquo;s Attributes, Abilities, Willpower or Freebies, so these are the ones W20 has for Kinfolk. Ask your Storyteller.' }),
+  mortal_enchanted: guideFor({ book: 'C20', rows: [['Bestowments', '1', 'The book doesn&rsquo;t say how many: ask your Storyteller'], ['Backgrounds', '5']], key: [['Glamour', '6, and it never comes back'], ['At 0 Glamour', 'The enchantment ends for good'], ['New Banality', 'Costs you Glamour']],
+    costs: [['Background', '1 / dot'], ['Willpower', '1 / dot']], xp: [...PLAIN_XP, ['Willpower', 'current &times; 2']], note: 'C20 gives no creation numbers for the enchanted, so these are the ones W20 has for Kinfolk. Ask your Storyteller.' }),
+  mortal_consor: guideFor({ book: 'Gods & Monsters', rows: [['Backgrounds', '5', 'At least 1 in Mentor']], key: [['Willpower', 'Starts at 3'], ['Limit', 'No Ability or Background above 4 at the start']], costs: [['Background', '1 / dot'], ['Willpower', '2 / dot']], xp: [...PLAIN_XP, ['Background', 'current &times; 3, if allowed'], ['Willpower', 'current']], note: 'M20 Gods &amp; Monsters p.187 to 189.' }),
+  mortal_acolyte: guideFor({ book: 'Gods & Monsters', points: 15, rows: [['Backgrounds', '5']], key: [['Willpower', 'Starts at 3'], ['Limit', 'No Ability or Background above 4 at the start']], costs: [['Background', '1 / dot'], ['Willpower', '2 / dot']], xp: [...PLAIN_XP, ['Background', 'current &times; 3, if allowed'], ['Willpower', 'current']], note: 'M20 Gods &amp; Monsters p.187 to 189.' })
+});
+
 /**
  * Wraith Catharsis: the Shadow may attempt a Catharsis roll when temporary Angst
  * EXCEEDS permanent Willpower (strictly greater than).
@@ -856,6 +887,40 @@ export const CREATION_LIMITS = {
     { label: 'Numina', prefixes: ['mortal_adv_0_'], limit: 5, cost: 7 },
     { label: 'True Faith', ids: ['mortal_faith_dots'], limit: 0, cost: 7, freebieMax: 1 },
     { label: 'Backgrounds', prefixes: ['mortal_adv_1_'], limit: 5, cost: 1 }
+  ] },
+  // humans touched by another game, each by that game's own book (addons.js has the pages)
+  mortal_ghoul: { attributes: [6, 4, 3], abilities: [11, 7, 4], attrCost: 5, abilCost: 2, freebies: 21, traits: [
+    { label: 'Disciplines', prefixes: ['mortal_adv_0_'], limit: 2, cost: 10 },
+    { label: 'Backgrounds', prefixes: ['mortal_adv_1_'], limit: 5, cost: 1 },
+    { label: 'Virtues', prefixes: ['mortal_adv_2_'], limit: 10, cost: 2 }
+  ] },
+  mortal_revenant: { attributes: [6, 4, 3], abilities: [11, 7, 4], attrCost: 5, abilCost: 2, freebies: 21, traits: [
+    { label: 'Disciplines', prefixes: ['mortal_adv_0_'], limit: 2, cost: 10 },
+    { label: 'Backgrounds', prefixes: ['mortal_adv_1_'], limit: 5, cost: 1 },
+    { label: 'Virtues', prefixes: ['mortal_adv_2_'], limit: 8, cost: 2 }
+  ] },
+  mortal_kinfolk: { attributes: [6, 4, 3], abilities: [11, 7, 4], attrCost: 5, abilCost: 2, freebies: 21, traits: [
+    { label: 'Gifts', prefixes: ['mortal_adv_0_'], limit: 0, cost: 0, freebieMax: 0 },
+    { label: 'Backgrounds', prefixes: ['mortal_adv_1_'], limit: 5, cost: 1 }
+  ] },
+  mortal_fomor: { attributes: [6, 4, 3], abilities: [11, 7, 3], attrCost: 5, abilCost: 2, freebies: 0, traits: [
+    { label: 'Powers', prefixes: ['mortal_adv_0_'], limit: 3, cost: 0 },
+    { label: 'Backgrounds', prefixes: ['mortal_adv_1_'], limit: 3, cost: 1 }
+  ] },
+  mortal_kinain: { attributes: [6, 4, 3], abilities: [11, 7, 4], attrCost: 5, abilCost: 2, freebies: 21, traits: [
+    { label: 'Arts', prefixes: ['mortal_adv_0_'], limit: 1, cost: 5, rowName: name => !isRealm(name) },
+    { label: 'Realms', prefixes: ['mortal_adv_0_'], limit: 2, cost: 2, rowName: isRealm },
+    { label: 'Backgrounds', prefixes: ['mortal_adv_1_'], limit: 5, cost: 1 }
+  ] },
+  mortal_enchanted: { attributes: [6, 4, 3], abilities: [11, 7, 4], attrCost: 5, abilCost: 2, freebies: 21, traits: [
+    { label: 'Bestowments', prefixes: ['mortal_adv_0_'], limit: 1, cost: 0 },
+    { label: 'Backgrounds', prefixes: ['mortal_adv_1_'], limit: 5, cost: 1 }
+  ] },
+  mortal_consor: { attributes: [6, 4, 3], abilities: [11, 7, 4], attrCost: 5, abilCost: 2, freebies: 21, traits: [
+    { label: 'Backgrounds', prefixes: ['mortal_adv_1_'], limit: 5, cost: 1, double: /sanctum|laborator|enhancement|totem/i }
+  ] },
+  mortal_acolyte: { attributes: [6, 4, 3], abilities: [11, 7, 4], attrCost: 5, abilCost: 2, freebies: 15, traits: [
+    { label: 'Backgrounds', prefixes: ['mortal_adv_1_'], limit: 5, cost: 1, double: /sanctum|laborator|enhancement|totem/i }
   ] },
   vampire: { attributes: [7, 5, 3], abilities: [13, 9, 5], attrCost: 5, abilCost: 2, freebies: 15, traits: [
     { label: 'Disciplines', prefixes: ['vampire_adv_0_'], limit: 3, cost: 7 },
@@ -895,6 +960,32 @@ export const POOL_BASES = {
   ],
   mortal_numina: [
     { label: 'Willpower', id: 'mortal_wp_dots', cost: 1, base: () => 5 }
+  ],
+  mortal_ghoul: [
+    { label: 'Humanity', id: 'mortal_humanity_dots', cost: 1, base: d => d('mortal_adv_2_conscience') + d('mortal_adv_2_self-control') },
+    { label: 'Willpower', id: 'mortal_wp_dots', cost: 1, base: d => d('mortal_adv_2_courage') }
+  ],
+  mortal_revenant: [
+    { label: 'Humanity', id: 'mortal_humanity_dots', cost: 1, base: d => d('mortal_adv_2_conscience') + d('mortal_adv_2_self-control') },
+    { label: 'Willpower', id: 'mortal_wp_dots', cost: 1, base: d => d('mortal_adv_2_courage') }
+  ],
+  mortal_kinfolk: [
+    { label: 'Willpower', id: 'mortal_wp_dots', cost: 1, base: () => 3 }
+  ],
+  mortal_fomor: [
+    { label: 'Willpower', id: 'mortal_wp_dots', cost: 1, base: () => 3 }
+  ],
+  mortal_kinain: [
+    { label: 'Willpower', id: 'mortal_wp_dots', cost: 1, base: () => 3 }
+  ],
+  mortal_enchanted: [
+    { label: 'Willpower', id: 'mortal_wp_dots', cost: 1, base: () => 3 }
+  ],
+  mortal_consor: [
+    { label: 'Willpower', id: 'mortal_wp_dots', cost: 2, base: () => 3 }
+  ],
+  mortal_acolyte: [
+    { label: 'Willpower', id: 'mortal_wp_dots', cost: 2, base: () => 3 }
   ],
   vampire: [
     { label: 'Humanity / Path', id: 'vampire_path_dots', cost: 2, base: d => d('vampire_adv_2_conscience_/_conviction') + d('vampire_adv_2_self-control_/_instinct') },
@@ -945,6 +1036,79 @@ export const XP_ESTIMATE = {
       'Backgrounds': { new: 3, mult: 3, byNew: true }
     },
     pools: { 'Willpower': { mult: 1, byNew: true } },
+    assumed: []
+  },
+  mortal_ghoul: {
+    attr: { mult: 5 }, abil: { new: 3, mult: 2 },
+    traits: {
+      'Disciplines': { new: 20, mult: 15 },
+      'Backgrounds': { xp: null },
+      'Virtues': { mult: 2, baseEach: 1 }
+    },
+    pools: { 'Humanity': { mult: 2 }, 'Willpower': { mult: 1 } },
+    assumed: ['every Discipline priced as one of your donor\u2019s clan or your family (×15)']
+  },
+  mortal_revenant: {
+    attr: { mult: 5 }, abil: { new: 3, mult: 2 },
+    traits: {
+      'Disciplines': { new: 20, mult: 15 },
+      'Backgrounds': { xp: null },
+      'Virtues': { mult: 2, baseEach: 1 }
+    },
+    pools: { 'Humanity': { mult: 2 }, 'Willpower': { mult: 1 } },
+    assumed: ['every Discipline priced as one of your donor\u2019s clan or your family (×15)']
+  },
+  mortal_kinfolk: {
+    attr: { mult: 4 }, abil: { new: 3, mult: 2 },
+    traits: {
+      'Gifts': { perItem: 15, startLevel: 0 },
+      'Backgrounds': { xp: null }
+    },
+    pools: { 'Willpower': { mult: 1 } },
+    assumed: ['every Gift priced as in-Breed or Tribe, taught by a spirit (15)']
+  },
+  mortal_fomor: {
+    attr: { mult: 4 }, abil: { new: 3, mult: 2 },
+    traits: {
+      'Powers': { xp: null },
+      'Backgrounds': { xp: null }
+    },
+    pools: { 'Willpower': { mult: 1 } },
+    assumed: []
+  },
+  mortal_kinain: {
+    attr: { mult: 4 }, abil: { new: 3, mult: 2 },
+    traits: {
+      'Arts': { new: 7, mult: 4 },
+      'Realms': { new: 5, mult: 3 },
+      'Backgrounds': { xp: null }
+    },
+    pools: { 'Willpower': { mult: 2 } },
+    assumed: []
+  },
+  mortal_enchanted: {
+    attr: { mult: 4 }, abil: { new: 3, mult: 2 },
+    traits: {
+      'Bestowments': { xp: null },
+      'Backgrounds': { xp: null }
+    },
+    pools: { 'Willpower': { mult: 2 } },
+    assumed: []
+  },
+  mortal_consor: {
+    attr: { mult: 4 }, abil: { new: 3, mult: 2 },
+    traits: {
+      'Backgrounds': { mult: 3, approval: true }
+    },
+    pools: { 'Willpower': { mult: 1 } },
+    assumed: []
+  },
+  mortal_acolyte: {
+    attr: { mult: 4 }, abil: { new: 3, mult: 2 },
+    traits: {
+      'Backgrounds': { mult: 3, approval: true }
+    },
+    pools: { 'Willpower': { mult: 1 } },
     assumed: []
   },
   vampire: {

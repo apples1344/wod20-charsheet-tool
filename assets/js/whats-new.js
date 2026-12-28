@@ -1,7 +1,7 @@
 /** whats-new.js: three short lines after an update, shown once to people who already use the site. */
 export const NEWS = {
-  version: '1.31.0',
-  lines: ['Fixed: dots went missing in the steps after you switched to another game.', 'Every step has a few ideas that suit you, and says why. Hide them any time.', 'Call a Path what you like. The Technocracy can use its own names.']
+  version: '1.32.0',
+  lines: ['Eight new kinds of human, from Ghoul and Kinfolk to Kinain and Consor.', '"Suits you" now looks at who you are, not only at your type, in every game.', 'Sorcerers say who taught them before they place dots.']
 };
 const KEY = 'wod_sheet_news_v1';
 

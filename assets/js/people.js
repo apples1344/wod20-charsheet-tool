@@ -3,10 +3,11 @@
  * Paths with their rituals, a ghost's Passions. Everything here only fills what is missing or is not an answer. No DOM.
  */
 import { sensible } from './sense.js';
-import { humanType, psychicCap } from './human.js';
-import { IDENTITY } from './identity.js';
+import { humanType, psychicCap, noVirtues } from './human.js';
+import { identityOf, potenceRow } from './identity.js';
+import { addonOf, typeOf, hasVitae, hasPower, kinText, isOurKinText, heritageOf, birthrightLine, KITH_BIRTHRIGHTS, KITH_REALM, FOMOR_COMMON, FOMOR_POWERS, DELIRIUM, BESTOWMENTS, INDEPENDENT, isRealm } from './addons.js';
 import { computeCreation } from './creation.js';
-import { giftSources, giftNames, rowsOn, setRow, rowFor, clanOf } from './lists.js';
+import { giftSources, giftNames, rowsOn, setRow, rowFor, clanOf, choices } from './lists.js';
 import { personGaps, pathParts, abilitiesOf, findAbility, ritualDots, MAGIC_ABILITIES, ritualList, ritualLine, joinRituals, instrumentList } from './course.js';
 import { GHOSTS } from './suggest.js';
 import { practiceFor, practices, withUsual, pathFacts, agreements, readPaths, writePaths, BLOOD_PATHS, magicOf } from './paths.js';
@@ -44,12 +45,14 @@ export const LIKELY = { // choices a type sits well with; anything else is as go
 };
 /** Chooses what is still open in the second step. */
 export function fillWho(st, role, rng) {
-  for (const f of IDENTITY[st.splat] || []) {
+  const first = identityOf(st).length;
+  for (const f of identityOf(st)) {
     const now = text(st, f.key);
     if (now && (sensible(now) || /^\d+th/.test(now))) continue;
     const names = f.options.map(o => o[0]), likely = names.filter(n => (LIKELY[role] || '').split(',').includes(n));
-    put(st, f.key, f.key === 'char_type' ? 'Ordinary' : (f.key === 'char_gen' ? names[0] : (f.key === 'char_seeming' ? 'Wilder' : one(likely.length ? likely : names, rng))));
+    put(st, f.key, f.key === 'char_type' ? 'Ordinary' : (f.key === 'char_gen' ? names[0] : (f.key === 'char_seeming' ? 'Wilder' : f.key === 'char_affiliation' && st.splat === 'mortal' ? ON_YOUR_OWN : f.key === 'char_kin' && names[0] === INDEPENDENT ? names[1 + Math.floor(rng() * (names.length - 1))] : one(likely.length ? likely : names, rng))));
   }
+  if (identityOf(st).length > first) fillWho(st, role, rng); // the type just chosen brings a question of its own
 }
 
 /** Lines that belong to a clan or a kith and change with it, unless the player wrote their own. */
@@ -62,6 +65,16 @@ export function followText(prev, next) {
     out[`${next.splat}_names`] = st.inputs[`${next.splat}_names`];
   }
   if (next.splat === 'werewolf' && 'werewolf_rank_val' in next.inputs && !text(next, 'rank_val') && text(next, 'char_auspice') && text(prev || { splat: 'werewolf', inputs: {} }, 'char_auspice') !== text(next, 'char_auspice')) out.werewolf_rank_val = '1 (Cliath)'; // everybody starts there (W20 p.112)
+  if (next.splat === 'mortal') {
+    const was = prev || { splat: 'mortal', inputs: {} }, now = String(next.inputs.mortal_kin_box || ''), line = kinText(next), moved = text(was, 'char_kin') !== text(next, 'char_kin') || typeOf(was) !== typeOf(next);
+    if ('mortal_kin_box' in next.inputs && isOurKinText(now) && now !== line && (moved || !now) && !(now && !line && !moved)) out.mortal_kin_box = line;
+    if (typeOf(was) !== typeOf(next)) {
+      if (addonOf(was)?.kin && text(was, 'char_kin') && text(was, 'char_kin') === text(next, 'char_kin') && !identityOf(next).find(f => f.key === 'char_kin')?.options.some(o => o[0] === text(next, 'char_kin'))) out.mortal_char_kin = ''; // a clan is no tribe
+      const row = potenceRow(next);
+      if (hasVitae(next) && !hasVitae(was) && row.free) out[row.key] = 'Potence';
+      if (hasVitae(was) && !hasVitae(next) && row.named && !(Number(next.dots?.[row.id]) > 0)) out[row.key] = '';
+    }
+  }
   if (next.splat === 'vampire') {
     const now = String(next.inputs.vampire_weakness_box || ''), clan = clanOf(next) || (/caitiff/i.test(text(next, 'char_clan')) ? 'Caitiff' : '');
     const changed = text(prev || { splat: 'vampire', inputs: {} }, 'char_clan') !== text(next, 'char_clan');
@@ -128,7 +141,7 @@ const SUITS = { healer: ['Healing', 'Psychic Healing'], bruiser: ['Hellfire', 'P
 
 /** A Virtue somebody took to 0 gets its free dot back; the count already holds that dot. */
 export function fixVirtues(st) {
-  if (humanType(st) && ['Sorcerer', 'Psychic'].includes(humanType(st).key)) return;
+  if (st.splat === 'mortal' && humanType(st) && noVirtues(st)) return;
   const v = Object.keys(st.dots).filter(k => k.startsWith(`${st.splat}_adv_2_`));
   if (v.some(k => val(st, k))) v.filter(k => !val(st, k)).forEach(k => { st.dots[k] = 1; });
 }
@@ -140,6 +153,30 @@ export const magicAbility = (st, path = '') => {
 };
 const topAttribute = (st, names) => [...names].sort((a, b) => val(st, `mortal_attr_${b.slice(0, 3).toLowerCase()}`) - val(st, `mortal_attr_${a.slice(0, 3).toLowerCase()}`))[0];
 
+/** Powers of a human touched by another game: what they need first, then what goes with their dots. `ideas(st)`: names, best first. */
+export function fillTouched(st, rng, ideas) {
+  const type = typeOf(st), left = (label) => computeCreation(st).traits.find(t => t.label === label)?.left || 0;
+  clearOdd(st, 'adv_0');
+  const add = (name) => setRow(st, 'adv_0', name, hasPower(st, name) + 1);
+  if (hasVitae(st)) {
+    if (!hasPower(st, 'Potence') && left('Disciplines')) add('Potence');
+    const own = choices(st, 'adv_0')[0].items.map(i => i.name).filter(n => n !== 'Potence').slice(0, 3);
+    for (let i = 0; i < 6 && left('Disciplines') > 0; i += 1) { const l = [...ideas(st), ...own].filter(n => n !== 'Potence' && !hasPower(st, n)); if (!l.length) break; add(l[0]); }
+  }
+  if (type === 'Fomor') {
+    if (left('Powers') && !FOMOR_COMMON.some(n => hasPower(st, n))) add(ideas(st).find(n => FOMOR_COMMON.includes(n)) || 'Armored Skin');
+    if (left('Powers') && !hasPower(st, DELIRIUM)) add(DELIRIUM);
+    for (let i = 0; i < 9 && left('Powers') > 0; i += 1) add([...ideas(st), one(['Darksight', 'Extra Speed', 'Regeneration', 'Numbing'], rng)].find(n => !hasPower(st, n) && n !== 'Hazardous Heave') || one(FOMOR_POWERS.map(p => p[0]).filter(n => !hasPower(st, n) && n !== 'Hazardous Heave'), rng));
+  }
+  if (type === 'Enchanted' && left('Bestowments')) add([...ideas(st), one(BESTOWMENTS.map(b => b[0]), rng)][0]);
+  if (type === 'Kinain') {
+    if (left('Arts')) add([...ideas(st).filter(n => !isRealm(n)), 'Chicanery'][0]);
+    const h = heritageOf(st);
+    if (h && left('Realms') && !hasPower(st, KITH_REALM[h][0])) add(KITH_REALM[h][0]);
+    for (let i = 0; i < 4 && left('Realms') > 0; i += 1) add(hasPower(st, 'Actor') ? (hasPower(st, 'Prop') ? 'Nature' : 'Prop') : 'Actor');
+    if (h && /\(choose one\)/.test(text(st, 'kin_box'))) put(st, 'kin_box', birthrightLine(h, KITH_BIRTHRIGHTS[h][0]));
+  }
+}
 export function fillNumina(st, role, rng) {
   const type = humanType(st)?.key;
   if (!EASY[type]) return;

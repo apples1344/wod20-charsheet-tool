@@ -3,14 +3,15 @@
  * These are this project's own short descriptions, not text from the books. They say what a choice feels like at the
  * table; what it does in full stays in the book, on the page the list shows.
  */
-import { GIFTS, ARCANOI, WRAITH_BACKGROUNDS } from './starters.js';
+import { GIFTS, ARCANOI, WRAITH_BACKGROUNDS, FELLOWSHIPS } from './starters.js';
+import { ADDONS, FAMILIES, FOMOR_POWERS, BESTOWMENTS, INDEPENDENT } from './addons.js';
 const norm = (s) => String(s || '').toLowerCase().replace(/\s*\([^()]*\)\s*$/, '').replace(/[^a-z]/g, '');
 
 const KIND = {
   Ordinary: 'No powers. Wits, nerve and whatever you carry.',
   Sorcerer: 'Learned magic the hard way, one Path at a time.',
   Psychic: 'Born with a strange gift that runs on willpower.',
-  'True Faith': 'Believes so strongly that monsters feel it.'
+  'True Faith': 'Believes so strongly that monsters feel it.', ...Object.fromEntries(Object.entries(ADDONS).map(([k, a]) => [k, a.blurb]))
 };
 const CLAN = {
   Assamite: 'Silent killers with a strict code.', 'Assamite Sorcerer': 'Blood wizards of the same clan. Ask your Storyteller.', Brujah: 'Rebels with a cause and a short temper.', 'Followers of Set': 'Tempters who find what you want and use it.',
@@ -43,14 +44,17 @@ const KITH = {
   'Arcadian Sidhe': 'Beautiful nobles, newly come from the fairy lands.', 'Autumn Sidhe': 'Beautiful nobles who have lived among humans.', Sluagh: 'Pale whisperers who collect secrets.', Troll: 'Big, strong, and their word is iron.'
 };
 const DISCIPLINE = {
-  Animalism: 'Talk to beasts and command them.', 'Assamite Sorcery': 'Blood magic of the desert, older than the Tremere.', Auspex: 'Sharper senses, auras, thoughts.', Celerity: 'Move faster than anyone can follow.', Chimerstry: 'Make people see what is not there.', Dementation: 'Stir up madness and strong feelings.',
+  Animalism: 'Talk to beasts and command them.', 'Assamite Sorcery': 'Blood magic of the desert, older than the Tremere.', Auspex: 'Sharper senses, auras, thoughts.', Celerity: 'Move faster than anyone can follow.', Daimonion: 'Dark gifts from below. Ask your Storyteller.', Chimerstry: 'Make people see what is not there.', Dementation: 'Stir up madness and strong feelings.',
   Dominate: 'Give orders that must be obeyed.', Fortitude: 'Shrug off wounds, even some fire.', Necromancy: 'Call the dead and make them answer.', Obfuscate: 'Go unseen, or wear another face.', Obtenebration: 'Shape shadows as tools and weapons.',
   Potence: 'Hit harder than any human could.', Presence: 'Be loved, feared or impossible to ignore.', Protean: 'Claws, wolf shape, sleeping in the earth.', Quietus: 'Silent killing and poisonous blood.', Serpentis: 'The gifts of the snake.', Thaumaturgy: 'Blood magic, learned like a craft.', Vicissitude: 'Reshape flesh and bone, yours or theirs.'
 };
+const KIN = { ...CLAN, ...TRIBE, ...KITH, ...Object.fromEntries(Object.entries(FAMILIES).map(([k, f]) => [k, f[3]])), [INDEPENDENT]: 'You belong to nobody, and find your own supply.' };
+const KIN_GIFT = { 'Eve’s Touch': 'Close somebody’s wounds with your hands.', 'Dona Nobis Pacem': 'Nobody near you wants to fight.', Echoes: 'Hear what was said in an empty room.' };
+const REALM = { Actor: 'Reach ordinary people.', Fae: 'Reach changelings and things of dream.', Nature: 'Reach animals, plants and weather.', Prop: 'Reach things people made.', Scene: 'Reach a whole place at once.', Time: 'Let it wait, or last longer.' };
 const BACKGROUND = {
   Allies: 'People who will help you out of friendship.', 'Alternate Identity': 'A second name with papers to prove it.', 'Black Hand Membership': 'A place in a feared army of vampires.', Contacts: 'People who know things and will tell you.', Domain: 'Hunting ground that others accept as yours.',
   Fame: 'Strangers know your face, for good or ill.', Generation: 'Closer to the first vampire: stronger blood, more of it.', Herd: 'People you can feed on safely.', Influence: 'Pull in city hall, the press, the police.', Mentor: 'Someone older who teaches and shields you.', Resources: 'Money, a home, things to sell.',
-  Retainers: 'Loyal servants or guards.', Rituals: 'Knowledge of a vampire sect’s rites.', Status: 'Your standing among your own kind.', Armory: 'Weapons, and the tools to keep them working.', 'Base of Operations': 'A safe place to plan and rest.', Guide: 'A spirit that looks out for you.',
+  Retainers: 'Loyal servants or guards.', Rituals: 'Knowledge of a vampire sect’s rites.', Status: 'Your standing among your own kind.', Domitor: 'The vampire who feeds you, and how strong that one is.', 'Double Life': 'Your old job, friends and home are still yours.', 'Family Elder': 'You have a say among your relatives.', Majordomo: 'You run your master’s house, staff and all.', Equipment: 'Gear that the family trusts you with.', 'Faerie Blood': 'How strong your fairy side is.', Armory: 'Weapons, and the tools to keep them working.', 'Base of Operations': 'A safe place to plan and rest.', Guide: 'A spirit that looks out for you.',
   Ancestors: 'The dead of your line lend you their skill.', Fate: 'A prophecy has your name in it.', Fetish: 'A thing that a spirit lives in.', Kinfolk: 'Family who know your secret.', 'Pure Breed': 'Famous blood that others can sense.', Rites: 'Ceremonies you know by heart.', 'Spirit Heritage': 'One kind of spirit treats you as family.', Totem: 'A powerful spirit watches over you.',
   Arcane: 'People forget you, and records go missing.', Avatar: 'Your inner self is strong, and full of raw magic.', Backup: 'People who come when you call for help.', Blessing: 'A strange gift that you never asked for.', Certification: 'Permits for things most people may not do.', Chantry: 'A stronghold shared with other mages.', Cult: 'Followers who believe in you.', Demesne: 'A dream place that is yours.', Destiny: 'You are meant for something, and it shows.',
   Dream: 'Borrow a skill you never learned.', Enhancement: 'Implants or changes to your body.', Familiar: 'An unusual companion that is more than a pet.', Legend: 'You echo a famous myth or story.', Library: 'Books and files that hold real answers.', Node: 'A place where raw magic wells up.', 'Past Lives': 'Memories that are not from this life.', Patron: 'A powerful helper who stays out of sight.', Rank: 'A title ordinary people respect.',
@@ -71,8 +75,8 @@ const NUMINA = {
 
 const index = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [norm(k), v]));
 const WORDS = Object.fromEntries(Object.entries({
-  char_type: KIND, char_clan: CLAN, char_breed: BREED, char_auspice: AUSPICE, char_tribe: TRIBE, char_affiliation: GROUP, char_seeming: SEEMING, char_kith: KITH,
-  Disciplines: DISCIPLINE, Backgrounds: { ...WRAITH_BACKGROUNDS, ...BACKGROUND }, Arts: ART, Numina: NUMINA, Arcanoi: ARCANOI, Gifts: Object.fromEntries(Object.entries(GIFTS).map(([k, v]) => [k, v[1]]))
+  char_type: KIND, char_clan: CLAN, char_breed: BREED, char_auspice: AUSPICE, char_tribe: TRIBE, char_affiliation: { ...GROUP, ...Object.fromEntries(FELLOWSHIPS.map(f => [f[0], f[4]])) }, char_seeming: SEEMING, char_kith: KITH, char_kin: KIN, Powers: Object.fromEntries(FOMOR_POWERS.map(p => [p[0], p[2]])), Bestowments: Object.fromEntries(BESTOWMENTS.map(b => [b[0], b[2]])),
+  Disciplines: DISCIPLINE, Backgrounds: { ...WRAITH_BACKGROUNDS, ...BACKGROUND }, Arts: { ...ART, ...REALM }, Numina: NUMINA, Arcanoi: ARCANOI, Gifts: { ...Object.fromEntries(Object.entries(GIFTS).map(([k, v]) => [k, v[1]])), ...KIN_GIFT }
 }).map(([k, v]) => [k, index(v)]));
 
 /** The line for `name`, or ''. `kind`: an identity field or a list ('char_clan', 'Backgrounds'). */
@@ -109,8 +113,12 @@ const ASK = {
   freebies: 'What is still missing?', xp: 'What have you learned since?', review: 'Meet your character'
 };
 export const example = (splat) => FIRST[splat][1];
-export function askFor(step, splat, psychic = false) {
+const ADDON_ASK = { Ghoul: 'What does the blood give you?', Revenant: 'What runs in your blood?', Fomor: 'What did it do to you?', Kinain: 'What magic did you inherit?', Enchanted: 'What did the fairies give you?' };
+/** `kind`: the type of human, for the step where they differ. */
+export function askFor(step, splat, kind = '') {
+  const psychic = kind === true || kind === 'Psychic';
   if (step === 'concept') return FIRST[splat][0];
+  if (step === 'powers' && kind in ADDON_ASK) return ADDON_ASK[kind];
   const a = ASK[step];
   return typeof a === 'object' ? a[psychic && step === 'powers' ? 'psychic' : splat] || '' : a || '';
 }

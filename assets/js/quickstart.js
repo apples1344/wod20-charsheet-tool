@@ -5,7 +5,8 @@
 // The roles are this project's own generic types, not archetypes or text from the books.
 // Pure: no DOM access, so it can be unit-tested.
 import { CREATION_LIMITS } from './rules.js';
-import { rulesKey } from './human.js';
+import { rulesKey, noVirtues } from './human.js';
+import { POOL_BASES } from './rules.js';
 
 const norm = (s) => String(s).toLowerCase().replace(/[^a-z]/g, '');
 
@@ -142,9 +143,12 @@ export function buildQuickStart({ splat, roleKey, style = 'rounded', abilities, 
   if (key === 'mortal_numina') {
     Object.assign(dots, { mortal_wp_dots: 5, mortal_wp_sq: 5 });
     notes.push(type === 'Sorcerer' ? 'Pick one ritual for each Path dot.' : 'A Phenomenon can\'t go above half your Willpower.');
+  } else if (noVirtues({ splat, inputs: { mortal_char_type: type } })) {
+    const wp = POOL_BASES[key][0].base();
+    Object.assign(dots, { mortal_wp_dots: wp, mortal_wp_sq: wp });
   } else if (splat === 'mortal' || splat === 'vampire') {
     if (type === 'True Faith') notes.push('Buy your first True Faith dot with Freebie Points (7), then add 1 Willpower for it.');
-    const vShape = shapeFor({ 7: [3, 2, 2] }, 7, 3, 4);
+    const vShape = shapeFor({ 7: [3, 2, 2], 5: [2, 2, 1] }, limits.traits.find(t => t.label === 'Virtues').limit - 3, 3, 4);
     const findV = (v) => virtueIds.find(id => norm(id.slice(id.indexOf('_adv_2_') + 7)).startsWith(v));
     role.virtues.forEach((v, i) => { const id = findV(v); if (id) dots[id] = 1 + vShape[i]; });
     const val = (v) => dots[findV(v)] || 1;
@@ -168,6 +172,6 @@ export function buildQuickStart({ splat, roleKey, style = 'rounded', abilities, 
 
   const filled = ['Virtues', 'Arete'];
   const next = limits.traits.filter(t => t.limit > 0 && !filled.includes(t.label)).map(t => `${t.label} (${t.limit})`);
-  next.push(`${limits.freebies} Freebie Points`);
+  if (limits.freebies) next.push(`${limits.freebies} Freebie Points`);
   return { dots, role, next, notes };
 }

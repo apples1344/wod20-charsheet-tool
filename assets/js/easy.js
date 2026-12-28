@@ -2,7 +2,7 @@
  * easy.js: the short windows that help someone finish a character: who they are, where the
  * Freebie Points go, and one warning before play. The rules are in identity.js and buy.js.
  */
-import { IDENTITY, missingIdentity, startingDots, follow, payGeneration, bloodOf, emptyPools } from './identity.js';
+import { IDENTITY, identityOf, missingIdentity, startingDots, follow, payGeneration, bloodOf, emptyPools } from './identity.js';
 import { startingPools } from './tools.js';
 import { freebieOffers } from './buy.js';
 import { rollD10 } from './dice.js';
@@ -18,8 +18,9 @@ import { suitsOn } from './ask.js';
 import { callIt, alsoCalled } from './names.js';
 import { LIKELY } from './people.js';
 import { QUICK_ROLES } from './quickstart.js';
-import { humanType } from './human.js';
-import { LISTS, CLAN_DISCIPLINES, choices, giftSources, giftNames, giftPage, rowsOn, rowFor, setRow } from './lists.js';
+import { humanType, HUMAN_TYPES } from './human.js';
+import { addonOf, FAMILIES, GHOUL_CLANS, KITH_REALM, KIN_TRIBES, ADDONS } from './addons.js';
+import { LISTS, listsOn, CLAN_DISCIPLINES, choices, giftSources, giftNames, giftPage, rowsOn, rowFor, setRow } from './lists.js';
 
 let api = null;
 const byId = (id) => document.getElementById(id);
@@ -47,7 +48,7 @@ const WHO = { mortal: 'Who is your human?', vampire: 'Who is your vampire?', wer
 const OTHER = '*other';
 
 export function openIdentity(afterwards = null) {
-  const sp = api.splat(), fields = IDENTITY[sp];
+  const sp = api.splat(), fields = IDENTITY[sp] && identityOf(api.capture());
   if (!fields) return false;
   const first = api.capture();
   const read = (key) => String(first.inputs[`${sp}_${key}`] || '').trim();
@@ -104,6 +105,7 @@ export function openIdentity(afterwards = null) {
     Object.keys(start).forEach(id => { const k = id.slice(sp.length + 1).replace(/_dots$/, ''); if (label[k] && st.dots[id] !== (Number(first.dots[id]) || 0)) said.push(`${label[k]} ${st.dots[id]}`); });
     d.close();
     api.applyState(st);
+    if (identityOf(st).length > fields.length && missingIdentity(st).length) { api.changed(); openIdentity(afterwards); return; } // this kind of human has one more question
     if (missingIdentity(st).length) put.add(api.slot()); else put.delete(api.slot());
     if (said.length) api.toast(`You start with ${said.join(', ')}.`);
     api.changed();
@@ -150,6 +152,10 @@ function setIdentity(key, value) {
   if (next) next.scrollIntoView({ block: 'start' }); else scrollTo({ top: 0 });
 }
 
+/** "From Vampire" above the first human of each game, and nothing in any other list. */
+const gameHead = (f, n) => { if (f.key !== 'char_type') return null; const from = (i) => humanFrom(f.options[i]?.[0]); return n && from(n) !== from(n - 1) ? el('b', { className: 'choice-from', textContent: `From ${from(n)}` }) : null; };
+const humanFrom = (key) => ADDONS[key]?.from || '';
+
 /** What a choice puts on the sheet, in a few words. */
 function facts(sp, key, value) {
   const st = { splat: sp, inputs: { [`${sp}_${key}`]: value }, dots: {} };
@@ -159,14 +165,24 @@ function facts(sp, key, value) {
   if (key === 'char_tribe') { const t = tribeRules(st); return [pools(), t?.needs ? `needs ${t.needs[0]} ${t.needs[1]}` : '', t?.never.length ? `no ${t.never.join(' or ')}` : ''].filter(Boolean).join(', '); }
   if (key === 'char_affiliation') { const a = affinityOf(st); return Array.isArray(a) ? `Affinity: ${a.map(x => x.replace(/^./, c => c.toUpperCase())).join(', ')}` : 'Affinity: any Sphere'; }
   if (key === 'char_kith') return Object.entries(kithDots(st)).map(([a, n]) => `+${n} ${{ dex: 'Dexterity', sta: 'Stamina', app: 'Appearance' }[a]}`).join('');
-  if (key === 'char_type') return { Sorcerer: '5 dots of Paths, Willpower 5', Psychic: '5 dots of powers, Willpower 5', 'True Faith': 'The first dot of Faith costs 7 Freebies' }[value] || '';
+  if (key === 'char_type') return { Sorcerer: '5 dots of Paths, Willpower 5', Psychic: '5 dots of powers, Willpower 5', 'True Faith': 'The first dot of Faith costs 7 Freebies', Ghoul: 'Potence 1, one more Discipline, Blood', Revenant: 'Potence 1, a family Discipline, Blood', Kinfolk: 'Willpower 3, no powers yet', Fomor: '3 powers, Willpower 3, no Freebies', Kinain: '1 Art, 2 Realms, 2 Glamour', Enchanted: 'A Bestowment and 6 Glamour', Consor: '21 Freebies, Willpower 3', Acolyte: '15 Freebies, Willpower 3' }[value] || '';
+  if (key === 'char_kin') return kinFacts(value);
   return '';
+}
+
+function kinFacts(v) {
+  const type = humanType(api.capture())?.key;
+  if (type === 'Revenant') return FAMILIES[v]?.[0].join(', ') || '';
+  if (type === 'Ghoul') return GHOUL_CLANS[v] ? CLAN_DISCIPLINES[v].join(', ') : 'Any Discipline, usually a physical one';
+  if (type === 'Kinain') return KITH_REALM[v] ? `Realm: ${KITH_REALM[v][0]}` : '';
+  const t = KIN_TRIBES[v];
+  return t ? [t.needs ? `needs ${t.needs[0]}` : '', t.never ? `no ${t.never.join(' or ')}` : '', t.most ? `${t.most[0]} ${t.most[1]} at most` : ''].filter(Boolean).join(', ') : '';
 }
 
 /** One fold per choice. The first one still open is unfolded; a choice made folds away and shows what it was. */
 export function identityCards(role = '') {
   const likely = suitsOn() ? (LIKELY[role] || '').split(',') : [], kind = QUICK_ROLES.find(r => r.key === role)?.label;
-  const sp = api.splat(), fields = IDENTITY[sp] || [], st = api.capture();
+  const sp = api.splat(), st = api.capture(), fields = identityOf(st).filter(f => !f.asked);
   const read = (key) => String(st.inputs[`${sp}_${key}`] || '').trim();
   const next = fields.find(f => !read(f.key))?.key;
   const card = (label, line, fact, on, run, act, suits = '') => {
@@ -182,7 +198,7 @@ export function identityCards(role = '') {
     own.dataset.act = `own-${f.key}`;
     own.addEventListener('change', () => { if (own.value.trim() !== (known ? '' : now)) setIdentity(f.key, own.value.trim()); });
     const box = el('details', { className: 'choice-fold', open: f.key === next }, el('summary', {}, el('b', { textContent: f.label }), el('span', { textContent: now || 'Choose one' })),
-      el('div', { className: 'choice-grid' }, ...f.options.map(([v, shown]) => card(f.key === 'char_gen' ? shown.split(',')[0] : v, f.key === 'char_gen' ? shown.split(', ')[1] : wordsFor(f.key, v), facts(sp, f.key, v), v === now, () => setIdentity(f.key, v), `${f.key}-${v}`, !now && kind && likely.includes(v) ? `Suits ${/^[AEIOU]/.test(kind) ? 'an' : 'a'} ${kind}` : ''))),
+      el('div', { className: 'choice-grid' }, ...f.options.flatMap(([v, shown], n) => [gameHead(f, n), card(f.key === 'char_gen' ? shown.split(',')[0] : v, f.key === 'char_gen' ? shown.split(', ')[1] : wordsFor(f.key, v), facts(sp, f.key, v), v === now, () => setIdentity(f.key, v), `${f.key}-${v}`, !now && kind && likely.includes(v) ? `Suits ${/^[AEIOU]/.test(kind) ? 'an' : 'a'} ${kind}` : '')].filter(Boolean))),
       f.closed ? null : own);
     box.dataset.field = f.key;
     box.firstChild.dataset.act = `fold-${f.key}`;
@@ -196,7 +212,7 @@ export function identityCards(role = '') {
     out.push(el('div', { className: 'choice-extra' }, el('b', { textContent: 'Your extra dot' }), el('div', { className: 'choice-grid' }, ...options.map((o, i) => card(o.label.replace(/ · Banality.*/, '').replace(' · ', ', '), '', '', i === on, () => { api.setDots(o.dots); api.changed(); }, `pool-${i}`)))));
   }
   const t = TABLE[sp], type = humanType(st)?.key;
-  if (t && !['Sorcerer', 'Psychic'].includes(type)) {
+  if (t && !['Sorcerer', 'Psychic'].includes(type) && !addonOf(st)) {
     const check = el('input', { type: 'checkbox', checked: tableOn(st), onchange: () => { setIdentity('table', check.checked ? t.key : ''); document.querySelector('[data-act="table"]')?.focus({ preventScroll: true }); } });
     check.dataset.act = 'table';
     out.push(el('details', { className: 'choice-fold choice-table', open: tableOn(st) }, el('summary', {}, el('b', { textContent: 'Storyteller option' }), el('span', { textContent: tableOn(st) ? 'On' : 'Off' })), el('label', {}, check, el('span', {}, t.label, el('small', { textContent: t.note })))));
@@ -287,7 +303,7 @@ export function openFreebies() {
       return box;
     });
     const done = !offers.length;
-    const news = Object.entries(LISTS[st.splat] || {}).filter(([part]) => choices(st, part).length).map(([part, [, one]]) => button(`New ${one}`, () => { d.close(); openList(part, true); }));
+    const news = Object.entries(listsOn(st)).filter(([part]) => choices(st, part).length).map(([part, [, one]]) => button(`New ${one}`, () => { d.close(); openList(part, true); }));
     if (st.splat === 'werewolf' && left >= 7) news.push(button('New Gift for 7', () => { d.close(); openNewGift(); }));
     d.replaceChildren(el('div', { className: 'modal-content card-box easy-box' },
       el('div', { className: 'easy-head' }, el('h3', { textContent: 'Freebie Points' }), el('strong', { textContent: `${Math.max(0, left)} left` })),
@@ -312,7 +328,7 @@ export function openFreebies() {
 /** `buying`: opened from the Freebie Points window, so new dots are paid for. Otherwise only starting dots while making a character. */
 export function openList(part, buying = false, role = '') {
   const sp = api.splat();
-  const [kind, one] = LISTS[sp][part];
+  const [kind, one] = listsOn(api.capture())[part] || LISTS[sp][part];
   // the ideas as they were when the window opened, so that no line moves under the finger
   const suits = buying || !inSteps() || !suitsOn() ? [] : (kind === 'Backgrounds' ? suitBackgrounds(api.capture(), { role }) : suitPowers(api.capture(), part, { role })).map(x => ({ ...x, name: kind === 'Backgrounds' || kind === 'Numina' ? pathParts(x.name).path : x.name }));
   const d = windowFor('pick', kind);

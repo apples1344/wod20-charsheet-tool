@@ -55,7 +55,7 @@ test('dot markup expands as expected', () => {
 test('index.html: every compact container has a known fill code and none are left unhydratable', () => {
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const codes = [...html.matchAll(/data-fill="(\w+)"/g)].map(m => m[1]);
-  assert.equal(codes.length, 395);
+  assert.equal(codes.length, 404);
   for (const c of codes) assert.ok(['d5s', 'd10', 'd5', 'b10'].includes(c), c);
   // no container is left with hand-written spans
   assert.equal(/<div class="(?:dots|boxes)-container"[^>]*><span/.test(html), false);

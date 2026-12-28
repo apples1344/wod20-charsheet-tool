@@ -6,13 +6,14 @@
 import { fillStep } from './fill.js';
 import { QUICK_ROLES } from './quickstart.js';
 import { computeCreation } from './creation.js';
-import { course, courseGaps, tribeRules, pathParts, scattered, ritualList, ritualDots, sphereCap, isBatini, startingRenown } from './course.js';
+import { course, courseGaps, warnings, tribeRules, pathParts, scattered, ritualList, ritualDots, sphereCap, isBatini, startingRenown } from './course.js';
 import { agreements, bloodPath } from './paths.js';
 import { follow } from './identity.js';
 import { groupOf } from './starting.js';
 import { rowsOn, CLAN_DISCIPLINES, clanOf } from './lists.js';
 import { clearOdd, followText, planRituals, giveAbilities, fixAffinity, fillBloodPaths, fixVirtues } from './people.js';
 import { humanType, psychicCap, faithDots } from './human.js';
+import { addonOf, familyCap, FOMOR_COMMON } from './addons.js';
 
 const copy = (st) => ({ ...st, inputs: { ...st.inputs }, dots: { ...st.dots } });
 const val = (st, id) => Number(st.dots?.[id]) || 0;
@@ -46,6 +47,21 @@ function putRight(st) {
     const top = sphereCap(st);
     Object.keys(st.dots).filter(k => k.startsWith('mage_adv_0_') && val(st, k) > top && !yes.has(`sphere:${norm(k.replace('mage_adv_0_', ''))}`)).forEach(k => { st.dots[k] = top; });
     if (isBatini(st) && !yes.has('batini')) st.dots.mage_adv_0_entropy = 0;
+  }
+  if (addonOf(st)) {
+    Object.keys(st.dots).filter(k => familyCap(st, k) && val(st, k) > familyCap(st, k) && !yes.has('family')).forEach(k => { st.dots[k] = familyCap(st, k); });
+    for (let i = 0; i < 12; i += 1) { // what belongs to another kind, or goes too high, makes room
+      const w = warnings(st, computeCreation(st)).find(x => x.stops && !x.agreed && /^(row|clan|cap|tribe|arts|heave|common|heritage|potence)/.test(x.key)), rows = rowsOn(st, 'adv_0').filter(r => r.dots), backs = rowsOn(st, 'adv_1').filter(r => r.dots);
+      if (!w) break;
+      const key = w.key.split(':')[1] || '', hit = [...rows, ...(w.step === 'backgrounds' ? backs : [])].find(r => norm(r.name) === key);
+      if (/^(row|clan)/.test(w.key) && hit) clear(hit);
+      else if (/^cap/.test(w.key) && hit) st.dots[hit.id] -= 1;
+      else if (w.key === 'tribe:most') { const r = backs.find(x => /^resources/i.test(x.name)); if (!r) break; st.dots[r.id] = 3; }
+      else if (w.key === 'tribe:needs') { if (computeCreation(st).traits.find(t => t.label === 'Backgrounds').left > 0) break; const r = [...backs].sort((a, b) => b.dots - a.dots)[0]; if (!r) break; if (r.dots === 1) clear(r); else st.dots[r.id] -= 1; }
+      else if (/^tribe/.test(w.key) && hit) clear(hit);
+      else if (['potence', 'common', 'heritage', 'arts', 'heave'].includes(w.key)) { const r = rows.filter(x => !(w.key === 'common' && FOMOR_COMMON.includes(x.name)))[rows.length - 1] || rows[rows.length - 1]; if (!r || computeCreation(st).traits.some(t => ['Disciplines', 'Powers', 'Realms'].includes(t.label) && t.left > 0 && w.key !== 'arts')) break; clear(r); }
+      else break;
+    }
   }
   const type = humanType(st)?.key;
   if (type === 'Psychic') { const top = psychicCap(val(st, 'mortal_wp_dots')); rowsOn(st, 'adv_0').filter(r => r.dots > top && !yes.has(`cap:${norm(r.name)}`)).forEach(r => { st.dots[r.id] = top; }); }

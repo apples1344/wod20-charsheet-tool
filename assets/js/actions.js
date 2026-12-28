@@ -2,6 +2,7 @@
  * actions.js: the Attack button on weapons, the buttons on each pool, and what a finished roll
  * leads to next. Every offer is a button the player presses; nothing changes by itself.
  */
+import { addonOf, typeOf, hasVitae, isRealm, powerRows } from './addons.js';
 import {
   resolveAttack, NO_ROLL, parseDamage, damagePool, MOONS, rageDifficulty, rageAtMoonrise, castingParadox, backlash, nightmare
 } from './combat.js';
@@ -25,17 +26,19 @@ const TYPE = { bashing: 'bashing', lethal: 'lethal', aggravated: 'aggravated', '
 /* ---------- pools, by short name ---------- */
 
 const POOLS = {
-  mortal: { wp: ['Willpower', 'mortal_wp_sq'] },
+  mortal: { wp: ['Willpower', 'mortal_wp_sq'], blood: ['Blood', 'mortal_blood_sq'], glamour: ['Glamour', 'mortal_glamour_sq'], gnosis: ['Gnosis', 'mortal_gnosis_sq'], rage: ['Rage', 'mortal_rage_sq'] },
   vampire: { blood: ['Blood', 'vampire_blood_sq', true], wp: ['Willpower', 'vampire_wp_sq'] },
   werewolf: { rage: ['Rage', 'werewolf_rage_sq'], gnosis: ['Gnosis', 'werewolf_gnosis_sq'], wp: ['Willpower', 'werewolf_wp_sq'] },
   mage: { quint: ['Quintessence', 'mage_quint_sq', true], para: ['Paradox', 'mage_para_sq', true], wp: ['Willpower', 'mage_wp_sq'] },
   changeling: { glamour: ['Glamour', 'changeling_glamour_sq'], nightmare: ['Nightmare', 'changeling_nightmare_sq'], wp: ['Willpower', 'changeling_wp_sq'] },
   wraith: { corpus: ['Corpus', 'wraith_corpus_sq'], pathos: ['Pathos', 'wraith_pathos_sq'], wp: ['Willpower', 'wraith_wp_sq'] }
 };
+/** The pools this character has: a human only shows those of the game that touched them. */
+const poolsNow = () => { const all = POOLS[api.splat()]; if (api.splat() !== 'mortal') return all; const d = api.capture().dots; return Object.fromEntries(Object.entries(all).filter(([k]) => k === 'wp' || d[`mortal_${k}_dots`] > 0 || d[`mortal_${k}_sq`] > 0)); };
 const NOT_SPENT = ['para', 'nightmare', 'corpus'];
 
 /** The pools a power can cost, for the card form. */
-export const spendable = () => Object.fromEntries(Object.entries(POOLS[api.splat()]).filter(([k]) => !NOT_SPENT.includes(k)).map(([k, [label]]) => [k, { label }]));
+export const spendable = () => Object.fromEntries(Object.entries(poolsNow()).filter(([k]) => !NOT_SPENT.includes(k)).map(([k, [label]]) => [k, { label }]));
 const amount = (k) => { const p = POOLS[api.splat()][k]; return p ? api.getPool(p[1], p[2]) : 0; };
 const setAmount = (k, n) => { const p = POOLS[api.splat()][k]; api.setPool(p[1], n, p[2], p[0]); };
 
@@ -49,7 +52,7 @@ export function spend(k, n = 1) {
 }
 
 /** Every pool of this game with its temporary points, for the strip at the top of Play. */
-export const poolList = () => Object.entries(POOLS[api.splat()]).map(([key, [label, , paired]]) => ({ key, label, now: amount(key), max: paired ? 20 : 10 }));
+export const poolList = () => Object.entries(poolsNow()).map(([key, [label, , paired]]) => ({ key, label, now: amount(key), max: paired ? 20 : (api.splat() === 'mortal' && key !== 'wp' && typeOf(api.capture()) !== 'Enchanted' ? Math.max(amount(key), api.capture().dots[`mortal_${key}_dots`] || 10) : 10) }));
 export const setPoolByName = setAmount;
 
 /* ---------- what a finished roll leads to ---------- */
@@ -138,7 +141,7 @@ function rowDetails(row) {
 function damageOf(name, text) {
   const dmg = parseDamage(text);
   const kind = dmg ? TYPE[dmg.type] : '';
-  const potence = () => (api.splat() === 'vampire' ? api.traits().find(t => /^potence/i.test(t.name))?.val || 0 : 0);
+  const potence = () => (['vampire', 'mortal'].includes(api.splat()) ? api.traits().find(t => /^potence/i.test(t.name))?.val || 0 : 0);
   return {
     dmg,
     damageDice: (successes) => damagePool(dmg, { strength: api.attribute('str'), potence: potence(), successes }),
@@ -261,6 +264,15 @@ function frenzyRoll() {
     hint: 'About 3 for the smell of blood, 4 for taunts or danger, 6 when pushed or tasting blood, 7 for a loved one in danger, 8 for public humiliation (V20 p.298).',
     why: cap < t.val ? 'You never roll more dice than your Blood or your Humanity.' : '',
     after: (r) => ({ text: r.netSuccesses > 0 ? `You hold on for ${plural(r.netSuccesses, 'turn')}. Five successes in all end it: count them as a long task.` : 'The Beast takes over (V20 p.298).' })
+  });
+}
+/** A ghoul's Beast is weaker: usually 3 easier than a vampire's (V20 p.501). */
+function ghoulFrenzy() {
+  const t = api.traits().find(x => x.id === 'mortal_adv_2_self-control');
+  if (!t) return;
+  api.setUpPool(Math.max(1, t.val), null, 'Resist frenzy', {
+    parts: [[t.name, t.val]], hint: 'Usually 3 easier than for a vampire: about 3 when pushed, 4 for a loved one in danger, 5 for public humiliation (V20 p.298, 501).',
+    after: (r) => ({ text: r.netSuccesses > 0 ? `You hold on for ${plural(r.netSuccesses, 'turn')}. Five successes in all end it.` : 'The Beast takes over.' })
   });
 }
 const humanity = () => api.traits().find(x => x.id === 'vampire_path_dots')?.val || 0;
@@ -403,8 +415,12 @@ export function ownRolls() {
       after: (r) => ({ text: r.netSuccesses < 1 ? 'You do not see what drives them yet.' : `Spend ${['a month', 'two weeks', 'a week', 'a day', 'a few hours'][Math.min(5, r.netSuccesses) - 1]} with them to learn what inspires them.` })
     }) }] };
   if (sp === 'mortal') {
+    const st = api.capture(), vitae = hasVitae(st), arts = typeOf(st) === 'Kinain' && powerRows(st).some(r => !isRealm(r.name));
     return { heading: 'Your powers', list: [
-      ...(dots(/^mortal_adv_0_/) ? [{ name: 'Use a Path or psychic power', text: 'Opens Numina tools', run: () => api.openHelper('numinaHelper') }] : []),
+      ...(vitae ? [{ name: 'Resist frenzy', text: 'Self-Control', run: ghoulFrenzy }, { name: 'Drink vampire blood', text: 'Fills your Blood', run: () => { const cap = st.dots.mortal_blood_dots || 2, now = amount('blood'); if (now >= cap) { api.toast(`You are full: your body holds ${cap}.`); return; } setAmount('blood', now + 1); api.toast(`Blood ${now} to ${now + 1}. Three drinks from the same vampire bind you.`); } }] : []),
+      ...(st.dots.mortal_rage_dots > 0 ? [{ name: 'Resist frenzy', text: 'Rage, and fewer than 4 successes is good', run: () => api.setUpPool(amount('rage'), rageDifficulty(moon, '', 'homid'), 'Rage: hold back', { parts: [['Rage', amount('rage')]], hint: 'Rolled like a werewolf\u2019s: the difficulty follows the moon, from 8 at new moon to 4 at full moon (W20 p.261).', after: (r) => ({ text: r.netSuccesses >= 4 ? 'Four or more: you lose yourself.' : 'You keep your head.' }) }) }] : []),
+      ...(arts ? [{ name: 'Cast a cantrip', text: 'Art + Realm. Opens the cantrip helper', run: () => api.openHelper('kinainCasting') }] : []),
+      ...(!addonOf(st) && dots(/^mortal_adv_0_/) ? [{ name: 'Use a Path or psychic power', text: 'Opens Numina tools', run: () => api.openHelper('numinaHelper') }] : []),
       ...(dots(/^mortal_faith_dots/) ? [{ name: 'Call on True Faith', text: 'Repel, or resist a power', run: () => api.openHelper('faithHelper') }] : [])] };
   }
   return { heading: '', list: [] };
@@ -453,18 +469,21 @@ export function initActions(options) {
 
 /* ---------- the Powers tab in Play ---------- */
 
-const POWERS = { mortal: [['Numina', 'mortal_adv_0_']], vampire: [['Disciplines', 'vampire_adv_0_']], werewolf: [['Gifts', 'werewolf_adv_1_', 'werewolf_adv_2_']], mage: [['Spheres', 'mage_adv_0_']], changeling: [['Arts', 'changeling_adv_1_']], wraith: [['Arcanoi', 'wraith_adv_1_']] };
+const POWERS = { mortal: [['Powers', 'mortal_adv_0_']], vampire: [['Disciplines', 'vampire_adv_0_']], werewolf: [['Gifts', 'werewolf_adv_1_', 'werewolf_adv_2_']], mage: [['Spheres', 'mage_adv_0_']], changeling: [['Arts', 'changeling_adv_1_']], wraith: [['Arcanoi', 'wraith_adv_1_']] };
 
 /** The character's powers, each with the cards its player wrote. `cards` is that list. */
 export function powerGroups(cards) {
   const sp = api.splat(), names = api.capture ? api.capture() : { splat: sp, inputs: {} };
   const pools = spendable();
-  return POWERS[sp].map(([heading, ...prefixes]) => {
+  const type = sp === 'mortal' ? addonOf(names) : null;
+  return POWERS[sp].map(([head, ...prefixes]) => {
+    const heading = sp === 'mortal' ? (type?.power?.[0] || 'Numina') : head;
     const rated = api.traits().filter(t => t.val > 0 && prefixes.some(p => t.id.startsWith(p)));
     const list = rated.flatMap(t => {
       const size = sp === 'werewolf' ? `Level ${t.val}` : `${t.val} ${t.val === 1 ? 'dot' : 'dots'}`;
       if (sp === 'mage') return [{ name: callIt(names, t.name), lines: [size, 'Opens the casting helper'], run: () => api.openCasting(t.val) }];
       if (sp === 'changeling') return [{ name: t.name, lines: [size, 'Opens the cantrip helper'], run: () => { api.pickArt(t.id); api.openHelper('cantripCasting'); } }];
+      if (type && heading === 'Arts') return [{ name: t.name, lines: [size, isRealm(t.name) ? 'Realm' : 'Opens the cantrip helper'], run: () => { if (!isRealm(t.name)) api.pickArt(t.id); api.openHelper('kinainCasting'); } }];
       const open = () => openCards(t.name);
       const mine = cards.filter(c => powerKey(c.power) === powerKey(t.name));
       if (!mine.length) return [{ name: callIt(names, t.name), lines: [size, 'Add what it rolls'], run: open }];

@@ -3,8 +3,9 @@
  * Checked against V20 p.79-86, W20 p.111-117, M20 p.250-258, C20 p.141-149, Hunters Hunted II p.35-40 and
  * M20 Sorcerer p.12, 54, 103-105. Rules are in this project's own words. Wraith: not checked, the book was not opened.
  */
-import { humanType, psychicCap, faithDots, PATHS, PHENOMENA } from './human.js';
-import { CLAN_DISCIPLINES, clanOf } from './lists.js';
+import { humanType, psychicCap, faithDots, noVirtues, PATHS, PHENOMENA } from './human.js';
+import { ADDONS, addonOf, typeOf, hasVitae, hasPower, powerRows, isPower, isRealm, familyOf, familyCap, donorClan, donorCap, kinTribe, heritageOf, KIN_TRIBES, KITH_REALM, FOMOR_COMMON, FOMOR_TIMES, plainName } from './addons.js';
+import { CLAN_DISCIPLINES, clanOf, ownDisciplines } from './lists.js';
 import { sensible } from './sense.js';
 import { fellowshipOf } from './starters.js';
 import { bookPath } from './names.js';
@@ -134,8 +135,15 @@ export function personGaps(st) {
   return ask.filter(([k]) => !sensible(text(st, k), k === 'char_name' ? 2 : 3)).map(([key, label]) => ({ key, label, blank: !text(st, key) }));
 }
 export const stillBlank = (st) => (st.splat === 'vampire' && !text(st, 'weakness_box') ? ['clan weakness'] : []);
+/** What a new player should know before choosing one of these. */
+const ADDON_WHO = {
+  Ghoul: 'A ghoul needs vampire blood every month. Three drinks from the same vampire bind you to that one (V20 p.500).', Revenant: 'Your body makes its own vampire blood, 1 point a day. You start with fewer Virtues than most (Ghouls & Revenants p.116).',
+  Kinfolk: 'Seeing a werewolf does not break your mind, and your pack family knows your name. You start with no powers (W20 p.379-383).', Fomor: 'Usually an enemy, made by corruption. Ask your Storyteller before you play one (W20 p.428).',
+  Kinain: 'C20 gives no numbers for a kinain\u2019s Attributes, Abilities, Willpower or Freebies. This site uses the ones W20 has for Kinfolk: ask your Storyteller.', Enchanted: 'Every point of Glamour you spend is gone for good, and at 0 you forget it all (C20 p.462). The book gives no creation numbers, so this site uses the ones W20 has for Kinfolk: ask your Storyteller.',
+  Consor: 'Knows what mages are, and is good at something they need. In the Technocracy: an extraordinary citizen (M20 p.623). 21 Freebies (Gods & Monsters p.187).', Acolyte: 'A helper with less experience: like a consor, with 15 Freebies (Gods & Monsters p.187).'
+};
 export const whoRule = (st) => (psychic(st) || sorcerer(st) ? 'This kind of human has no Virtues or Humanity. The book gives Willpower 5 instead (M20 Sorcerer p.104). For a hunter with a small gift, choose Ordinary and buy Numina with Freebies (Hunters Hunted II p.35).'
-  : (/metis/i.test(text(st, 'char_breed')) ? 'A metis always has a deformity. Choose one with your Storyteller and write it under Flaws or in your notes (W20 p.74).' : ''));
+  : ADDON_WHO[typeOf(st)] || (/metis/i.test(text(st, 'char_breed')) ? 'A metis always has a deformity. Choose one with your Storyteller and write it under Flaws or in your notes (W20 p.74).' : ''));
 
 /** What to know before the Abilities or Attributes are placed, because a later step depends on it. */
 export function lookAhead(st, step) {
@@ -159,6 +167,7 @@ export function course(st) {
       backgrounds(),
       { key: 'powers', label: 'Paths', groups: ['Numina'], rule: `A few short questions. A Path is a kind of magic, and one or two strong ones beat five weak ones (M20 Sorcerer p.12, 104).${/fenian/i.test(text(st, 'char_affiliation')) ? ' For a Fenian, Paths outside the family cost more XP later (p.85).' : ''}` }
     ];
+    if (addonOf(st)) return addonCourse(st, backgrounds);
     return [backgrounds(), virtues(st, 'Hunters Hunted II p.40')];
   }
   if (st.splat === 'vampire') {
@@ -199,6 +208,42 @@ export function course(st) {
     { key: 'passions', label: 'Passions', groups: ['Passions', 'Fetters'], rule: 'Two kinds of ties: what you still want, and what you can\'t let go of. Check the limits in your book.' }
   ];
 }
+/** The steps of a human touched by another game, by that game's book. */
+function addonCourse(st, backgrounds) {
+  const type = typeOf(st), powers = (label, groups, rule) => ({ key: 'powers', label, groups, rule });
+  if (hasVitae(st)) {
+    const own = ownDisciplines(st).filter(d => d !== 'Potence'), cap_ = donorCap(domitorOf(st));
+    return [
+      powers('Disciplines', ['Disciplines'], `Potence comes with the blood. Choose 1 more dot${type === 'Revenant' && !own.length ? ', and choose your family in Kind first: it says which come easily' : own.length ? `: ${list(own, 'or')}` : '. Celerity and Fortitude are the usual ones'}. Blood like yours carries a Discipline to ${cap_} ${cap_ === 1 ? 'dot' : 'dots'} (V20 p.499).`),
+      backgrounds(type === 'Revenant' ? undefined : 'What your character has. A Domitor is the vampire who feeds you, and older ones let you learn more (Ghouls & Revenants p.122).'), virtues(st, 'Ghouls & Revenants p.116')
+    ];
+  }
+  if (type === 'Kinfolk') {
+    const t = KIN_TRIBES[kinTribe(st)], who = kinTribe(st), r = [];
+    if (t?.needs) r.push(`${who} need ${t.needs[0]}.`);
+    if (t?.never) r.push(`${who} can't take ${list(t.never, 'or')}.`);
+    if (t?.most) r.push(`${who} stop at ${t.most[1]} in ${t.most[0]}.`);
+    if (t?.note) r.push(`No ${t.note} either.`);
+    return [backgrounds(`What your character has. Gifts come later, taught by a spirit or a werewolf.${r.length ? ` ${r.join(' ')} (W20 p.381)` : ''}`)];
+  }
+  if (type === 'Fomor') return [
+    powers('Powers', ['Powers'], 'Take one of Armored Skin, Berserker or Gifted Fomor, usually Immunity to the Delirium too, and 1 to 3 that are your own. Three in all is usual, five is the most (W20 p.429).'), backgrounds('Three dots, and only Allies, Contacts or Resources (W20 p.429).')
+  ];
+  if (type === 'Kinain') {
+    const h = heritageOf(st), arts = 1 + faerieBlood(st);
+    return [
+      backgrounds('What your character has. Each dot of Faerie Blood lets you learn one more Art later on (C20 p.461).'),
+      powers('Arts and Realms', ['Arts', 'Realms'], `One dot of an Art, and two of Realms: ${h ? `one in ${KITH_REALM[h][0]}, your heritage's own` : 'one in your heritage\u2019s own'}, and one anywhere. You can learn ${arts} ${arts === 1 ? 'Art' : 'Arts'} in all (C20 p.460).`)
+    ];
+  }
+  if (type === 'Enchanted') return [powers('Bestowments', ['Bestowments'], 'What your fairy friend gave you. It always helps a little, and for 1 Glamour it helps a lot. The book doesn\u2019t say how many you get, so start with one and ask your Storyteller (C20 p.462).'), backgrounds()];
+  return [backgrounds(type === 'Consor' ? 'What your character has. A consor needs at least 1 dot in Mentor: the mage they work with (Gods & Monsters p.187).' : undefined)];
+}
+const backDots = (st, name) => named(st, 'mortal_adv_1_').find(r => r.name.toLowerCase().startsWith(name))?.dots || 0;
+const domitorOf = (st) => backDots(st, 'domitor');
+const faerieBlood = (st) => backDots(st, 'faerie blood');
+const isArt = (r) => r.name && !isRealm(r.name);
+
 function virtues(st, page) {
   const v = (n) => sum(st, new RegExp(`^${st.splat}_adv_2_${n}`));
   return { key: 'virtues', label: 'Virtues', groups: ['Virtues'], rule: `Conscience and Self-Control add up to your Humanity, now ${v('conscience') + v('self-control')}. Courage is your Willpower, now ${v('courage')}. The first dot in each is free (${page}).` };
@@ -211,7 +256,7 @@ export const TABLE = {
   vampire: { key: 'inhuman', label: '4 Discipline dots and no Backgrounds', note: 'For less human vampires, if your Storyteller says so (V20 p.85).' },
   mortal: { key: 'expert', label: '7, 5 and 3 Attribute dots instead of 6, 4 and 3', note: 'For expert hunters, if your Storyteller says so (Hunters Hunted II p.37).' }
 };
-export const tableOn = (st) => Boolean(TABLE[st.splat]) && text(st, 'table') === TABLE[st.splat].key && !psychic(st) && !sorcerer(st);
+export const tableOn = (st) => Boolean(TABLE[st.splat]) && text(st, 'table') === TABLE[st.splat].key && !psychic(st) && !sorcerer(st) && !addonOf(st);
 /** The starting numbers of a game as this table plays it. */
 export function limitsAt(st, limits) {
   if (!limits || !tableOn(st)) return limits;
@@ -223,7 +268,7 @@ export function limitsAt(st, limits) {
 
 /** Paths, powers of the mind or Arcanoi spread so thin that none of them does much. */
 export function scattered(st) {
-  const part = { mortal: 'mortal_adv_0_', wraith: 'wraith_adv_1_' }[st.splat], r = part ? named(st, part) : [];
+  const part = addonOf(st) ? '' : { mortal: 'mortal_adv_0_', wraith: 'wraith_adv_1_' }[st.splat], r = part ? named(st, part) : [];
   return r.length >= 4 && r.filter(x => x.dots >= 2).length < 2 ? r : [];
 }
 /** What an experienced Storyteller would point out, most important first. Nothing here is required. */
@@ -257,7 +302,6 @@ const samePath = (a, b) => plain(a) === plain(b);
 /** What a Sorcerer has not answered yet, in the order the step asks. */
 function sorcererGaps(st, paths, dots) {
   const out = [], who = fellowshipOf(text(st, 'char_affiliation')), cast = text(st, 'cast_attr'), best = text(st, 'affinity');
-  if (!sensible(text(st, 'char_affiliation'))) out.push('Say who taught you.');
   if (!val(st, `mortal_attr_${cast.slice(0, 3).toLowerCase()}`)) out.push('Choose what you cast with.');
   if (!sensible(practices(text(st, 'practice')).all)) out.push('Say how you work your magic.');
   const open = paths.filter(r => r.name && !pathParts(r.name).ability).map(r => r.name);
@@ -308,6 +352,7 @@ export function warnings(st, c) {
     for (const k of Object.keys(st.dots).filter(x => x.startsWith('mage_adv_0_') && val(st, x) > top)) { const s = cap(k.replace('mage_adv_0_', '')); add('powers', `sphere:${plain(s)}`, `${s} is above your ${top < arete ? 'Willpower' : 'Arete'}.`, 'M20 p.329'); }
     if (isBatini(st) && val(st, 'mage_adv_0_entropy')) add('powers', 'batini', 'Batini never learn Entropy.', 'M20 p.203');
   }
+  if (addonOf(st)) addonWarnings(st, add, over);
   if (type === 'Psychic') {
     const top = psychicCap(val(st, 'mortal_wp_dots'));
     for (const r of named(st, 'mortal_adv_0_').filter(x => x.dots > top)) add('powers', `cap:${plain(r.name)}`, `${r.name || 'A power'} is above half your Willpower.`, `${SORC} p.54`);
@@ -338,6 +383,40 @@ export function warnings(st, c) {
   }
   return out;
 }
+function addonWarnings(st, add, over) {
+  const type = typeOf(st), rows = powerRows(st).filter(r => sensible(r.name)), kind = ADDONS[type].power?.[0], back = named(st, 'mortal_adv_1_');
+  if (kind) { // a power left over from another kind of human
+    const mine = kind === 'Arts' ? ['Arts', 'Realms'] : [kind], stray = rows.find(r => !mine.some(k => isPower(k, r.name)) && (['Powers', 'Bestowments', 'Gifts', 'Realms'].some(k => isPower(k, r.name)) || (kind !== 'Disciplines' && Object.values(CLAN_DISCIPLINES).flat().includes(r.name)) || PATHS.concat(PHENOMENA).some(([n]) => plain(n) === plain(r.name) && !(kind === 'Arts' && n === 'Oneiromancy'))));
+    if (stray) add('powers', `row:${plain(stray.name)}`, `${stray.name} belongs to another kind of character. Take it off, or keep it if your Storyteller agrees.`, ADDONS[type].source.split(',')[0]);
+  }
+  if (hasVitae(st)) {
+    const own = ownDisciplines(st), others = own.length ? rows.filter(r => !['potence', ...own.map(plain)].includes(plainName(r.name))) : [], max = donorCap(domitorOf(st)), who = familyOf(st) ? 'your family\u2019s' : `one a ${donorClan(st)} donor has`;
+    if (rows.length && !hasPower(st, 'Potence')) add('powers', 'potence', 'Every ghoul starts with 1 dot of Potence.', 'Ghouls & Revenants p.116', { start: true });
+    if (others.reduce((s, r) => s + r.dots, 0) > over('Disciplines')) add('powers', `clan:${plain(others[0].name)}`, `${others[0].name} is not ${who}.`, 'V20 p.499', { start: true });
+    for (const r of rows.filter(x => x.dots > max)) add('powers', `cap:${plain(r.name)}`, `${r.name} stops at ${max} with blood like yours. It takes a donor of the 7th Generation or lower to go higher.`, 'V20 p.499');
+    const over_ = Object.keys(st.dots).find(k => familyCap(st, k) && val(st, k) > familyCap(st, k));
+    if (over_) add(/_abi_/.test(over_) ? 'abilities' : 'virtues', 'family', familyOf(st) === 'Ducheski' ? 'No Talent of a Ducheski goes above 2.' : 'An Enrathi stops at Conscience 2 and Humanity 3.', `Ghouls & Revenants p.${familyOf(st) === 'Ducheski' ? 94 : 96}`);
+  }
+  if (type === 'Kinfolk') {
+    const who = kinTribe(st), t = KIN_TRIBES[who] || {}, bad = back.find(r => (t.never || []).some(n => plainName(r.name) === plain(n))), much = t.most && back.find(r => plainName(r.name) === plain(t.most[0]) && r.dots > t.most[1]);
+    if (bad) add('backgrounds', `tribe:${plain(bad.name)}`, `${who} Kinfolk can't take ${bad.name}.`, 'W20 p.381', { start: true });
+    if (much) add('backgrounds', 'tribe:most', `${who} Kinfolk stop at ${t.most[1]} in ${t.most[0]}.`, 'W20 p.381', { start: true });
+    if (t.needs && !back.some(r => plainName(r.name) === plain(t.needs[0]) && r.dots >= t.needs[1])) add('backgrounds', 'tribe:needs', `${who} Kinfolk need ${t.needs[0]}.`, 'W20 p.381', { start: true });
+  }
+  if (type === 'Fomor' && rows.length) {
+    if (!FOMOR_COMMON.some(n => hasPower(st, n))) add('powers', 'common', `A fomor has at least one of ${list(FOMOR_COMMON, 'or')}.`, 'W20 p.429');
+    if (hasPower(st, 'Hazardous Heave') && !hasPower(st, 'Hazardous Breath')) add('powers', 'heave', 'Hazardous Heave needs Hazardous Breath first.', 'W20 p.434');
+    for (const r of rows.filter(x => isPower('Powers', x.name) && x.dots > timesOf(x.name))) add('powers', `cap:${plain(r.name)}`, `${r.name} can be taken ${timesOf(r.name) === 1 ? 'once' : `${timesOf(r.name)} times`}.`, 'W20 p.430-437');
+  }
+  if (type === 'Kinain') {
+    const arts = rows.filter(isArt), most = 1 + faerieBlood(st), h = heritageOf(st);
+    if (arts.length > most) add('powers', 'arts', `You can learn ${most} ${most === 1 ? 'Art' : 'Arts'}, and you have ${arts.length}. Faerie Blood lets you learn more.`, 'C20 p.461');
+    if (h && rows.some(r => isRealm(r.name)) && !hasPower(st, KITH_REALM[h][0])) add('powers', 'heritage', `One Realm dot goes in ${KITH_REALM[h][0]}, your heritage's own.`, 'C20 p.460', { start: true });
+  }
+  if (type === 'Consor' && anyDots(back) && !backDots(st, 'mentor')) add('backgrounds', 'mentor', 'A consor needs at least 1 dot in Mentor.', 'M20 Gods & Monsters p.187', { start: true });
+}
+const anyDots = (rows) => rows.some(r => r.dots);
+const timesOf = (name) => FOMOR_TIMES[Object.keys(FOMOR_TIMES).find(k => plain(k) === plainName(name))] || 1;
 /** Those that hold for this sheet now: a grown character is past the rules of creation. */
 export const liveWarnings = (st, c) => warnings(st, c).filter(w => !(w.start && c?.xp?.beyond));
 
@@ -381,7 +460,8 @@ export function courseGaps(st, c) {
   }
   const [power, step] = { mortal: ['mortal_adv_0_', 'powers'], vampire: ['vampire_adv_0_', 'disciplines'], changeling: ['changeling_adv_1_', 'powers'], wraith: ['wraith_adv_1_', 'powers'] }[st.splat] || [];
   if (power) { const names = named(st, power).filter(r => r.name).map(r => plain(st.splat === 'mortal' ? pathParts(r.name).path : r.name)), twice = named(st, power).find(r => r.name && names.filter(n => n === plain(st.splat === 'mortal' ? pathParts(r.name).path : r.name)).length > 1); if (twice) say(step, `${st.splat === 'mortal' ? pathParts(twice.name).path : twice.name} is there twice.`); }
-  if (['vampire', 'mortal'].includes(st.splat) && !psychic(st) && !sorcerer(st)) {
+  if (typeOf(st) === 'Kinain' && heritageOf(st) && /\(choose one\)/.test(text(st, 'kin_box'))) say('powers', 'Choose your Birthright.');
+  if (['vampire', 'mortal'].includes(st.splat) && !noVirtues(st)) {
     const v = Object.keys(st.dots).filter(k => k.startsWith(`${st.splat}_adv_2_`));
     if (v.some(k => val(st, k)) && v.some(k => !val(st, k))) say('virtues', 'Every Virtue has at least 1 dot.');
   }
@@ -424,6 +504,34 @@ export function ruleLimit(st, id, want, name = '', paying = false) {
     if (sphere === 'entropy' && isBatini(st)) return stop(0, 'Batini never learn Entropy (M20 p.203).', 'batini');
     return stop(top, top < arete ? `Your Willpower is ${top}, so no Sphere goes above ${top} (M20 p.329).` : `Your Arete is ${arete}, so no Sphere goes above ${arete} (M20 p.329). Raise Arete ${paying ? 'first' : 'above'} to go higher.`, `sphere:${sphere}`);
   }
+  if (addonOf(st)) {
+    const type = typeOf(st), most = familyCap(st, id);
+    if (most) { const s = stop(most, familyOf(st) === 'Ducheski' ? 'No Talent of a Ducheski goes above 2 (Ghouls & Revenants p.94).' : 'An Enrathi stops at Conscience 2 and Humanity 3 (Ghouls & Revenants p.96).', 'family'); if (s) return s; }
+    if (['Consor', 'Acolyte'].includes(type) && /_(custom_)?abi_|_adv_1_/.test(id)) return stop(4, 'Nothing here goes above 4 at the start (Gods & Monsters p.187).', 'four');
+    if (/^mortal_adv_1_/.test(id) && type === 'Kinfolk') {
+      const who = kinTribe(st), t = KIN_TRIBES[who] || {};
+      if (t.never?.some(n => plain(n) === plainName(name))) return stop(0, `${who} Kinfolk can't take this one (W20 p.381).`, `tribe:${plain(name)}`);
+      if (t.most && plain(t.most[0]) === plainName(name)) return stop(t.most[1], `${who} Kinfolk stop at ${t.most[1]} here (W20 p.381).`, 'tribe:most');
+    }
+    if (!/^mortal_adv_0_/.test(id) || !name.trim()) return null;
+    if (type === 'Kinfolk') return stop(0, 'Kinfolk learn Gifts in play, for XP (W20 p.383).');
+    if (hasVitae(st)) {
+      const own = ownDisciplines(st), max = donorCap(domitorOf(st));
+      if (!paying && own.length && !['potence', ...own.map(plain)].includes(plainName(name))) return stop(0, `Your starting dots go in Potence, ${list(own.filter(d => d !== 'Potence'), 'or')} (V20 p.499).`, `clan:${plain(name)}`);
+      return stop(max, `Blood like yours carries a Discipline to ${max}. An older donor, the Domitor Background at 4 or 5, takes it higher (V20 p.499).`, `cap:${plain(name)}`);
+    }
+    if (type === 'Fomor') {
+      const total = powerRows(st).reduce((s, r) => s + r.dots, 0), times = isPower('Powers', name) ? timesOf(name) : 5;
+      if (total >= 5) return stop(from, 'Five powers is the most a new fomor has (W20 p.429).', 'many');
+      return stop(times, times === 1 ? 'This one is there or not: 1 dot is all of it.' : `This one can be taken ${times} times (W20 p.430-437).`, `cap:${plain(name)}`);
+    }
+    if (type === 'Enchanted') return stop(1, 'A Bestowment has no levels: 1 dot is all of it (C20 p.462).');
+    if (type === 'Kinain' && !isRealm(name)) {
+      const others = powerRows(st).filter(r => isArt(r) && r.id !== id);
+      if (!from && paying && others.length) return stop(0, 'A second Art is learned in play, for XP (C20 p.461).', 'arts');
+    }
+    return null;
+  }
   if (/^mortal_adv_0_/.test(id)) {
     if (psychic(st)) { const max = psychicCap(val(st, 'mortal_wp_dots')); return stop(max, `Your Willpower is ${val(st, 'mortal_wp_dots')}, so ${max} is the most: half of it (M20 Sorcerer p.54). Raise Willpower to go higher.`, `cap:${plain(name)}`); }
     if (sorcerer(st) && name.trim()) {
@@ -436,6 +544,16 @@ export function ruleLimit(st, id, want, name = '', paying = false) {
 
 /** Why a Background is not on offer, or ''. For the list. */
 export function backgroundNote(st, name) {
+  if (typeOf(st) === 'Kinfolk') {
+    const who = kinTribe(st), k = KIN_TRIBES[who] || {};
+    if (k.never?.includes(name)) return `not for ${who}`;
+    if (k.rarely?.includes(name)) return 'only animals, not people';
+    if (k.most?.[0] === name) return `${k.most[1]} at most for your tribe`;
+    if (k.needs?.[0] === name) return `your tribe needs ${k.needs[1]}`;
+  }
+  if (typeOf(st) === 'Consor' && name === 'Mentor') return 'a consor needs 1';
+  if (['Consor', 'Acolyte'].includes(typeOf(st)) && ['Enhancement', 'Sanctum', 'Totem'].includes(name)) return 'counts double';
+  if (['Consor', 'Acolyte'].includes(typeOf(st)) && UNION_ONLY.includes(name) && name !== 'Dream' && !TECHNOCRACY.test(text(st, 'char_affiliation'))) return 'if you serve the Technocracy';
   const t = tribeRules(st);
   if (t?.never.includes(name)) return `not for ${t.who}`;
   if (t?.rarely.includes(name)) return 'discouraged for your tribe';

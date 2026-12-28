@@ -20,7 +20,7 @@ function tagSheet(root) {
   for (const el of root.children) {
     if (el.matches('.wod-header')) { area = el.textContent.trim(); mark(el, 'hide'); continue; }
     if (el.matches('.section-title')) { mark(el, 'traits'); continue; }
-    if (el.matches('.werewolf-shift-bar, .wraith-shadow-block, #mageCasting, #cantripCasting')) { mark(el, 'show'); continue; }
+    if (el.matches('.werewolf-shift-bar, .wraith-shadow-block, #mageCasting, #cantripCasting, #kinainCasting')) { mark(el, 'show'); continue; }
     if (el.matches('.numina-helper, .armor-block')) { mark(el, 'traits'); continue; }
     if (el.querySelector('.combat-table')) { mark(el, 'traits'); continue; }
     if (el.querySelector('.pool-box')) {

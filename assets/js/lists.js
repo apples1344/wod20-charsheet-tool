@@ -3,6 +3,7 @@
  * Names and page numbers only: what each one does stays in the book. A player can always type their own.
  */
 import { PATHS, PHENOMENA, humanType, rulesKey } from './human.js';
+import { addonOf, donorClan, familyOf, FAMILIES, PHYSICAL, KIN_GIFTS, FOMOR_POWERS, FOMOR_COMMON, DELIRIUM, BESTOWMENTS, REALM_NAMES } from './addons.js';
 import { GIFTS, GIFT_SOURCES, ARCANOI, WRAITH_BACKGROUNDS, fellowshipOf } from './starters.js';
 
 const DISCIPLINES = [['Animalism', 128], ['Assamite Sorcery', 440], ['Auspex', 134], ['Celerity', 142], ['Chimerstry', 144], ['Dementation', 147], ['Dominate', 151], ['Fortitude', 158], ['Necromancy', 159], ['Obfuscate', 184], ['Obtenebration', 188], ['Potence', 192], ['Presence', 193], ['Protean', 199], ['Quietus', 203], ['Serpentis', 209], ['Thaumaturgy', 212], ['Vicissitude', 241]];
@@ -43,13 +44,48 @@ export const LISTS = {
   changeling: { adv_0: ['Backgrounds', 'Background'], adv_1: ['Arts', 'Art'] },
   wraith: { adv_0: ['Backgrounds', 'Background'], adv_1: ['Arcanoi', 'Arcanos'] } // names only: that book was not opened
 };
+/** The lists of this character. A human touched by another game has that game's powers in the first column, or none. */
+export function listsOn(state) {
+  const all = LISTS[state?.splat] || {}, a = addonOf(state);
+  if (!a) return all;
+  return { ...(a.power ? { adv_0: a.power } : {}), adv_1: all.adv_1 };
+}
 const bare = (o) => Object.keys(o).map(name => ({ name, page: '' }));
 
 export const clanOf = (state) => { const c = String(state.inputs?.vampire_char_clan || ''); return /old clan|antitribu/i.test(c) ? '' : Object.keys(CLAN_DISCIPLINES).find(k => c.toLowerCase().includes(k.toLowerCase())) || ''; };
 
+const only = (list, names) => list.filter(b => names.includes(b.name));
+/** Backgrounds each kind of touched human can have, by its own book. */
+const V20_FOR_GHOULS = only(BACKGROUNDS.vampire, ['Allies', 'Alternate Identity', 'Contacts', 'Fame', 'Influence', 'Mentor', 'Resources', 'Retainers']);
+const GR_BACKGROUNDS = from('Ghouls & Revenants', [['Domitor', 122], ['Double Life', 122], ['Family Elder', 122], ['Majordomo', 124]]);
+const FOR_COMPANIONS = BACKGROUNDS.mage.filter(b => b.name !== 'Avatar');
+const TOUCHED_BACKGROUNDS = {
+  Ghoul: (st) => [...V20_FOR_GHOULS, ...only(GR_BACKGROUNDS, donorClan(st) ? ['Domitor', 'Double Life', 'Majordomo'] : [])], Revenant: () => [...V20_FOR_GHOULS, ...only(GR_BACKGROUNDS, ['Family Elder'])],
+  Kinfolk: () => [...only(BACKGROUNDS.werewolf, ['Allies', 'Contacts', 'Mentor', 'Pure Breed', 'Resources']), { name: 'Equipment', page: 'W20 p.380' }], Fomor: () => only(BACKGROUNDS.werewolf, ['Allies', 'Contacts', 'Resources']),
+  Kinain: () => [{ name: 'Faerie Blood', page: 'C20 p.461' }, ...only(BACKGROUNDS.changeling, ['Chimera', 'Contacts', 'Mentor', 'Resources', 'Treasures'])], Enchanted: () => only(BACKGROUNDS.changeling, ['Contacts', 'Mentor', 'Resources', 'Treasures']),
+  Consor: () => FOR_COMPANIONS, Acolyte: () => FOR_COMPANIONS
+};
+/** The Disciplines a ghoul's donor or a revenant's family has, or [] when any will do. */
+export const ownDisciplines = (state) => { const f = familyOf(state), c = donorClan(state); return f ? FAMILIES[f][0] : (c ? CLAN_DISCIPLINES[c] : []); };
+const DAIMONION = { name: 'Daimonion', page: 'Ghouls & Revenants p.92' };
+function touchedChoices(state, kind) {
+  const all = from('V20', DISCIPLINES), page = (n) => all.find(d => d.name === n) || (n === 'Daimonion' ? DAIMONION : { name: n, page: '' });
+  if (kind === 'Disciplines') {
+    const own = ownDisciplines(state), who = familyOf(state) || donorClan(state), first = [...new Set(own.length ? ['Potence', ...own] : PHYSICAL)];
+    if (!own.length) return [{ heading: 'Disciplines', items: [...first.map(page), ...all.filter(d => !first.includes(d.name))] }];
+    return [{ heading: who, items: first.map(page) }, { heading: 'Others, if your Storyteller agrees', items: all.filter(d => !first.includes(d.name)) }];
+  }
+  if (kind === 'Gifts') return [{ heading: 'Made for Kinfolk', items: from('W20', KIN_GIFTS) }];
+  if (kind === 'Arts') return [{ heading: 'Arts', items: from('C20', ARTS) }, { heading: 'Realms', items: from('C20', REALM_NAMES.map(n => [n, { Actor: 233, Fae: 233, Nature: 234, Prop: 235, Scene: 235, Time: 235 }[n]])) }];
+  if (kind === 'Bestowments') return [{ heading: 'Bestowments', items: from('C20', BESTOWMENTS) }];
+  if (kind === 'Powers') { const first = [...FOMOR_COMMON, DELIRIUM], w = from('W20', FOMOR_POWERS); return [{ heading: 'Nearly every fomor has these', items: only(w, first) }, { heading: 'Your own', items: w.filter(p => !first.includes(p.name)) }]; }
+  return [];
+}
+
 /** What the list offers: [{ heading, items: [{ name, page }] }]. */
 export function choices(state, part) {
-  const sp = state.splat, kind = LISTS[sp]?.[part]?.[0];
+  const sp = state.splat, kind = listsOn(state)[part]?.[0], touched = addonOf(state);
+  if (touched) return kind === 'Backgrounds' ? [{ heading: 'Backgrounds', items: TOUCHED_BACKGROUNDS[state.inputs.mortal_char_type](state) }] : touchedChoices(state, kind);
   if (kind === 'Arcanoi') return [{ heading: 'Arcanoi', items: bare(ARCANOI) }];
   if (sp === 'wraith') return [{ heading: 'Backgrounds', items: bare(WRAITH_BACKGROUNDS) }];
   if (kind === 'Backgrounds') return [{ heading: 'Backgrounds', items: rulesKey(state) === 'mortal_numina' ? SORCERER_BACKGROUNDS : BACKGROUNDS[sp] }];

@@ -4931,7 +4931,12 @@ function applyQuickStart(roleKey, style) {
 
   const q = buildQuickStart({ splat: sp, roleKey, style, abilities, virtueIds, type: chosenType });
   const state = captureCurrentState();
-  if (chosenType) state.inputs.mortal_char_type = chosenType;
+  if (chosenType) {
+    const before = { ...state, inputs: { ...state.inputs }, dots: { ...state.dots } };
+    state.inputs.mortal_char_type = chosenType;
+    Object.assign(state.dots, follow(before, state));
+    Object.assign(state.inputs, followText(before, state));
+  }
   Object.assign(state.dots, q.dots);
   const conceptKey = `${sp}_char_concept`;
   if (conceptKey in state.inputs && !state.inputs[conceptKey].trim()) state.inputs[conceptKey] = q.role.label;

@@ -9,8 +9,10 @@ import {
   DAMAGE_TYPES, SOAK_SPECIAL, soakPool, damageAfterSoak, markDamage, nextHealing, healsLikeHuman
 } from './tools.js';
 import {
-  HUMAN_TYPES, humanType, PATHS, PHENOMENA, FAITH_LABELS, FAITH_START_MAX, faithDots, faithRoll, pathRoll, psychicRoll, psychicCap
+  HUMAN_TYPES, humanType, noVirtues, PATHS, PHENOMENA, FAITH_LABELS, FAITH_START_MAX, faithDots, faithRoll, pathRoll, psychicRoll, psychicCap
 } from './human.js';
+import { ADDONS, addonOf, typeOf, hasVitae, isRealm, powerRows, REALM_NAMES } from './addons.js';
+import { identityOf } from './identity.js';
 import { howBox } from './explain-ui.js';
 import { CASTING_CHANGES, fallDamage } from './situation.js';
 import { afterCasting, afterCost } from './actions.js';
@@ -130,6 +132,7 @@ export function openXpLog(sp, find = '') {
       const ul = el('ul', { className: 'xp-buy' }, ...rowsOf());
       search.addEventListener('input', () => ul.replaceChildren(...rowsOf()));
       shop.append(el('h4', { textContent: 'You can afford' }), search, ul);
+      if (sp === 'mortal' && typeOf(api.capture()) === 'Kinfolk') shop.append(el('p', { className: 'helper-note', textContent: 'A level 1 Gift costs 15 for your breed or tribe and 20 for any other, 5 more when a werewolf teaches it (W20 p.383). Log it below.' }));
       if (sp === 'werewolf') shop.append(el('p', { className: 'helper-note', textContent: 'A new Gift costs its level \u00d7 3, or \u00d7 5 outside your breed, auspice and tribe. Log it below.' }));
     }
     if (lastBuy?.sp === sp) shop.append(el('button', { type: 'button', className: 'btn btn-sm', textContent: 'Undo the last purchase', onclick: () => { undoBuy(); draw(); } }));
@@ -230,13 +233,13 @@ function bindCasting() {
 const cantrip = { art: '', realms: new Set(), missing: 0, wyrd: 'wyrd', bunk: 0, affinity: false, mod: 0 };
 
 function drawCantrip() {
-  const box = byId('cantripBody');
+  const kinain = api.splat() === 'mortal', box = byId(kinain ? 'kinainBody' : 'cantripBody');
   if (!box) return;
-  const traits = api.traits();
-  const arts = traits.filter(t => /^changeling_adv_1_/.test(t.id) && t.val > 0);
-  const every = traits.filter(t => /^changeling_adv_2_/.test(t.id)), realms = every.filter(t => t.val > 0);
+  const traits = api.traits(), rows = kinain ? powerRows(api.capture()).map(r => ({ id: r.id, name: r.name, val: r.dots })) : [];
+  const arts = kinain ? rows.filter(r => !isRealm(r.name)) : traits.filter(t => /^changeling_adv_1_/.test(t.id) && t.val > 0);
+  const every = kinain ? REALM_NAMES.map(n => rows.find(r => r.name.toLowerCase() === n.toLowerCase()) || { id: '', name: n, val: 0 }) : traits.filter(t => /^changeling_adv_2_/.test(t.id)), realms = every.filter(t => t.val > 0);
   if (!arts.length) { box.replaceChildren(note('Give an Art and a Realm some dots first. Then this works out the dice, the difficulty and the Glamour.')); return; }
-  const key = (t) => t.id.replace(/^changeling_adv_2_/, '');
+  const key = (t) => (kinain ? t.name.toLowerCase() : t.id.replace(/^changeling_adv_2_/, ''));
   const c = cantrip;
   if (!arts.some(a => a.id === c.art)) c.art = arts[0].id;
   [...c.realms].forEach(k => { if (!every.some(t => key(t) === k)) c.realms.delete(k); });
@@ -274,7 +277,7 @@ function drawCantrip() {
     el('div', { className: 'cast-grid' }, field('Art', sel(arts.map(a => [a.id, `${a.name} ${a.val}`]), 'art')), field('Type', sel([['wyrd', 'Wyrd: 1 Glamour'], ['chimerical', 'Chimerical: free']], 'wyrd'))),
     el('p', { className: 'realm-label', textContent: 'Realms used' }), chips,
     el('div', { className: 'cast-grid' }, field('Realms too low for the target', num(0, 6, 'missing')), field('Bunk', sel([[0, 'None'], ...[1, 2, 3, 4, 5].map(n => [n, `${n} easier`])], 'bunk')), field('Other modifier', num(-5, 5, 'mod'))),
-    el('label', { className: 'damage-special' }, tick, ' Uses your kith\'s affinity Realm (1 easier)'),
+    el('label', { className: 'damage-special' }, tick, ` Uses your ${kinain ? 'heritage' : 'kith'}\'s affinity Realm (1 easier)`),
     out, go,
     note('Art + your lowest Realm used, difficulty 8 (C20 p.194-196). Scene and Time add no dice and make it 1 harder each. A Realm you lack, or have too low, costs 1 Glamour (p.232). Your Storyteller rates the bunk.')
   );
@@ -296,13 +299,14 @@ const dotsBox = (id) => document.querySelector(`#splat-mortal .dots-container[da
 
 /** Parts of the sheet each type leaves out. A part that already has something in it always stays. */
 function humanParts() {
-  const col = (n) => n?.closest('.col');
+  const col = (n) => n?.closest('.col'), touched = Object.keys(ADDONS), keys = ['', ...HUMAN_TYPES.map(t => t.key)], plain = HUMAN_TYPES.map(t => t.key).filter(k => noVirtues({ splat: 'mortal', inputs: { mortal_char_type: k } }));
   return {
-    numina: { nodes: [col(byId('mortal_adv_0_tbody')), byId('numinaHelper')], hideFor: ['Ordinary', 'True Faith'], used: (st) => Object.entries(st.inputs).some(([k, v]) => /^mortal_adv_0_/.test(k) && v.trim()) || Object.entries(st.dots).some(([k, v]) => /^mortal_adv_0_/.test(k) && v > 0) },
-    rituals: { nodes: [byId('numinaExtra')], hideFor: ['Ordinary', 'True Faith', 'Psychic', ''], used: (st) => ['mortal_cast_attr', 'mortal_affinity', 'mortal_rituals', 'mortal_practice', 'mortal_effects'].some(k => (st.inputs[k] || '').trim()) },
-    virtues: { nodes: [col(dotsBox('mortal_adv_2_courage'))], hideFor: ['Sorcerer', 'Psychic'], used: (st) => Object.entries(st.dots).some(([k, v]) => /^mortal_adv_2_/.test(k) && v > 1) },
-    humanity: { nodes: [dotsBox('mortal_humanity_dots')?.closest('.pool-box')], hideFor: ['Sorcerer', 'Psychic'], used: (st) => st.dots.mortal_humanity_dots > 0 },
-    faith: { nodes: [dotsBox('mortal_faith_dots')?.closest('.pool-box')], hideFor: ['Ordinary', 'Sorcerer', 'Psychic'], used: (st) => st.dots.mortal_faith_dots > 0 }
+    numina: { nodes: [col(byId('mortal_adv_0_tbody'))], hideFor: ['Ordinary', 'True Faith', 'Consor', 'Acolyte'], used: (st) => Object.entries(st.inputs).some(([k, v]) => /^mortal_adv_0_/.test(k) && v.trim()) || Object.entries(st.dots).some(([k, v]) => /^mortal_adv_0_/.test(k) && v > 0) },
+    rituals: { nodes: [byId('numinaExtra')], hideFor: ['Ordinary', 'True Faith', 'Psychic', '', ...touched], used: (st) => ['mortal_cast_attr', 'mortal_affinity', 'mortal_rituals', 'mortal_practice', 'mortal_effects'].some(k => (st.inputs[k] || '').trim()) },
+    virtues: { nodes: [col(dotsBox('mortal_adv_2_courage'))], hideFor: plain, used: (st) => Object.entries(st.dots).some(([k, v]) => /^mortal_adv_2_/.test(k) && v > 1) },
+    humanity: { nodes: [dotsBox('mortal_humanity_dots')?.closest('.pool-box')], hideFor: plain, used: (st) => st.dots.mortal_humanity_dots > 0 },
+    faith: { nodes: [dotsBox('mortal_faith_dots')?.closest('.pool-box')], hideFor: ['Ordinary', 'Sorcerer', 'Psychic', ...touched], used: (st) => st.dots.mortal_faith_dots > 0 },
+    ...Object.fromEntries(['blood', 'glamour', 'gnosis', 'rage', 'banality'].map(k => [k, { nodes: [document.querySelector(`#splat-mortal [data-pool="${k}"]`)], hideFor: keys.filter(t => !ADDONS[t]?.pools.includes(k)), used: (st) => st.dots[`mortal_${k}_dots`] > 0 || st.dots[`mortal_${k}_sq`] > 0, idle: (st) => ['gnosis', 'rage'].includes(k) && !(st.dots[`mortal_${k}_dots`] > 0) }]))
   };
 }
 
@@ -312,6 +316,7 @@ function drawHumanType(st) {
   const picker = byId('humanTypePicker');
   if (!picker) return;
   if (!picker.childElementCount) {
+    const groups = {};
     [...HUMAN_TYPES, { key: '', label: 'Show all', blurb: 'Every block, for mixed or older characters.' }].forEach(t => {
       const b = button(t.label, () => {
         byId('mortal_char_type').value = t.key;
@@ -321,17 +326,33 @@ function drawHumanType(st) {
       });
       b.dataset.type = t.key;
       b.title = t.blurb;
-      picker.append(b);
+      (groups[t.from || 'People'] ||= picker.appendChild(el('span', { className: 'human-type-group' }, el('small', { textContent: t.from ? `From ${t.from}` : 'People' })))).append(b);
     });
   }
   picker.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.type === key)));
   const kept = [];
   for (const [name, p] of Object.entries(humanParts())) {
-    const unwanted = p.hideFor.includes(key);
+    const unwanted = p.hideFor.includes(key) || Boolean(p.idle?.(st));
     const used = unwanted && p.used(st);
-    if (used && key) kept.push(name === 'faith' ? 'True Faith' : name[0].toUpperCase() + name.slice(1));
+    if (used && key && !p.idle?.(st)) kept.push(name === 'faith' ? 'True Faith' : name[0].toUpperCase() + name.slice(1));
     p.nodes.forEach(n => n?.classList.toggle('type-hidden', unwanted && !used));
   }
+  const a = addonOf(st), show = (id, on) => byId(id).classList.toggle('type-hidden', !on), has = (k) => Boolean((st.inputs[`mortal_${k}`] || '').trim());
+  show('kinRow', a?.kin || has('char_kin'));
+  byId('kinRow').querySelector('.text-label').textContent = `${a?.kin?.label || 'Family'}:`;
+  const names = identityOf(st).find(f => f.key === 'char_kin')?.options || [];
+  if (byId('kinList').dataset.for !== key) { byId('kinList').dataset.for = key; byId('kinList').replaceChildren(...names.map(([value]) => el('option', { value }))); }
+  show('yearsRow', hasVitae(st) || has('years'));
+  byId('yearsRow').querySelector('.text-label').textContent = key === 'Revenant' ? 'Age:' : 'Years a ghoul:';
+  show('legacyRow', ['Kinain', 'Enchanted'].includes(key) || has('char_legacies'));
+  show('kinBox', hasVitae(st) || key === 'Kinain' || has('kin_box'));
+  byId('kinBox').querySelector('.sub-col-title').textContent = { Revenant: 'Family weakness', Ghoul: 'What the blood does', Kinain: 'Birthright' }[key] || 'Other notes';
+  const head = byId('mortal_adv_0_tbody').closest('.col').querySelector('.adv-sub-header'), power = a?.power;
+  head.querySelector('.sub-col-title').textContent = !power ? 'Numina & Other Traits' : (power[0] === 'Arts' ? 'Arts & Realms' : power[0]);
+  head.querySelector('.addDynRowBtn').textContent = `+ Add ${!power ? 'Numina' : (power[0] === 'Arts' ? 'Art or Realm' : power[1])}`;
+  byId('numinaHelper').classList.toggle('type-hidden', Boolean(a) || ['Ordinary', 'True Faith'].includes(key) && !Object.entries(st.dots).some(([k, v]) => /^mortal_adv_0_/.test(k) && v > 0));
+  show('kinainCasting', key === 'Kinain');
+  document.querySelector('#splat-mortal [data-pool="glamour"] .dots-container').classList.toggle('type-hidden', key === 'Enchanted'); // points, but no dots (C20 p.462)
   byId('humanTypeNote').textContent = type
     ? `${type.blurb} Creation rules: ${type.source}.${kept.length ? ` Still shown because it has dots or text: ${kept.join(', ')}.` : ''}`
     : 'Pick a type to see only the blocks it uses. Nothing you filled in is ever removed.';
@@ -597,7 +618,8 @@ export function openDamage(healing = false) {
       const b = button('Heal this level', m.healOne, 'btn btn-accent');
       b.dataset.at = 'heal';
       // vampires pay Blood for it: offered, never taken
-      const blood = m.heal && sp === 'vampire' ? Number(/(\d+) blood/i.exec(m.heal.time)?.[1]) || 0 : 0;
+      const ghoul = sp === 'mortal' && hasVitae(m.st) && m.heal?.type !== 'aggravated'; // V20 p.501
+      const blood = ghoul && m.heal ? 1 : m.heal && sp === 'vampire' ? Number(/(\d+) blood/i.exec(m.heal.time)?.[1]) || 0 : 0;
       const pay = blood ? button(`Spend ${blood} Blood and heal`, () => { if (api.spend('blood', blood)) m.healOne(); }, 'btn btn-accent') : null;
       if (pay) { pay.dataset.at = 'heal'; delete b.dataset.at; b.className = 'btn'; b.textContent = 'Heal without spending'; }
       kids.push(el('div', { className: 'card-foot' }, ...(pay ? [pay] : []), ...(m.heal ? [b] : []), button('Close', close, 'btn')));
@@ -705,7 +727,7 @@ export function refreshExtras() {
   keepPoolsInStep();
   drawPoolHelper(api.splat());
   const st = api.capture();
-  if (st.splat === 'mortal') { drawHumanType(st); drawNumina(st); drawFaith(st); }
+  if (st.splat === 'mortal') { drawHumanType(st); drawNumina(st); drawFaith(st); if (typeOf(st) === 'Kinain') drawCantrip(st); }
   if (st.splat === 'changeling') drawCantrip(st);
   if (st.splat !== 'wraith') drawExtraLevels(st);
   drawDamage(st);
@@ -722,7 +744,7 @@ export function initExtras(options) {
   let t = 0;
   const later = () => { clearTimeout(t); t = setTimeout(refreshExtras, 250); };
   // Typing inside a helper must not redraw it under the player's cursor.
-  const inHelper = (e) => e.target.closest('.damage-helper, .numina-helper, #faithHelper, #cantripCasting');
+  const inHelper = (e) => e.target.closest('.damage-helper, .numina-helper, #faithHelper, #cantripCasting, #kinainCasting');
   sheet.addEventListener('input', (e) => { if (!inHelper(e)) later(); });
   sheet.addEventListener('click', (e) => { if (e.target.closest('.dot, .dots-container, .health-box, .clearHealthBtn, .removeDynRowBtn, .shift-form-btn')) later(); });
   new MutationObserver((muts) => {

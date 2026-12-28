@@ -7,6 +7,11 @@ import { rulesKey } from './human.js';
 import { computeCreation } from './creation.js';
 import { ruleLimit, sphereCap } from './course.js';
 import { follow } from './identity.js';
+import { ownDisciplines } from './lists.js';
+import { PHYSICAL, plainName } from './addons.js';
+
+/** The cheaper price: the first donor's clan or the family; Celerity, Fortitude and Potence for somebody independent (V20 p.499). */
+const isOwnDiscipline = (state, name) => { const own = ownDisciplines(state); return (own.length ? own : PHYSICAL).some(d => plainName(d) === plainName(name)); };
 
 const MAX_BY_GENERATION = { 7: 6, 6: 7, 5: 8, 4: 9, 3: 10 };
 
@@ -53,7 +58,8 @@ export function purchases(state, traits) {
       if (group.label === 'Arete') max = 10;
       if (group.label === 'Spheres') max = Math.min(cap, sphereCap(state));
       const at = (mult) => (val > 0 ? val * mult : rate.new);
-      if (group.label === 'Disciplines') prices = caitiff ? [{ label: '', xp: at(6) }] : (val > 0 ? [{ label: 'Clan', xp: at(5) }, { label: 'Other', xp: at(7) }] : null);
+      if (group.label === 'Disciplines' && sp === 'mortal') prices = val > 0 ? (isOwnDiscipline(state, name) ? [{ label: '', xp: at(15) }] : [{ label: '', xp: at(25) }]) : null;
+      else if (group.label === 'Disciplines') prices = caitiff ? [{ label: '', xp: at(6) }] : (val > 0 ? [{ label: 'Clan', xp: at(5) }, { label: 'Other', xp: at(7) }] : null);
       if (group.label === 'Spheres' && val > 0) prices = [{ label: 'Affinity', xp: at(7) }, { label: 'Other', xp: at(8) }];
       if (group.label === 'Arcanoi' && val <= 0) prices = [{ label: 'Guild', xp: 5 }, { label: 'Other', xp: 7 }];
     }
@@ -70,7 +76,7 @@ export function purchases(state, traits) {
 
 /* ---------- Freebie Points ---------- */
 
-const ORDER = ['Willpower', 'Humanity', 'Humanity / Path', 'Rage', 'Gnosis', 'Arete', 'Glamour', 'Disciplines', 'Numina', 'True Faith', 'Spheres', 'Arts', 'Realms', 'Arcanoi', 'Backgrounds', 'Virtues', 'Passions', 'Fetters', 'Abilities', 'Attributes'];
+const ORDER = ['Willpower', 'Humanity', 'Humanity / Path', 'Rage', 'Gnosis', 'Arete', 'Glamour', 'Disciplines', 'Numina', 'Powers', 'Bestowments', 'True Faith', 'Spheres', 'Arts', 'Realms', 'Arcanoi', 'Backgrounds', 'Virtues', 'Passions', 'Fetters', 'Abilities', 'Attributes'];
 
 /**
  * Every dot the Freebie Points that are left can buy: [{ group, id, name, from, to, cost }].

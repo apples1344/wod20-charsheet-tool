@@ -3,8 +3,10 @@
  * Names only. What a clan, tribe or kith does stays in the books.
  */
 import { startingPools } from './tools.js';
-import { HUMAN_TYPES, rulesKey } from './human.js';
+import { HUMAN_TYPES, rulesKey, noVirtues } from './human.js';
+import { addonOf, typeOf, addonPools, FAMILIES, GHOUL_CLANS, INDEPENDENT } from './addons.js';
 import { kithDots, noLooks, startingRenown } from './course.js';
+import { FELLOWSHIPS, ON_YOUR_OWN } from './starters.js';
 
 const same = (...names) => names.map(n => [n, n]);
 const GENERATIONS = [['13th Generation', '13th, the usual start'], ...[12, 11, 10, 9, 8].map((g) => [`${g}th Generation`, `${g}th, takes ${13 - g} Background ${g === 12 ? 'dot' : 'dots'}`])];
@@ -28,8 +30,21 @@ export const IDENTITY = {
   ]
 };
 
+/** The one question a touched human's powers depend on: whose blood, which family, tribe or fairy parent. */
+const KIN = {
+  Ghoul: [[INDEPENDENT, 'Independent, from anyone'], ...same(...Object.keys(GHOUL_CLANS))], Revenant: same(...Object.keys(FAMILIES)),
+  Kinfolk: IDENTITY.werewolf[2].options, Kinain: IDENTITY.changeling[1].options
+};
+/** The choices of this character: for a human they depend on the type. */
+export function identityOf(state) {
+  const all = IDENTITY[state?.splat] || [], a = addonOf(state);
+  if (typeOf(state) === 'Sorcerer') return [...all, { key: 'char_affiliation', label: 'Teacher', asked: true, options: [[ON_YOUR_OWN, 'Nobody: I learned alone'], ['Technocratic Union', 'The Technocracy'], ...same(...FELLOWSHIPS.map(f => f[0]))] }]; // `asked`: the step has its own question for it
+  return a?.kin ? [...all, { key: 'char_kin', label: a.kin.label, ask: a.kin.ask, options: KIN[typeOf(state)] }] : all;
+}
+
 const text = (state, key) => String(state.inputs?.[`${state.splat}_${key}`] || '').trim();
-export const missingIdentity = (state) => (IDENTITY[state?.splat] || []).filter(f => !text(state, f.key)).map(f => f.label);
+const ASKED_AS = { 'Whose blood': 'donor\u2019s clan', Family: 'family', Tribe: 'tribe', Heritage: 'heritage', Teacher: 'teacher' }; // inside "Choose your ..."
+export const missingIdentity = (state) => identityOf(state).filter(f => !text(state, f.key)).map(f => ASKED_AS[f.label] || f.label);
 
 /* ---------- starting pools that follow the choices ---------- */
 
@@ -50,6 +65,7 @@ export function startingDots(state, like = null) {
   const out = Object.fromEntries(Object.entries(best?.dots || {}).filter(([id]) => id.endsWith('_dots')));
   const avatar = sp === 'mage' ? rated(state, 'mage_adv_1_', /avatar|genius/i) : 0;
   if (avatar) out.mage_quint_sq1 = avatar;
+  if (sp === 'mortal') Object.assign(out, addonPools(state));
   if (sp === 'mage') out.mage_arete_dots = 1; // the free first dot
   if (sp === 'werewolf') Object.assign(out, startingRenown(state));
   return out;
@@ -69,9 +85,14 @@ export function follow(prev, next) {
 function firstDots(prev, next) {
   const out = {}, sp = next.splat, key = rulesKey(next), typed = sp === 'vampire' || (sp === 'mortal' && text(next, 'char_type'));
   const virtues = Object.keys(next.dots || {}).filter(k => new RegExp(`^${sp}_adv_2_(conscience|self-control|courage)`).test(k));
-  if (typed && key !== 'mortal_numina') virtues.filter(k => !dot(next, k) && !dot(prev, k)).forEach(k => { out[k] = 1; });
-  // a Sorcerer or Psychic has neither: take away what only came with being ordinary
-  if (key === 'mortal_numina' && rulesKey(prev) !== key && virtues.every(k => dot(next, k) <= 1) && dot(next, 'mortal_humanity_dots') <= 2) Object.assign(out, { mortal_humanity_dots: 0, mortal_humanity_sq: 0 }, Object.fromEntries(virtues.map(k => [k, 0])));
+  if (typed && !noVirtues(next)) virtues.filter(k => !dot(next, k) && !dot(prev, k)).forEach(k => { out[k] = 1; });
+  // a Sorcerer, a Kinfolk and most others have neither: take away what only came with being ordinary
+  if (noVirtues(next) && !noVirtues(prev) && virtues.every(k => dot(next, k) <= 1) && dot(next, 'mortal_humanity_dots') <= 2) Object.assign(out, { mortal_humanity_dots: 0, mortal_humanity_sq: 0 }, Object.fromEntries(virtues.map(k => [k, 0])));
+  if (sp === 'mortal' && typeOf(prev) !== typeOf(next)) { // Potence comes with vampire blood, and leaves with it unless more was put in it
+    const vitae = (st) => addonOf(st)?.power?.[0] === 'Disciplines', row = potenceRow(next);
+    if (vitae(next) && !vitae(prev) && row.free) out[row.id] = 1;
+    if (vitae(prev) && !vitae(next) && row.named && dot(next, row.id) === 1) out[row.id] = 0;
+  }
   const was = kithDots(prev), now = kithDots(next);
   for (const a of ['dex', 'sta', 'app']) {
     const id = `${sp}_attr_${a}`, by = (now[a] || 0) - (was[a] || 0);
@@ -83,6 +104,14 @@ function firstDots(prev, next) {
   return out;
 }
 
+/** The line that holds Potence, or the first empty one: { id, named, free }. */
+export function potenceRow(state) {
+  const keys = Object.keys(state.inputs || {}).filter(k => /^mortal_adv_0_\d+_name$/.test(k)).sort((a, b) => parseInt(a.split('_')[3], 10) - parseInt(b.split('_')[3], 10));
+  const mine = keys.find(k => /^\s*potence\b/i.test(state.inputs[k])), open = keys.find(k => !String(state.inputs[k]).trim());
+  const k = mine || open;
+  return { id: k ? k.replace(/_name$/, '_dots') : '', key: k || '', named: Boolean(mine), free: !mine && Boolean(open) };
+}
+
 function followPools(prev, next) {
   const before = startingDots(prev), now = startingDots(next, prev), out = {};
   for (const [id, base] of Object.entries(now)) {
@@ -91,7 +120,14 @@ function followPools(prev, next) {
     const to = v === 0 ? base : (before[id] !== undefined && before[id] !== base ? Math.min(10, base + Math.max(0, v - before[id])) : v);
     if (to !== v) out[id] = to;
   }
-  for (const id of new Set([...Object.keys(now), `${next.splat}_wp_dots`])) {
+  if (next.splat === 'mortal') { // pools of another game leave with the type that brought them
+    for (const [id, base] of Object.entries(before)) if (!(id in now) && !/_(wp|humanity)_dots$/.test(id) && dot(next, id) === base && base) out[id] = 0;
+    if ('mortal_blood_dots' in now && !dot(prev, 'mortal_blood_dots') && !dot(next, 'mortal_blood_sq')) out.mortal_blood_sq = 1; // everyone starts with one (V20 p.497)
+    if ('mortal_blood_dots' in before && !('mortal_blood_dots' in now)) out.mortal_blood_sq = 0;
+    if ('mortal_glamour_dots' in before && !('mortal_glamour_dots' in now)) out.mortal_glamour_sq = 0;
+  }
+  for (const id of new Set([...Object.keys(now), ...Object.keys(before).filter(k => next.splat === 'mortal' && /_(gnosis|rage)_/.test(k)), `${next.splat}_wp_dots`])) {
+    if (id === 'mortal_blood_dots') continue; // what a body can hold, not what is in it
     const sq = id.replace(/_dots$/, '_sq');
     if (sq === id || next.dots?.[sq] === undefined || /_(glory|honor|wisdom)_/.test(id)) continue; // temporary Renown starts at 0
     const to = out[id] ?? dot(next, id);

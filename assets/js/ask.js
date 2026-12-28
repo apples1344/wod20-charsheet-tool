@@ -4,12 +4,13 @@
  */
 import { sensible } from './sense.js';
 import { wordsFor, TYPE_AHEAD, example } from './words.js';
-import { LISTS, rowsOn, setRow, giftSources, giftNames, giftPage, clanOf } from './lists.js';
+import { listsOn, rowsOn, setRow, giftSources, giftNames, giftPage, clanOf } from './lists.js';
 import { startingLimit } from './starting.js';
 import { computeCreation } from './creation.js';
 import { humanType } from './human.js';
+import { typeOf, hasVitae, donorClan, heritageOf, KITH_BIRTHRIGHTS, birthrightLine, bloodCap } from './addons.js';
 import { pathParts, abilitiesOf, findAbility, MAGIC_ABILITIES, ritualList, ritualLine, joinRituals, instrumentList, ritualDots, liveWarnings } from './course.js';
-import { PRACTICE_ABILITIES, practices, practiceOf, withPractice, withUsual, suits, pathFacts, EFFECTS, effectsIn, effectCost, BLOOD_PATHS, ASSAMITE_PATHS, magicOf, isAssamite, PATH_PAGE, readPaths, writePaths, agree, MAGE_ABILITIES, abilityKey } from './paths.js';
+import { PRACTICE_ABILITIES, practices, practiceOf, withPractice, withUsual, suits, pathFacts, EFFECTS, effectsIn, effectCost, BLOOD_PATHS, ASSAMITE_PATHS, magicOf, isAssamite, readPaths, writePaths, agree, MAGE_ABILITIES, abilityKey } from './paths.js';
 import { ownName, callIt, setName, groupNames, usesGroupNames, setGroupNames } from './names.js';
 import { ideaFor, focusFor, affinityChoices, fixAffinity, planRituals, magicAbility } from './people.js';
 import { suitAttributes, suitAbilities, suitBackgrounds, suitPowers, suitGifts, suitSpheres, suitRealms, suitSocieties, suitPractices, suitMerits } from './suggest.js';
@@ -90,7 +91,7 @@ function suitBox(items, run, { note = 'Only ideas. You choose.', tag = '+1 dot' 
 function takeSuit(x) {
   write(st => {
     if (x.id) { st.dots[x.id] = (Number(st.dots[x.id]) || 0) + 1; return; }
-    const now = rowsOn(st, x.part).find(r => r.name === x.name || pathParts(r.name).path === x.name), sorcerer = LISTS[st.splat][x.part][0] === 'Numina' && humanType(st)?.key === 'Sorcerer';
+    const now = rowsOn(st, x.part).find(r => r.name === x.name || pathParts(r.name).path === x.name), sorcerer = listsOn(st)[x.part]?.[0] === 'Numina' && humanType(st)?.key === 'Sorcerer';
     const best = sorcerer && !now ? magicAbility(st, x.name) : null; // worked with your best magic Ability until you say otherwise
     setRow(st, x.part, now?.name || (best ? `${x.name} (${best.name})` : x.name), (now?.dots || 0) + 1);
     if (sorcerer) { planRituals(st, { add: false }); if (!affinityChoices(st).some(p => p === st.inputs.mortal_affinity) && rowsOn(st, x.part).length < 2) fixAffinity(st); }
@@ -98,13 +99,13 @@ function takeSuit(x) {
 }
 /** The ideas for one step: its key, the trait groups it holds. */
 export function askSuits(st, step, groups = []) {
-  const o = { role: api.role(), traits: api.traits() }, has = (g) => groups.includes(g), part = Object.keys(LISTS[st.splat] || {}).find(p => groups.includes(LISTS[st.splat][p][0]));
+  const o = { role: api.role(), traits: api.traits() }, has = (g) => groups.includes(g), part = Object.keys(listsOn(st)).find(p => groups.includes(listsOn(st)[p][0]));
   if (step === 'attributes') return suitBox(suitAttributes(st, o), takeSuit);
   if (step === 'abilities') return suitBox(suitAbilities(st, o), takeSuit);
   if (has('Spheres')) return suitBox(suitSpheres(st, o), takeSuit);
   if (has('Backgrounds')) return suitBox(suitBackgrounds(st, o), takeSuit);
   const powers = part ? suitPowers(st, part, o) : [];
-  return suitBox([...powers, ...(powers.length ? [] : suitRealms(st, o))], takeSuit);
+  return suitBox([...powers, ...(powers.length ? [] : suitRealms(st, o))], takeSuit, ['Powers', 'Bestowments'].some(has) ? { tag: 'Take it' } : {});
 }
 /** Merits and Flaws, once the player has asked for them. */
 export function askMerits(st) {
@@ -157,7 +158,7 @@ let more = false;
 
 const NO_WHO = /^(Resources|Generation|Status|Arcane|Avatar|Destiny|Dream|Fame|Influence|Pure Breed|Past Lives|Remembrance|Eidolon|Memoriam|Title|Rites|Certification|Rank)\b/i;
 export function askRows(st, part, { fixed = '' } = {}) {
-  const kind = LISTS[st.splat]?.[part]?.[0] || fixed;
+  const kind = listsOn(st)[part]?.[0] || fixed;
   const rows = rowsOn(st, part).filter(r => r.dots || r.name);
   if (!rows.length) return null;
   const sorcerer = kind === 'Numina' && humanType(st)?.key === 'Sorcerer';
@@ -230,33 +231,54 @@ function pathAbility(st, r, path, ability) {
 /* ---------- a sorcerer's questions ---------- */
 
 const pickTeacher = (v) => write(next => { next.inputs.mortal_char_affiliation = v; const f = fellowshipOf(v); if (f && !f[2].includes(text(next, 'cast_attr'))) next.inputs.mortal_cast_attr = ''; if (f) fixAffinity(next); });
-export function askPaths(st, listButton) {
-  const who = fellowshipOf(text(st, 'char_affiliation')), out = [];
+/** Who taught a sorcerer. Asked before the dots are placed, because it says what they cast with. */
+export function askTeacher(st) {
   const taught = choose({
     key: 'char_affiliation', label: 'Teacher or society', value: text(st, 'char_affiliation'), hint: 'It decides what you can cast with and which Path comes easiest.',
-    groups: [{ label: 'On your own', options: [[ON_YOUR_OWN, 'Nobody. You learned it alone, so you are free to choose.', 'Nobody: I learned alone'], ['Technocratic Union', 'You serve the Union as an extraordinary citizen: the same magic, called science. Free to choose (M20 Sorcerer p.99).', 'The Technocracy: I call it science']] }, { label: 'Societies', options: FELLOWSHIPS.map(f => [f[0], `${f[4]} (M20 Sorcerer p.${f[1]})`]) }],
+    groups: [{ label: 'On your own', options: [[ON_YOUR_OWN, 'Nobody. You learned it alone, so you are free to choose.', 'Nobody: I learned alone'], ['Technocratic Union', 'You serve the Union as an extraordinary citizen: the same magic, called science. Free to choose (M20 Sorcerer p.99).', 'The Technocracy: I call it science']] }, { label: 'Societies', options: FELLOWSHIPS.map(f => [f[0], `${f[4]} They cast with ${f[2].join(' or ')} (M20 Sorcerer p.${f[1]}).`]) }],
     pick: v => pickTeacher(v)
   });
+  return question('Who taught you?', 'It says which Attribute you cast with and which Paths you learn first, so it comes before your dots.', suitBox(suitSocieties(st, { role: api.role() }), x => pickTeacher(x.name), { note: 'Only ideas. Any other is fine.', tag: 'M20 Sorcerer' }), taught);
+}
+
+/** What comes with a family, a clan's blood or a fairy parent. */
+export function askKin(st) {
+  const type = typeOf(st), out = [], h = heritageOf(st), now = text(st, 'kin_box');
+  if (type === 'Kinain' && h) out.push(question('Which Birthright did you inherit?', `A kinain has one of the two of a ${h} (C20 p.460). The more magical one needs your Storyteller.`, chips(KITH_BIRTHRIGHTS[h].map(n => [n]), n => now.includes(`Birthright: ${n}`), n => setText('kin_box', birthrightLine(h, n)), 'birthright')));
+  if (hasVitae(st)) out.push(question(type === 'Revenant' ? 'Your family weakness' : 'What the blood does to you', type === 'Revenant' ? 'Every family has one. It is filled in for you.' : (donorClan(st) ? 'It comes slowly, after months of the same clan\u2019s blood.' : 'You drink from anyone, so nothing in particular. Write what your Storyteller says.'), area('kin_box', type === 'Revenant' ? 'Weakness' : 'Effect')));
+  if (hasVitae(st)) {
+    const n = act(el('input', { type: 'number', min: 0, max: 3000, inputMode: 'numeric', value: text(st, 'years'), placeholder: '0' }), 'years');
+    n.addEventListener('change', () => setText('years', n.value ? String(Math.min(3000, Math.max(0, Math.trunc(Number(n.value)) || 0))) : ''));
+    out.push(question(type === 'Revenant' ? 'How old are you?' : 'How long have you been a ghoul?', `Your body holds ${bloodCap(type, text(st, 'years'))} Blood. It holds 1 more for every ${type === 'Revenant' ? 100 : 200} years (V20 p.501). A very old one is more than a starting character: ask your Storyteller.`, el('label', { className: 'ask-line' }, el('span', { textContent: 'Years' }), n)));
+  }
+  if (['Kinain', 'Enchanted'].includes(type)) {
+    const [a_ = '', b_ = ''] = text(st, 'char_legacies').split(/\s*\/\s*/), put = (x, y) => setText('char_legacies', [x, y].filter(Boolean).join(' / ')), all = [...GOOD_LEGACIES, ...DARK_LEGACIES].map(n => [n, LEGACIES[n]]);
+    out.push(question('Your two Legacies (optional)', 'Your two sides. For you they can be any two (C20 p.460, 462).', el('div', { className: 'ask-grid' }, choose({ key: 'legacy-a', label: 'The one you show', value: a_, options: all, pick: v => put(v, b_) }), choose({ key: 'legacy-b', label: 'The one under it', value: b_, options: all, pick: v => put(a_ || 'Wayfarer', v) }))));
+  }
+  return out;
+}
+
+export function askPaths(st, listButton) {
+  const who = fellowshipOf(text(st, 'char_affiliation')), out = [];
   const words = askNames(st);
-  out.push(question('1. Who taught you?', '', suitBox(suitSocieties(st, { role: api.role() }), x => pickTeacher(x.name), { note: 'Only ideas. Any other is fine.', tag: 'M20 Sorcerer' }), taught));
   if (words) out.push(words);
   const attrs = (who ? who[2] : CAST_ATTRIBUTES).map(a => [a, `${a} ${st.dots[`mortal_attr_${a.slice(0, 3).toLowerCase()}`] || 0}`]).sort((a, b) => Number(b[1].slice(-1)) - Number(a[1].slice(-1)));
-  out.push(question('2. What do you cast with?', 'You roll this for all your magic, so take a high one.', chips(attrs, v => v === text(st, 'cast_attr'), v => setText('cast_attr', v), 'cast')));
+  out.push(question('1. What do you cast with?', 'You roll this for all your magic, so take a high one.', chips(attrs, v => v === text(st, 'cast_attr'), v => setText('cast_attr', v), 'cast')));
   const usual = practices(text(st, 'practice')).all, work = (v) => setText('practice', withUsual(text(api.capture(), 'practice'), v.replace(/[;:]/g, ' ').trim()));
   const ways = Object.keys(PRACTICE_ABILITIES).map(p => [p, `${PRACTICES[p] || ''} (${PRACTICE_ABILITIES[p][0]})`.trim()]);
-  out.push(question('3. How do you work it?', 'Your practice: what your magic looks like. It suggests which Abilities fit. One answer is enough for all your Paths.', usual ? null : suitBox(suitPractices(st, { role: api.role() }).map(x => ({ ...x, page: PRACTICE_ABILITIES[x.name][0] })), x => work(x.name), { note: 'Only ideas. Any other is fine.', tag: '' }), choose({
+  out.push(question('2. How do you work it?', 'Your practice: what your magic looks like. It suggests which Abilities fit. One answer is enough for all your Paths.', usual ? null : suitBox(suitPractices(st, { role: api.role() }).map(x => ({ ...x, page: PRACTICE_ABILITIES[x.name][0] })), x => work(x.name), { note: 'Only ideas. Any other is fine.', tag: '' }), choose({
     key: 'practice', label: 'Practice', value: usual, options: ways,
     pick: work
   })));
   const rows = rowsOn(st, 'adv_0').filter(r => r.dots);
-  out.push(question('4. Which magic do you know?', 'Every Path is worked with one of your Abilities and can\u2019t go above it.', suitBox(suitPowers(st, 'adv_0', { role: api.role() }), takeSuit), askRows(st, 'adv_0'), listButton));
+  out.push(question('3. Which magic do you know?', 'Every Path is worked with one of your Abilities and can\u2019t go above it.', suitBox(suitPowers(st, 'adv_0', { role: api.role() }), takeSuit), askRows(st, 'adv_0'), listButton));
   if (!rows.length) return out;
   const easy = affinityChoices(st);
-  if (easy.length) out.push(question('5. Which one comes easiest to you?', 'Your Affinity Path. It also helps you resist the magic of others.', chips(easy.map(p => [p, callIt(st, p)]), v => plain(v) === plain(text(st, 'affinity')), v => setText('affinity', v), 'easy')));
-  out.push(question('6. Which rituals do you know?', 'One for each dot. A ritual is slower than a spell and can do more.', ...askRituals(st, rows)));
+  if (easy.length) out.push(question('4. Which one comes easiest to you?', 'Your Affinity Path. It also helps you resist the magic of others.', chips(easy.map(p => [p, callIt(st, p)]), v => plain(v) === plain(text(st, 'affinity')), v => setText('affinity', v), 'easy')));
+  out.push(question('5. Which rituals do you know?', 'One for each dot. A ritual is slower than a spell and can do more.', ...askRituals(st, rows)));
   if (rows.some(r => plain(pathParts(r.name).path) === 'hellfire')) {
     const have = effectsIn(text(st, 'effects')).map(([n]) => n), left = computeCreation(st).freebies.left;
-    out.push(question('7. More than fire? (optional)', 'Special Effects of Hellfire. Each is bought once, for Freebies now or the same XP later. What they do: M20 Sorcerer p.34.',
+    out.push(question('6. More than fire? (optional)', 'Special Effects of Hellfire. Each is bought once, for Freebies now or the same XP later. What they do: M20 Sorcerer p.34.',
       el('div', { className: 'role-chips' }, ...EFFECTS.map(e => { const on = have.includes(e[0]), b = button(`${e[0]}: ${effectCost(e)}`, () => setText('effects', EFFECTS.map(([n]) => n).filter(n => (n === e[0] ? !on : have.includes(n))).join(', ')), 'btn-sm', `effect-${plain(e[0])}`); b.setAttribute('aria-pressed', String(on)); b.disabled = !on && left < effectCost(e); return b; })),
       el('p', { className: 'helper-note', textContent: `${Math.max(0, left)} Freebies left.` })));
   }
