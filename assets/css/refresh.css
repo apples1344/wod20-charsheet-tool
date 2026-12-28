@@ -1268,6 +1268,8 @@ body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }
   .start-what { margin: 0 0 16px; color: var(--ink-muted); font-size: var(--t-14); }
   body:not(.is-fresh) .start-what { display: none; }
   :is(#mageCasting, #cantripCasting, #numinaHelper, #faithHelper) { scroll-margin-top: 120px; }
+  /* choosing how to begin: the blank sheet waits, the other characters stay in reach */
+  body.is-choosing :is(.sheet-wrapper, .floating-dock, .quick-nav, .mini-header, .play-bar, .next-step, .step-bar, .step-nav, #playModeBtn, #searchBtn, #shareUrlBtn, #undoDotBtn, .sample-context, .context-divider) { display: none !important; }
   .link-btn { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   .link-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .tip-play, body.mode-play .tip-edit { display: none; }
@@ -1394,6 +1396,42 @@ body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }
   .next-step { flex-wrap: wrap; }
   .next-step > #nextStepText { flex: 1 1 0; }
   .next-step #nextStepOne { order: 3; flex: 1 0 100%; min-height: 32px; text-align: left; }
+}
+
+/* Nothing moves under the pointer, and every control answers a press */
+@media screen {
+  html { scrollbar-gutter: stable; }
+  .app-bar-top, .app-bar-top * { white-space: nowrap; }
+  .app-bar-top { flex-wrap: nowrap; }
+  .app-brand h1 { font-size: var(--t-16); letter-spacing: 1.5px; }
+  .autosave-badge { flex: 0 0 auto; min-width: 56px; text-align: center; }
+  .app-top-actions, .quick-nav { flex: 0 0 auto; }
+  .dice-panel.just-opened :is(.diff-preset-btn, #rollDiceBtn, input) { pointer-events: none; }
+  .dice-num-input { padding: 0; text-align: center; appearance: textfield; -moz-appearance: textfield; }
+  .dice-num-input::-webkit-inner-spin-button, .dice-num-input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+  .hit-kinds .btn { align-items: center; }
+  .hit-note { min-height: calc(2 * 1.45em); line-height: 1.45; }
+  .vital-acts .btn:disabled { opacity: 0.45; }
+  :is(.saved-roll-go, .pin-btn, .mini-step, .mini-hbox, .roll-tabs button, .diff-preset-btn, .attack-with, .btn-icon-remove, .step-list button, .link-btn, .easy-list summary, .health-box, .quick-nav-btn) { transition: background-color 120ms, color 120ms, border-color 120ms, transform 90ms; touch-action: manipulation; }
+  :is(.saved-roll-go, .roll-tabs button, .diff-preset-btn, .step-list button, .easy-list summary):active:not(:disabled) { transform: scale(0.97); background: color-mix(in srgb, var(--accent-color) 45%, transparent); }
+  :is(.pin-btn, .mini-step, .mini-hbox, .health-box, .btn-icon-remove):active:not(:disabled) { transform: scale(0.88); }
+  .mini-step:active:not(:disabled) { background: var(--accent-color); color: #fff; }
+}
+@media screen and (max-width: 1100px) { #playModeBtn .nav-more { display: none; } }
+@media screen and (min-width: 769px) and (max-width: 1000px) {
+  .quick-nav .nav-more, .autosave-badge.saved { display: none; }
+  .app-brand h1 { font-size: var(--t-14); letter-spacing: 0.8px; }
+  .quick-nav-btn { padding-inline: 8px; }
+  #shareUrlBtn { width: 40px; padding: 0; }
+  #shareUrlBtn .share-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
+@media screen and (max-width: 768px) { .app-brand h1 { font-size: var(--t-14); letter-spacing: 1px; } }
+@media (prefers-reduced-motion: reduce) { :is(.saved-roll-go, .pin-btn, .mini-step, .mini-hbox, .roll-tabs button, .diff-preset-btn, .step-list button, .easy-list summary, .health-box, .btn-icon-remove):active { transform: none !important; } }
+
+/* Windows high contrast removes backgrounds, so filled dots and chosen tabs need a system color. */
+@media screen and (forced-colors: active) {
+  .dot.filled { forced-color-adjust: none; background: CanvasText !important; border-color: CanvasText !important; box-shadow: none !important; }
+  button[aria-pressed="true"], [aria-current], [aria-selected="true"], .diff-preset-btn.active { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 
 /* Paper keeps the exact sizes it had before the screen design was unified. */

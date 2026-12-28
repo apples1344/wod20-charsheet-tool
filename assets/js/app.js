@@ -50,6 +50,25 @@ const TALLY_FREEBIE_OPEN_KEY = 'wod_sheet_creation_freebies_open_v1';
 const ROLL_HISTORY_MAX = 25;
 const UNDO_MAX = 50;
 const undoStack = [];
+
+/** A window must not move the page behind it, and closing one gives the focus back even if its button was redrawn. */
+function steadyWindows() {
+  const show = HTMLDialogElement.prototype.showModal;
+  const from = new WeakMap();
+  HTMLDialogElement.prototype.showModal = function () {
+    const a = document.activeElement;
+    from.set(this, { y: window.scrollY, id: a?.id, key: a?.dataset?.step || '' });
+    show.call(this);
+  };
+  document.addEventListener('close', (e) => {
+    const was = from.get(e.target);
+    if (!was || document.querySelector('dialog[open]')) return;
+    if (Math.abs(window.scrollY - was.y) < 120) window.scrollTo({ top: was.y, behavior: 'instant' });
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const back = (was.id && document.getElementById(was.id)) || document.querySelector('#stepList [aria-current], #vitals #gotHitBtn');
+    if (back?.checkVisibility() && !back.disabled) back.focus({ preventScroll: true });
+  }, true);
+}
 let storageFailed = false;
 const SHARE_DOMAIN_PLACEHOLDER = 'https://wod20-charsheet-tool.vercel.app/';
 const SPLAT_DISPLAY_NAMES = {
@@ -191,7 +210,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     attribute: (k) => getEffectiveAttrVal(currentSplat, k, activeSheet()),
     getPool: (id, paired) => (paired ? getPairedBoxTotal(id) : getDotVal(activeSheet(), id)),
     setPool: setPoolValue,
-    setHealth: applyHealthBoxes,
+    setHealth: changeHealth,
     pickArt,
     form: () => currentWerewolfForm,
     setForm: (f) => document.querySelector(`.shift-form-btn[data-form="${f}"]`)?.click(),
@@ -295,6 +314,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
   initNews({ fresh: isFreshVisit() });
   bindClickAway();
+  steadyWindows();
   bindTapTip();
   handleLaunchShortcut();
 });
@@ -1082,12 +1102,13 @@ function undoLastDotChange() {
   const top = undoStack[undoStack.length - 1];
   if (top && !top.isSquare && playModeOn()) { showToast('That was a dot. Press Edit to undo it.'); return; }
   let entry = undoStack.pop();
-  while (entry && !entry.container.isConnected) entry = undoStack.pop();
+  while (entry && !entry.health && !entry.container.isConnected) entry = undoStack.pop();
   syncUndoButton();
   if (!entry) {
     showToast('Nothing to undo');
     return;
   }
+  if (entry.health) { applyHealthBoxes(entry.health); refreshExtras(); showToast('Health is back as it was'); return; }
   writeDotValue(entry.container, entry.childClass, entry.isSquare, entry.paired, entry.prev);
   showToast(`Undid: ${entry.label} back to ${entry.prev}`);
 }
@@ -2255,7 +2276,7 @@ function saveGlobalStore(store) {
 
 function setBadgeState(badge) {
   if (!badge || !storageFailed) return false;
-  badge.textContent = 'Not Saved — Back Up';
+  badge.textContent = 'Not saved';
   badge.classList.remove('saved');
   badge.classList.add('failed');
   badge.setAttribute('role', 'button');
@@ -2510,7 +2531,7 @@ function handleSplatDropdownChange(targetSplat) {
   if (existingForSplat) {
     switchToRosterSlot(existingForSplat.id);
   } else {
-    createNewRosterSlot(targetSplat, null, `New ${SPLAT_DISPLAY_NAMES[targetSplat] || targetSplat} character`);
+    showStartTips(targetSplat);
   }
 }
 
@@ -2558,7 +2579,7 @@ function bindRosterControls() {
   const newSlotBtn = document.getElementById('newRosterSlotBtn');
   if (newSlotBtn) {
     newSlotBtn.addEventListener('click', () => {
-      createNewRosterSlot(currentSplat, null, `New ${SPLAT_DISPLAY_NAMES[currentSplat] || currentSplat} Slot`);
+      showStartTips();
     });
   }
 
@@ -2583,7 +2604,7 @@ function bindRosterControls() {
     modalNewBtn.addEventListener('click', () => {
       const sel = document.getElementById('rosterNewSplatSelect');
       const sp = sel ? sel.value : currentSplat;
-      createNewRosterSlot(sp, null, `New ${SPLAT_DISPLAY_NAMES[sp] || sp} Slot`);
+      showStartTips(sp);
       closeRosterModal();
     });
   }
@@ -2895,7 +2916,7 @@ function hardResetWebsite() {
 
   const badge = document.getElementById('autosaveIndicator');
   if (badge) {
-    badge.textContent = 'Auto-Save Ready';
+    badge.textContent = 'Saved';
     badge.classList.remove('saved');
   }
 
@@ -2971,7 +2992,7 @@ function scheduleAutoSave() {
     return;
   }
   if (badge && !setBadgeState(badge)) {
-    badge.textContent = 'Saving...';
+    badge.textContent = 'Saved'; badge.title = 'Saving\u2026';
     badge.classList.remove('saved');
   }
   autoSaveTimer = setTimeout(() => {
@@ -3007,7 +3028,7 @@ function onStorageFromOtherTab(e) {
 function showUnsaved() {
   const badge = document.getElementById('autosaveIndicator');
   if (!badge || setBadgeState(badge)) return;
-  badge.textContent = 'Unsaved: Save';
+  badge.textContent = 'Save now';
   badge.classList.remove('saved');
   badge.classList.add('unsaved');
   badge.setAttribute('role', 'button');
@@ -3100,7 +3121,8 @@ function bindSaveControls() {
       scheduleAutoSave();
       refreshExtras();
     },
-    applyHealth: applyHealthBoxes,
+    applyHealth: changeHealth,
+    closeDice: () => toggleDicePanel(false),
     spend,
     healthDrawn: drawVitals,
     setUp: setUpRoll,
@@ -3132,7 +3154,7 @@ function restoreFromLocalStorage() {
     setTimeout(() => checkReshare(targetSlot), 0);
     const badge = document.getElementById('autosaveIndicator');
     if (badge) {
-      badge.textContent = 'Restored Session';
+      badge.textContent = 'Saved';
       badge.classList.add('saved');
     }
   } else {
@@ -3956,6 +3978,13 @@ function openHelperBox(id) {
   [...box.querySelectorAll('select, input, button')].find(x => x.offsetParent && !x.disabled)?.focus({ preventScroll: true });
 }
 
+/** Damage and healing from a helper, with undo. */
+function changeHealth(health) {
+  const before = Object.fromEntries(Object.keys(health).map(id => [id, document.querySelector(`.health-box[data-id="${id}"]`)?.dataset.state || 'empty']));
+  if (Object.keys(health).some(id => health[id] !== before[id])) pushUndo({ health: before, isSquare: true });
+  applyHealthBoxes(health);
+}
+
 function applyHealthBoxes(health) {
   Object.entries(health).forEach(([id, v]) => {
     const box = document.querySelector(`.health-box[data-id="${id}"]`);
@@ -4164,6 +4193,8 @@ function toggleDicePanel(forceOpen, full = false) {
   document.body.classList.toggle('dice-open', opening);
   syncDockButtonStates();
   if (opening) syncDiceWoundPenalty();
+  // it can open right under the pointer: a second click of a double-click must not land on a number
+  if (opening) { panel.classList.add('just-opened'); clearTimeout(toggleDicePanel.calm); toggleDicePanel.calm = setTimeout(() => panel.classList.remove('just-opened'), 350); }
 }
 
 function getActiveWoundPenalty(splat = currentSplat) {
@@ -4592,7 +4623,9 @@ function updateStartCard() {
   if (!card) return;
   const fresh = isFreshVisit();
   document.body.classList.toggle('is-fresh', fresh);
-  const hide = !fresh && (startCardClosedThisVisit || (!startCardForced && (startCardDismissed() || hasActiveSheetData())));
+  // asked for with New: always there, until the sheet has something on it or the card is closed
+  const hide = !fresh && (startCardClosedThisVisit || hasActiveSheetData() || (!startCardForced && startCardDismissed()));
+  document.body.classList.toggle('is-choosing', !fresh && !hide);
   if (card.hidden !== hide) card.hidden = hide;
   card.querySelectorAll('[data-line]').forEach(b => {
     const on = b.dataset.line === currentSplat;
@@ -4616,8 +4649,10 @@ function drawStartSamples() {
 }
 
 /** "New character" in the menu: a blank sheet with the start choices on top. */
-function showStartTips() {
-  if (hasActiveSheetData()) createNewRosterSlot(currentSplat, null, '');
+function showStartTips(splat = currentSplat) {
+  if (hasActiveSheetData() || splat !== currentSplat) createNewRosterSlot(splat, null, '');
+  if (playModeOn()) setPlayMode(false, false);
+  stopGuiding(activeSlotId);
   startCardClosedThisVisit = false;
   startCardForced = true;
   updateStartCard();
@@ -4641,7 +4676,7 @@ function bindStartCard() {
     hideCard();
     showToast('Start choices hidden. The menu still has New character.');
   });
-  document.getElementById('showStartTipsBtn')?.addEventListener('click', showStartTips);
+  document.getElementById('showStartTipsBtn')?.addEventListener('click', () => showStartTips());
   card.addEventListener('click', (e) => {
     const line = e.target.closest('[data-line]')?.dataset.line;
     if (line && line !== currentSplat) {

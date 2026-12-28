@@ -207,7 +207,10 @@ export function commonNote(roll, dots, ability, form = '') {
 /* ---------- the tabs in Play Mode ---------- */
 
 let api = null;
-let tab = '';
+// Mine the first time Play is ever opened, then whichever tab was used last
+const TAB_KEY = 'wod_sheet_play_tab_v1';
+let tab = 'Mine';
+try { tab = localStorage.getItem(TAB_KEY) || 'Mine'; } catch (e) { /* this visit only */ }
 const byId = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 
@@ -270,7 +273,7 @@ export function drawCommonRolls() {
   if (!api) return;
   const pins = api.pins();
   const powers = api.powers().length > 0;
-  const shown = tab === 'Powers' && !powers ? 'Fight' : (tab || (api.mine() + pins.length > 0 ? 'Mine' : 'Fight'));
+  const shown = (tab === 'Powers' && !powers) || ![...TABS, 'Mine'].includes(tab) ? 'Mine' : tab;
   const query = byId('findRoll').value.trim();
   byId('findRollClear').hidden = !query;
   byId('rollTabs').querySelector('[data-roll-tab="Powers"]').hidden = !powers;
@@ -305,6 +308,7 @@ export function initCommonRolls(options) {
     const b = e.target.closest('[data-roll-tab]');
     if (!b) return;
     tab = b.dataset.rollTab;
+    try { localStorage.setItem(TAB_KEY, tab); } catch (e) { /* this visit only */ }
     byId('findRoll').value = '';
     drawCommonRolls();
   });
@@ -313,6 +317,6 @@ export function initCommonRolls(options) {
   find.addEventListener('input', drawCommonRolls);
   find.addEventListener('keydown', (e) => { if (e.key === 'Escape' && find.value) { e.stopPropagation(); clear(); } });
   byId('findRollClear').addEventListener('click', clear);
-  document.addEventListener('wod:splatchange', () => { tab = ''; byId('findRoll').value = ''; drawCommonRolls(); });
+  document.addEventListener('wod:splatchange', () => { byId('findRoll').value = ''; drawCommonRolls(); });
   drawCommonRolls();
 }

@@ -397,7 +397,7 @@ function tickSavedLabel() {
   const badge = $('autosaveIndicator');
   if (!badge || !lastSavedAt || badge.classList.contains('failed') || !badge.classList.contains('saved')) return;
   // "Saved 11 min ago" read as stale when nothing had changed since; the time is in the tooltip.
-  badge.textContent = (Date.now() - lastSavedAt) < 45000 ? 'Saved just now' : 'All changes saved';
+  badge.textContent = 'Saved'; // one short word, so the bar never changes size
   badge.title = `Saved in this browser at ${new Date(lastSavedAt).toLocaleTimeString()}`;
 }
 

@@ -2,8 +2,7 @@
 // folded away, and the full text of fields that are too narrow. Screen only: printing, saving
 // and share links always see the whole sheet.
 
-const OPEN_KEY = 'wod_sheet_open_play_v1'; // '0': always open the full sheet
-const VIEW_KEY = 'wod_sheet_view_v1'; // how each character was last left: { id: 'play' | 'edit' }
+const VIEW_KEY = 'wod_sheet_last_view_v2'; // 'play' or 'edit': the view the page was left in
 const TRAITS_KEY = 'wod_sheet_play_sheet_v2'; // whether the sheet is shown under the rolls, once the player has chosen
 const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* this visit only */ } };
@@ -47,24 +46,19 @@ export function setPlayMode(on, remember = true) {
   btn.querySelector('.nav-more').textContent = on ? ' sheet' : ' at the table';
   btn.title = on ? 'Back to the full sheet' : 'Show only what you need at the table. Dots are locked.';
   byId('playBar').hidden = !on;
-  if (remember) keepView(on ? 'play' : 'edit');
+  if (remember) set(VIEW_KEY, on ? 'play' : 'edit');
   refreshPlay();
   api.relayout();
 }
 
-const views = () => { try { const v = JSON.parse(get(VIEW_KEY)); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } };
-export function keepView(view) {
-  const { [api.slot()]: old, ...rest } = views();
-  set(VIEW_KEY, JSON.stringify(Object.fromEntries([...Object.entries(rest).slice(-80), [api.slot(), view]])));
-}
-
-/** Opens a character the way it was left. A finished one nobody has edited yet opens ready to play. */
+/** Only the Play button opens Play. Another character or game line stays in the view you are in; an empty sheet cannot be played. */
 export function openView() {
   if (!api) return;
-  const left = views()[api.slot()];
-  const play = api.hasData() && (left ? left === 'play' : get(OPEN_KEY) !== '0' && api.finished());
+  const play = api.hasData() && (started ? playModeOn() : get(VIEW_KEY) === 'play');
+  started = true;
   if (play !== playModeOn()) setPlayMode(play, false);
 }
+let started = false; // a reload opens the view it was left in
 
 function setPlayTraits(on, remember = true) {
   document.body.classList.toggle('play-traits', on);
@@ -199,10 +193,6 @@ export function initPlay(options) {
   initFullText();
   // a phone starts with the rolls alone; a wider screen has room for both
   setPlayTraits(get(TRAITS_KEY) ? get(TRAITS_KEY) === '1' : !matchMedia('(max-width: 768px)').matches, false);
-  const openBtn = byId('openPlayToggleBtn');
-  const drawOpen = () => { const on = get(OPEN_KEY) !== '0'; openBtn.setAttribute('aria-pressed', String(on)); byId('openPlayToggleLabel').textContent = `Open finished characters in: ${on ? 'Play' : 'the full sheet'}`; };
-  openBtn.addEventListener('click', () => { set(OPEN_KEY, get(OPEN_KEY) === '0' ? '1' : '0'); set(VIEW_KEY, '{}'); drawOpen(); });
-  drawOpen();
   openView();
   refreshPlay();
 }

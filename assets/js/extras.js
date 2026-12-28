@@ -512,10 +512,10 @@ function damageMoves(sp, ui, refresh) {
   };
   const soak = soakPool(st, ui.type, ui.special);
   const about = { parts: (soak.pool ? soak.parts : []).map(t => [t.replace(/ \d+$/, ''), Number(t.match(/\d+$/)[0])]), why: 'Each success removes one level of damage.' };
-  const rollSoak = () => api.rollPool(soak.pool, soak.difficulty, 'Soak', { ...about, noBotch: true, after: (res) => {
+  const rollSoak = () => api.setUpPool(soak.pool, soak.difficulty, 'Soak', { ...about, noBotch: true, after: (res) => {
     const got = Math.max(0, res.netSuccesses);
     const left = damageAfterSoak(sp, ui.type, ui.amount, got);
-    return left ? { text: `You soak ${got}.`, label: `Mark ${left} ${DAMAGE_TYPES[ui.type].toLowerCase()}`, run: () => mark(got) } : { text: 'You soak all of it.' };
+    return left ? { text: `You soak ${got}.`, label: `Mark ${left} ${DAMAGE_TYPES[ui.type].toLowerCase()}`, run: () => { mark(got); api.closeDice(); } } : { text: 'You soak all of it.' };
   } });
   const track = ids.map(id => st.health[id] || 'empty');
   const heal = nextHealing(sp, track, { chimerical: sp === 'changeling' && ui.special, human: healsLikeHuman(st) });
@@ -565,8 +565,7 @@ export function openDamage(healing = false) {
         return b;
       })));
       if (special) kids.push(el('label', { className: 'damage-special' }, tick, ` ${special}`));
-      if (m.soak.note) kids.push(el('p', { className: 'helper-note', textContent: m.soak.note }));
-      if (!m.soak.pool) kids.push(el('p', { textContent: 'You cannot soak this.' }));
+      kids.push(el('p', { className: 'helper-note hit-note', textContent: [m.soak.note, m.soak.pool ? '' : 'You cannot soak this.'].filter(Boolean).join(' ') })); // always there, so nothing moves
       const all = button(`Mark all ${ui.amount}`, () => { close(); m.mark(0); }, m.soak.pool ? 'btn' : 'btn btn-accent');
       kids.push(el('div', { className: 'card-foot' }, ...(m.soak.pool ? [button(`Soak with ${m.soak.pool} ${m.soak.pool === 1 ? 'die' : 'dice'}`, () => { close(); m.rollSoak(); }, 'btn btn-accent')] : []), all, button('Cancel', close, 'btn')));
     }
@@ -608,7 +607,7 @@ function drawDamage(st) {
   kids.push(el('p', { className: 'cast-result', textContent: soak.pool ? `Soak: ${soak.parts.join(' + ')} = ${soak.pool} ${soak.pool === 1 ? 'die' : 'dice'}, difficulty ${soak.difficulty}.` : 'No soak roll against this.' }));
   if (soak.note) kids.push(el('p', { className: 'damage-note', textContent: soak.note }));
   if (soak.pool) {
-    kids.push(button('Roll soak', rollSoak, 'btn btn-sm btn-accent'), howBox(`soak-${sp}`, { ...soak, ...about, noWounds: true }));
+    kids.push(button('Set up soak', rollSoak, 'btn btn-sm btn-accent'), howBox(`soak-${sp}`, { ...soak, ...about, noWounds: true }));
   }
   kids.push(button(soak.pool ? 'Mark without rolling' : 'Mark damage', () => mark(soak.pool ? ui.soaked : 0)));
   if (heal) {

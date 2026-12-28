@@ -33,14 +33,14 @@ export function drawVitals() {
         return b;
       })),
       ...(i === 0 ? [el('span', { className: `vital-note${wound.penalty < 0 || wound.incapacitated ? ' is-hurt' : ''}`, textContent: wound.incapacitated ? 'Incapacitated' : (wound.penalty < 0 ? `${wound.penalty} dice` : (hurt ? 'No penalty' : 'Healthy')) })] : []))),
+    ...(tracks.length && api.canTakeDamage() ? [el('div', { className: 'vital-acts' },
+      el('button', { type: 'button', className: 'btn', id: 'gotHitBtn', textContent: 'I got hit', onclick: () => api.damage(false) }),
+      el('button', { type: 'button', className: 'btn', id: 'healBtn', textContent: 'Heal', disabled: !hurt, title: hurt ? '' : 'You are not hurt', onclick: () => api.damage(true) }))] : []),
     ...api.pools().map(p => el('div', { className: 'vital' },
       el('span', { className: 'vital-name', textContent: p.label }),
       step(`Take 1 from ${p.label}`, '\u2212', p.now <= 0, () => { api.setPool(p.key, p.now - 1); drawVitals(); }),
       el('b', { textContent: p.now }),
-      step(`Add 1 to ${p.label}`, '+', p.now >= p.max, () => { api.setPool(p.key, p.now + 1); drawVitals(); }))),
-    ...(tracks.length && api.canTakeDamage() ? [el('div', { className: 'vital-acts' },
-      el('button', { type: 'button', className: 'btn', id: 'gotHitBtn', textContent: 'I got hit', onclick: () => api.damage(false) }),
-      ...(hurt ? [el('button', { type: 'button', className: 'btn', id: 'healBtn', textContent: 'Heal', onclick: () => api.damage(true) })] : []))] : [])
+      step(`Add 1 to ${p.label}`, '+', p.now >= p.max, () => { api.setPool(p.key, p.now + 1); drawVitals(); })))
   );
   if (focus >= 0) host.querySelectorAll('button')[focus]?.focus({ preventScroll: true });
 }

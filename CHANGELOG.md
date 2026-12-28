@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.24.2
+
+- Only the Play button opens Play. Choosing another character or game line stays in the view you are in, and a reload opens the view you left. The setting for this is gone, as it is no longer needed.
+- Play opens on Mine the first time, then on the tab you used last.
+- Heal is always beside I got hit, and greyed out while you are healthy.
+- Soak and damage are set up for you, and you press Roll. The panel closes once the damage is marked.
+- Undo also covers damage and healing.
+- The top bar stays on one line, and the page no longer moves when it saves or when a window opens or closes.
+- A double-click on a card can no longer pick a difficulty by accident.
+- Filled dots and chosen tabs show in Windows high contrast mode.
+- Cards, tabs, stars, + and −, health boxes and numbers respond when pressed.
+
+## 1.24.1
+
+- Fixed: + New made a blank sheet and stopped there. Every New button now asks how you want to begin: Quick Start, a ready-made character, one step at a time, or copying in your own.
+
 ## 1.24.0
 
 - Play: find a roll by typing what you want to do, such as sneak, lie or climb. English and some Indonesian words work.

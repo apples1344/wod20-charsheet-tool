@@ -157,8 +157,8 @@ export const hit = (name, dmgText) => (r) => {
   const pool = damageDice(r.netSuccesses);
   return {
     text: `A hit with ${plural(r.netSuccesses, 'success', 'successes')}.`,
-    label: `Roll damage: ${plural(pool, 'die', 'dice')}`,
-    run: () => api.rollPool(pool, 6, `Damage: ${name}`, damageRoll)
+    label: `Set up damage: ${plural(pool, 'die', 'dice')}`,
+    run: () => api.setUpPool(pool, 6, `Damage: ${name}`, damageRoll)
   };
 };
 
