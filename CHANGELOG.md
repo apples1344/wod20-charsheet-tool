@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.19.0
+
+- Placing a dot in an Attribute or Ability says what that number means, with a well-known name at 5. On a PC, rest the mouse on a dot to read it first. Beginner Hints turns it off.
+- Guide: the Dot Scale is rewritten, with Attributes and Abilities apart (2 is average for an Attribute; 0 is normal for an Ability).
+
 ## 1.18.0
 
 - Extra Bruised health levels. The Huge Size Merit adds one by itself; anyone else sets them under Damage and healing. Trolls are asked by oath. They count in wound penalties, healing, Play, print, share links and the Storyteller screen.

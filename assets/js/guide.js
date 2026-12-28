@@ -1,4 +1,5 @@
 import { SPLAT_RULES } from './rules.js';
+import { ATTRIBUTE_SCALE, ABILITY_SCALE, FIVE_DOT_NAMES } from './dot-scale.js';
 
 const rows = (list, tag = 'td') => list.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 const items = (list) => list.map(([label, value, note]) =>
@@ -31,37 +32,20 @@ export function buildSplatGuideHTML(splat) {
 
 export const SPLAT_GUIDES = Object.fromEntries(Object.keys(SPLAT_RULES).map(k => [k, buildSplatGuideHTML(k)]));
 
+const step = (s) => (s ? `<span class="guide-scale-rating">${s[0]}</span>${s[1][0].toUpperCase()}${s[1].slice(1)}` : '&ndash;');
+
 export const DOT_SCALE_GUIDE_HTML = `
-  <h4>Global Dot Rating Scale (0–5: Standard Scale)</h4>
+  <h4>What the dots mean</h4>
+  <p class="guide-scale-intro">Most people have 2 in an Attribute, and 0 in most Abilities. A 3 already stands out.</p>
   <table class="guide-scale-table">
-    <thead><tr><th>Dots</th><th>Rating &amp; Meaning</th></tr></thead>
-    <tbody>
-      <tr>
-        <td class="guide-scale-dots">0</td>
-        <td><span class="guide-scale-rating">Untrained</span>Zero experience or conditioning; must rely on blind luck and cannot attempt specialized tasks.<span class="guide-scale-example">e.g., Someone who has never sat behind the wheel of a car.</span></td>
-      </tr>
-      <tr>
-        <td class="guide-scale-dots">1</td>
-        <td><span class="guide-scale-rating">Rookie</span>Basic familiarity; handles routine, low-stakes tasks fine but falters under real pressure.<span class="guide-scale-example">e.g., A weekend jogger, home cook, or first-month boxing student.</span></td>
-      </tr>
-      <tr>
-        <td class="guide-scale-dots">2</td>
-        <td><span class="guide-scale-rating">Seasoned</span>Solid, everyday proficiency; the healthy adult or working-professional standard.<span class="guide-scale-example">e.g., A patrol officer, auto mechanic, or regular gym-goer.</span></td>
-      </tr>
-      <tr>
-        <td class="guide-scale-dots">3</td>
-        <td><span class="guide-scale-rating">Veteran</span>Accomplished specialist tested under fire; respected in their field and able to train others.<span class="guide-scale-example">e.g., A SWAT operator, ER trauma surgeon, or regional amateur champ.</span></td>
-      </tr>
-      <tr>
-        <td class="guide-scale-dots">4</td>
-        <td><span class="guide-scale-rating">Elite</span>Standout, top-1% practitioner in a major city; reputation precedes them and shifts the odds of a scene.<span class="guide-scale-example">e.g., An Olympic qualifier, chief neurosurgeon, or top syndicate enforcer.</span></td>
-      </tr>
-      <tr>
-        <td class="guide-scale-dots">5</td>
-        <td><span class="guide-scale-rating">Apex</span>The ceiling of unaugmented mortal potential and the standard cap for starting supernatural characters; a once-in-a-generation prodigy.<span class="guide-scale-example">e.g., An Olympic gold medalist, Nikola Tesla, or Miyamoto Musashi.</span></td>
-      </tr>
+    <thead><tr><th>Dots</th><th>Attributes: what you are born with</th><th>Abilities: what you have learned</th></tr></thead>
+    <tbody>${ABILITY_SCALE.map((a, n) => `
+      <tr><td class="guide-scale-dots">${n}</td><td>${step(ATTRIBUTE_SCALE[n])}</td><td>${step(a)}</td></tr>`).join('')}
     </tbody>
   </table>
+  <h4>What 5 dots looks like</h4>
+  <p class="guide-scale-intro">Some of the best in history at each one, plus one detective from fiction. Named out of admiration and only to show the scale; none of them has any link to this site.</p>
+  <dl class="guide-legends">${Object.entries(FIVE_DOT_NAMES).map(([t, who]) => `<div><dt>${t}</dt><dd>${who}</dd></div>`).join('')}</dl>
 
   <details id="guideElderScaleDetails" class="guide-elder-details">
     <summary class="guide-elder-summary">

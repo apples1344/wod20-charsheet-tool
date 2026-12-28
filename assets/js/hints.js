@@ -3,15 +3,18 @@
 // hints off for players who know the game; the Glossary tab stays available either way.
 
 import { TERMS, TERM_GROUPS, termForHeading, termById, termsForLine, traitHintFor } from './glossary.js';
+import { dotMeaning } from './dot-scale.js';
 
 const HINTS_KEY = 'wod_sheet_hints_v1';
 const TIP_DELAY_MS = 650;
+const DOT_TIP_MS = 5000;
 
 let api = { getSplat: () => 'mortal', openGlossary: () => {} };
 let pop = null;
 let popFor = null;
 let tip = null;
 let tipTimer = 0;
+let pinned = null; // the dots just changed: the line stays with them while the page moves
 
 export function hintsOn() {
   try { return localStorage.getItem(HINTS_KEY) !== '0'; } catch (e) { return true; }
@@ -112,21 +115,41 @@ function openTermPop(btn) {
 function hideTip() {
   clearTimeout(tipTimer);
   tipTimer = 0;
+  pinned = null;
   if (tip) tip.hidden = true;
 }
 
 function showTip(label) {
   if (!hintsOn()) return;
-  const text = traitHintFor(label.textContent, api.getSplat());
+  placeTip(label, traitHintFor(label.textContent, api.getSplat()));
+}
+
+/** Says what this many dots means, right by the dots. After a change it stays a few seconds; on hover until the mouse leaves. */
+export function showDotMeaning(container, name, dots, { stay = false } = {}) {
+  clearTimeout(tipTimer);
+  if (!hintsOn()) return;
+  const text = dotMeaning(container.dataset.id, name, dots);
+  hideTip();
+  if (!text) return;
+  const show = () => { if (container.isConnected) placeTip(container, text, true); };
+  if (!stay) { tipTimer = setTimeout(show, TIP_DELAY_MS); return; }
+  show();
+  pinned = container;
+  tipTimer = setTimeout(hideTip, DOT_TIP_MS);
+}
+export { hideTip };
+
+function placeTip(label, text, alignRight = false) {
   if (!text) return;
   tip.textContent = text;
   tip.hidden = false;
   const r = label.getBoundingClientRect();
   const w = tip.offsetWidth;
   const h = tip.offsetHeight;
-  const left = Math.min(Math.max(8, r.left), window.innerWidth - w - 8);
+  const left = Math.min(Math.max(8, alignRight ? r.right - w : r.left), window.innerWidth - w - 8);
   let top = r.bottom + 6;
-  if (top + h > window.innerHeight - 8) top = r.top - h - 6;
+  // by dots it goes above, clear of the bars at the top: the next row down is usually the next one filled
+  if (top + h > window.innerHeight - 8 || (alignRight && r.top - h - 6 > 130)) top = r.top - h - 6;
   tip.style.left = `${Math.round(left)}px`;
   tip.style.top = `${Math.round(top)}px`;
 }
@@ -164,7 +187,7 @@ export function initHints(options = {}) {
 
   tip = document.createElement('div');
   tip.className = 'trait-tip no-print';
-  tip.setAttribute('role', 'tooltip');
+  tip.setAttribute('role', 'status');
   tip.hidden = true;
   document.body.appendChild(tip);
 
@@ -194,9 +217,14 @@ export function initHints(options = {}) {
       closeTermPop();
       if (back && back.isConnected) back.focus({ preventScroll: true });
     }
-    hideTip();
+    if (!(pinned && pinned.contains(e.target) && /^(Arrow|Enter$| $|Home$|End$)/.test(e.key))) hideTip();
   });
-  window.addEventListener('scroll', () => { closeTermPop(); hideTip(); }, { passive: true });
+  window.addEventListener('scroll', () => {
+    closeTermPop();
+    const r = pinned?.getBoundingClientRect();
+    if (r && r.top > 0 && r.bottom < window.innerHeight) placeTip(pinned, tip.textContent, true);
+    else hideTip();
+  }, { passive: true });
   window.addEventListener('resize', () => { closeTermPop(); hideTip(); });
 
   const sheet = document.getElementById('sheetForm');

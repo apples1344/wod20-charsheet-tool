@@ -7,7 +7,7 @@ import { SPLAT_GUIDES, DOT_SCALE_GUIDE_HTML } from './guide.js';
 import { resolveRoll, resolveInitiative } from './dice.js';
 import { createDiceStage, toneFor, bindDiceMotionToggle } from './dice3d.js';
 import { initUx, noteSaved, noteBackedUp } from './ux.js';
-import { initHints, renderGlossaryHtml } from './hints.js';
+import { initHints, renderGlossaryHtml, showDotMeaning, hideTip } from './hints.js';
 import { initPlay, playModeOn, revealInPlay, refreshPlay, openView, setPlayMode } from './play.js';
 import { initCommonRolls, drawCommonRolls } from './common-rolls.js';
 import { initVitals, drawVitals } from './vitals.js';
@@ -921,6 +921,7 @@ function bindDotContainer(container) {
     if (!isSquare && playModeOn()) return; // locked: a tap on the row rolls it instead
     pushUndo({ container, childClass, isSquare, paired: paired ? paired.baseId : null, prev, label: contextLabel });
     writeDotValue(container, childClass, isSquare, paired ? paired.baseId : null, next);
+    if (!isSquare) showDotMeaning(container, getTraitContextLabel(container), next, { stay: true });
   };
 
   container.addEventListener('contextmenu', (e) => {
@@ -944,7 +945,8 @@ function bindDotContainer(container) {
       });
     }
   };
-  container.addEventListener('mouseleave', () => setHoverTrail(0));
+  container.addEventListener('mouseleave', () => { setHoverTrail(0); });
+  if (!isSquare) container.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hideTip(); });
   if (!container.hasAttribute('role')) {
     container.setAttribute('role', 'group');
     container.setAttribute('aria-label', contextLabel);
@@ -958,6 +960,7 @@ function bindDotContainer(container) {
     el.setAttribute('aria-pressed', el.classList.contains('filled') ? 'true' : 'false');
     el.setAttribute('aria-label', `${contextLabel} ${isSquare ? 'box' : 'dot'} ${displayIdx}`);
     el.addEventListener('mouseenter', () => setHoverTrail(displayIdx));
+    if (!isSquare) el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && !playModeOn()) showDotMeaning(container, getTraitContextLabel(container), displayIdx); });
     const clickHandler = () => {
       const current = currentValue();
       applyValue(current === displayIdx ? Math.max(0, displayIdx - 1) : displayIdx);
