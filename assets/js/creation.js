@@ -5,6 +5,7 @@ import { missingIdentity, bloodOf } from './identity.js';
 import { CREATION_LIMITS, POOL_BASES, XP_ESTIMATE } from './rules.js';
 import { rulesKey, unifyFaith, humanType } from './human.js';
 import { startingPools } from './tools.js';
+import { kithDots, noLooks, limitsAt, rituals } from './course.js';
 
 const ATTR_GROUPS = [['Physical', ['str', 'dex', 'sta']], ['Social', ['cha', 'man', 'app']], ['Mental', ['per', 'int', 'wit']]];
 const ABIL_GROUPS = [['Talents', 0], ['Skills', 1], ['Knowledges', 2]];
@@ -94,6 +95,9 @@ function ladderUnits(group, items, rate, freebieCost) {
   });
 }
 
+/** The dots an Attribute has before any are placed: one, plus what a kith adds, or none for a clan without looks. */
+const freeDots = (state, k) => (k === 'app' && noLooks(state) ? 0 : 1 + (kithDots(state)[k] || 0));
+
 /** Backgrounds marked with a dollar sign in M20 p.253 cost double. */
 const rowWeight = (t, key, inputs) => (t.double && t.double.test(inputs[key.replace(/_dots$/, '_name')] || '') ? 2 : 1);
 
@@ -115,7 +119,7 @@ function estimateXp(state, limits, attrSlots, abilSlots, pools, merits, flaws) {
   const chains = []; // each chain is one trait's remaining rungs, bought bottom-up
 
   ATTR_GROUPS.forEach(([name, keys], i) => {
-    const items = keys.map(k => ({ value: d(`${sp}_attr_${k}`), start: 1 }));
+    const items = keys.map(k => ({ value: d(`${sp}_attr_${k}`), start: freeDots(state, k) }));
     placeStartingDots(items, attrSlots[i], model.attr);
     chains.push(...ladderUnits(name, items, model.attr, limits.attrCost));
   });
@@ -216,14 +220,14 @@ export function computeCreation(rawState) {
   const sp = state && state.splat;
   const key = rulesKey(state);
   const typed = humanType(state);
-  const limits = CREATION_LIMITS[key];
+  const limits = limitsAt(state, CREATION_LIMITS[key]);
   if (!limits) return null;
   const dots = state.dots || {};
   const inputs = state.inputs || {};
   const d = (id) => Number(dots[id]) || 0;
   const sumWhere = (fn) => Object.keys(dots).filter(fn).reduce((s, k) => s + d(k), 0);
 
-  const attrSpents = ATTR_GROUPS.map(([, keys]) => keys.reduce((s, k) => s + Math.max(0, d(`${sp}_attr_${k}`) - 1), 0));
+  const attrSpents = ATTR_GROUPS.map(([, keys]) => keys.reduce((s, k) => s + Math.max(0, d(`${sp}_attr_${k}`) - freeDots(state, k)), 0));
   const attributes = priorityBlock(ATTR_GROUPS.map(g => g[0]), attrSpents, limits.attributes);
 
   // No Ability goes above 3 with starting dots. Dots 4 and 5 are always Freebies (or XP), so
@@ -253,6 +257,9 @@ export function computeCreation(rawState) {
     return { label: p.label, value, base, cost: p.cost, over: base === null ? null : Math.max(0, value - base) };
   });
 
+  // One ritual comes with each Path dot; more cost 3 each (M20 Sorcerer p.105).
+  const extraRituals = typed?.key === 'Sorcerer' ? Math.max(0, rituals(state) - traits.find(t => t.label === 'Numina').spent) * 3 : 0;
+
   const costOf = (kind) => Object.keys(inputs)
     .filter(k => new RegExp(`^${sp}_${kind}_\\d+_cost$`).test(k))
     .reduce((s, k) => s + (parseInt(inputs[k], 10) || 0), 0);
@@ -265,6 +272,7 @@ export function computeCreation(rawState) {
     { label: 'Abilities', pts: abilities.freebieDots * limits.abilCost },
     ...traits.map(t => ({ label: t.label, pts: Math.min(t.over, t.freebieMax ?? Infinity) * t.cost })),
     ...pools.filter(p => p.over !== null).map(p => ({ label: p.label, pts: p.over * p.cost })),
+    { label: 'Extra rituals', pts: extraRituals },
     { label: 'Merits', pts: merits },
     { label: 'Flaws (bonus, max 7)', pts: -flaws }
   ].filter(p => p.pts !== 0);
@@ -281,7 +289,7 @@ export function computeCreation(rawState) {
   const xp = estimateXp(state, limits,
     assignPriorities(attrSpents, limits.attributes),
     assignPriorities(abilSpents, limits.abilities),
-    pools, merits, flaws);
+    pools, merits + extraRituals, flaws);
 
   const name = (inputs[`${sp}_char_name`] || '').trim();
   const stage = (block) => (!block.started ? 'todo' : (block.left > 0 ? 'doing' : 'done'));

@@ -1,7 +1,7 @@
 /** whats-new.js: three short lines after an update, shown once to people who already use the site. */
 export const NEWS = {
-  version: '1.25.0',
-  lines: ['Making a character: each step can fill the rest for you.', 'Extra dots wait for the Freebies step, so none are spent by surprise.', 'Got extra XP from your Storyteller? Add it in the Freebies step.']
+  version: '1.27.0',
+  lines: ['Making a character is now a conversation: one question at a time.', 'Every clan, tribe, kith, power and Background has a plain line.', 'It ends with your character on one page, and advice before you play.']
 };
 const KEY = 'wod_sheet_news_v1';
 

@@ -49,11 +49,11 @@ test('Gift pages for every breed, auspice and tribe offered', () => {
   for (const x of [...b.map(x => [x, a[0], t[0]]), ...a.map(x => [b[0], x, t[0]])]) assert.ok(at(...x).every(Boolean));
 });
 test('steps: a finished sample is all done, a blank one starts at Who', () => {
-  assert.ok(guidedSteps(computeCreation(S.vampire_brujah)).every(s => s.done), JSON.stringify(guidedSteps(computeCreation(S.vampire_brujah)).filter(s => !s.done)));
+  assert.ok(guidedSteps(computeCreation(S.vampire_brujah), { state: { ...S.vampire_brujah, splat: 'vampire' } }).every(s => s.done), JSON.stringify(guidedSteps(computeCreation(S.vampire_brujah), { state: { ...S.vampire_brujah, splat: 'vampire' } }).filter(s => !s.done)));
   const blank = guidedSteps(computeCreation({ splat: 'vampire', inputs: {}, dots: {} }));
-  assert.deepEqual(blank.map(s => s.key), ['who', 'attributes', 'abilities', 'powers', 'blood', 'freebies']);
+  assert.deepEqual(blank.map(s => s.key), ['concept', 'who', 'attributes', 'abilities', 'disciplines', 'backgrounds', 'virtues', 'blood', 'freebies']);
   assert.ok(blank.every(s => !s.done));
-  assert.equal(guidedSteps(computeCreation({ splat: 'wraith', inputs: {}, dots: {} }))[0].done, true);
+  assert.deepEqual(guidedSteps(computeCreation({ splat: 'wraith', inputs: {}, dots: {} })).slice(0, 2).map(s => s.key), ['concept', 'attributes']);
 });
 test('finding a roll by what you want to do', () => {
   const names = commonRolls('vampire', () => true).map(r => r.name);

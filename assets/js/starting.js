@@ -5,6 +5,7 @@
 import { CREATION_LIMITS } from './rules.js';
 import { rulesKey } from './human.js';
 import { computeCreation } from './creation.js';
+import { ruleLimit } from './course.js';
 
 const GROUPS = { str: 'Physical', dex: 'Physical', sta: 'Physical', cha: 'Social', man: 'Social', app: 'Social', per: 'Mental', int: 'Mental', wit: 'Mental' };
 const one = (label) => (label === 'Arcanoi' ? label : label.replace(/s$/, ''));
@@ -21,6 +22,13 @@ export function groupOf(state, id, name = '') {
 
 /** { to, note }: the rating the player gets when asking for `want`, and why it is less. */
 export function startingLimit(state, id, want, name = '') {
+  const rule = ruleLimit(state, id, want, name);
+  if (!rule) return countLimit(state, id, want, name);
+  const most = countLimit(state, id, rule.to, name);
+  return { to: most.to, note: most.note || rule.note };
+}
+
+function countLimit(state, id, want, name) {
   const from = Number(state.dots?.[id]) || 0;
   if (want <= from) return { to: want, note: '' };
   const group = groupOf(state, id, name);

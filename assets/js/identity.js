@@ -3,7 +3,8 @@
  * Names only. What a clan, tribe or kith does stays in the books.
  */
 import { startingPools } from './tools.js';
-import { HUMAN_TYPES } from './human.js';
+import { HUMAN_TYPES, rulesKey } from './human.js';
+import { kithDots, noLooks, startingRenown } from './course.js';
 
 const same = (...names) => names.map(n => [n, n]);
 const GENERATIONS = [['13th Generation', '13th, the usual start'], ...[12, 11, 10, 9, 8].map((g) => [`${g}th Generation`, `${g}th, takes ${13 - g} Background ${g === 12 ? 'dot' : 'dots'}`])];
@@ -50,6 +51,7 @@ export function startingDots(state, like = null) {
   const avatar = sp === 'mage' ? rated(state, 'mage_adv_1_', /avatar|genius/i) : 0;
   if (avatar) out.mage_quint_sq1 = avatar;
   if (sp === 'mage') out.mage_arete_dots = 1; // the free first dot
+  if (sp === 'werewolf') Object.assign(out, startingRenown(state));
   return out;
 }
 
@@ -59,6 +61,29 @@ export function startingDots(state, like = null) {
  */
 export function follow(prev, next) {
   if (!prev || prev.splat !== next.splat) return {};
+  const base = firstDots(prev, next);
+  return { ...base, ...followPools(prev, { ...next, dots: { ...next.dots, ...base } }) };
+}
+
+/** Free dots that come with a choice: the first in each Virtue, and what a clan or kith does to an Attribute. */
+function firstDots(prev, next) {
+  const out = {}, sp = next.splat, key = rulesKey(next), typed = sp === 'vampire' || (sp === 'mortal' && text(next, 'char_type'));
+  const virtues = Object.keys(next.dots || {}).filter(k => new RegExp(`^${sp}_adv_2_(conscience|self-control|courage)`).test(k));
+  if (typed && key !== 'mortal_numina') virtues.filter(k => !dot(next, k) && !dot(prev, k)).forEach(k => { out[k] = 1; });
+  // a Sorcerer or Psychic has neither: take away what only came with being ordinary
+  if (key === 'mortal_numina' && rulesKey(prev) !== key && virtues.every(k => dot(next, k) <= 1) && dot(next, 'mortal_humanity_dots') <= 2) Object.assign(out, { mortal_humanity_dots: 0, mortal_humanity_sq: 0 }, Object.fromEntries(virtues.map(k => [k, 0])));
+  const was = kithDots(prev), now = kithDots(next);
+  for (const a of ['dex', 'sta', 'app']) {
+    const id = `${sp}_attr_${a}`, by = (now[a] || 0) - (was[a] || 0);
+    if (by && dot(next, id) === dot(prev, id)) out[id] = Math.max(1, dot(next, id) + by);
+  }
+  const app = `${sp}_attr_app`;
+  if (noLooks(next) && !noLooks(prev) && dot(next, app)) out[app] = 0;
+  if (!noLooks(next) && noLooks(prev) && !dot(next, app)) out[app] = 1;
+  return out;
+}
+
+function followPools(prev, next) {
   const before = startingDots(prev), now = startingDots(next, prev), out = {};
   for (const [id, base] of Object.entries(now)) {
     const v = dot(next, id);
@@ -68,7 +93,7 @@ export function follow(prev, next) {
   }
   for (const id of new Set([...Object.keys(now), `${next.splat}_wp_dots`])) {
     const sq = id.replace(/_dots$/, '_sq');
-    if (sq === id || next.dots?.[sq] === undefined) continue;
+    if (sq === id || next.dots?.[sq] === undefined || /_(glory|honor|wisdom)_/.test(id)) continue; // temporary Renown starts at 0
     const to = out[id] ?? dot(next, id);
     const full = dot(prev, sq) === dot(prev, id) || dot(next, sq) === 0;
     if (to !== dot(prev, id) && dot(next, sq) === dot(prev, sq) && full) out[sq] = to;

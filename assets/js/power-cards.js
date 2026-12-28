@@ -7,6 +7,9 @@ const ID_RE = /^[A-Za-z0-9_/-]{1,120}$/;
 const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const int = (v, lo, hi, dflt) => { const n = Number.parseInt(v, 10); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt; };
 
+
+/** A power's name without what stands in brackets behind it, so a Path keeps its cards when its Ability is chosen. */
+export const powerKey = (name) => String(name || '').trim().toLowerCase().replace(/\s*\([^()]*\)$/, '');
 /** A safe copy of a card list from a file or storage. */
 export function cleanCards(raw, splat) {
   if (!Array.isArray(raw)) return [];
@@ -33,7 +36,7 @@ export function initPowerCards(options) { api = options; }
 
 /** Opens the cards of one power. `power` is the name on the sheet. */
 export function openCards(power, title = power) {
-  const key = power.trim().toLowerCase();
+  const key = powerKey(power);
   if (!dialog) {
     dialog = el('dialog', { className: 'modal-overlay card-dialog no-print' });
     dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
@@ -44,7 +47,7 @@ export function openCards(power, title = power) {
 
   const draw = () => {
     const all = api.list();
-    const mine = all.map((c, i) => [c, i]).filter(([c]) => c.power === key);
+    const mine = all.map((c, i) => [c, i]).filter(([c]) => powerKey(c.power) === key);
     if (!mine.length && editing === null) editing = -1;
     const box = el('div', { className: 'modal-content card-box' }, el('h3', { textContent: title }));
     if (editing === null) {

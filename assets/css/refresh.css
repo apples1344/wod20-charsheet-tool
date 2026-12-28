@@ -1324,7 +1324,7 @@ body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }
 
 /* Guided creation, lists, finding and keeping rolls */
 @media screen {
-  body.mode-steps :is(.step-off, .mini-header, .quick-nav, .fold-btn, .play-bar) { display: none !important; }
+  body.mode-steps :is(.step-off, .not-in-steps, .mini-header, .quick-nav, .fold-btn, .play-bar) { display: none !important; }
   body.mode-steps .splat-container > .section-title { display: none; }
   body.mode-steps .sheet-wrapper:has(.step-bare) { display: none; }
   .step-bar, .step-panel, .step-nav { max-width: var(--sheet-width); margin: 12px auto 0; }
@@ -1441,6 +1441,58 @@ body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }
   .step-panel > * + :is(.step-fill, .link-btn) { margin-top: 16px; }
   .step-panel > .step-fill + p { margin: 8px 0 0; }
   .step-panel > .link-btn { display: block; min-height: 44px; font-size: var(--t-14); }
+  .step-panel .step-rule { line-height: 1.5; }
+  .step-panel > .step-rule:last-child { margin: 0; }
+  .step-count > span { font-size: var(--t-14); color: var(--ink-muted); }
+  .step-count > strong { min-width: 24px; text-align: center; font-size: var(--t-18); }
+  .step-count .mini-step { width: 44px; height: 44px; }
+  .step-count + .step-fill { margin-top: 12px; }
+  body.mode-steps .row > .col:only-child, body.mode-steps .row:has(> .col.step-off) > .col { max-width: 560px; }
+  body.mode-steps :is(.pool-acts, [data-group="Renown"] .temp-box-controls) { display: none; }
+  .step-panel .step-ask { margin: 0 0 8px; font: 700 var(--t-22)/1.25 var(--font-serif); }
+  body.mode-steps .list-link { display: none; }
+  body.mode-steps :is(#toggleDiceBtn, .dock-divider) { display: none; }
+  .concept-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .concept-fields label { display: grid; gap: 4px; font-size: var(--t-14); font-weight: 600; }
+  .concept-fields input { min-height: 48px; padding: 8px 12px; background: var(--surface-1); color: var(--text-color); border: 1px solid var(--hairline-strong); border-radius: var(--r-sm); font: 400 var(--t-16)/1.3 var(--font-sans); }
+  .pick-list li { padding-block: 8px; }
+  .step-panel .btn { min-height: 40px; }
+  .choice-fold > summary { scroll-margin-top: calc(var(--app-bar-height, 56px) + 140px); }
+  .choice-fold { border-top: 1px solid var(--hairline); }
+  .choice-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; cursor: pointer; font-size: var(--t-16); }
+  .choice-fold > summary span { margin-left: auto; color: var(--ink-muted); font-size: var(--t-14); }
+  .choice-fold > summary::after { content: "\25be"; color: var(--ink-muted); }
+  .choice-fold[open] > summary::after { content: "\25b4"; }
+  .choice-fold > input { width: 100%; max-width: 360px; min-height: 44px; margin: 0 0 16px; padding: 8px 12px; background: var(--surface-1); color: var(--text-color); border: 1px solid var(--hairline-strong); border-radius: var(--r-sm); font: 400 var(--t-14)/1.3 var(--font-sans); }
+  .choice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin: 4px 0 12px; }
+  .choice-card { display: grid; align-content: start; gap: 2px; min-height: 64px; padding: 10px 12px; text-align: left; background: var(--surface-1); color: var(--text-color); border: 1px solid var(--hairline-strong); border-radius: var(--r-sm); font: 400 var(--t-14)/1.4 var(--font-sans); cursor: pointer; }
+  .choice-card strong { font-size: var(--t-16); }
+  .choice-card small { color: var(--ink-muted); font-size: var(--t-12); }
+  .choice-card:hover { border-color: var(--accent-border); }
+  .choice-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .choice-card[aria-pressed="true"] { border-color: var(--accent-border); box-shadow: inset 0 0 0 1px var(--accent-border); background: color-mix(in srgb, var(--accent-color) 18%, var(--surface-1)); }
+  .choice-card[aria-pressed="true"] strong::after { content: " \2713"; }
+  .choice-extra { margin-top: 12px; }
+  .choice-table label { display: flex; gap: 10px; align-items: start; padding: 4px 0 12px; font-size: var(--t-14); }
+  .choice-table label small { display: block; color: var(--ink-muted); font-size: var(--t-12); }
+  .choice-table input[type="checkbox"] { width: 20px; height: 20px; margin: 0; }
+  .role-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+  .role-chips .btn { min-height: 40px; }
+  .role-chips .btn[aria-pressed="true"] { border-color: var(--accent-border); box-shadow: inset 0 0 0 1px var(--accent-border); background: color-mix(in srgb, var(--accent-color) 30%, var(--surface-1)); }
+  .step-panel .chip-title { margin: 16px 0 8px; font-weight: 600; }
+  .step-choose { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+  .path-abilities { display: grid; gap: 8px; margin: 0 0 12px; font-size: var(--t-14); }
+  .path-abilities label { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 460px; }
+  .path-abilities select { min-height: 44px; width: 200px; max-width: 55%; padding: 8px; background: var(--surface-1); color: var(--text-color); border: 1px solid var(--hairline-strong); border-radius: var(--r-sm); font: 400 var(--t-14)/1.3 var(--font-sans); }
+  .path-abilities option { background: var(--card-bg); color: var(--text-color); }
+  .step-advice { margin: 16px 0; padding: 12px 16px; border-left: 3px solid var(--accent-border); background: var(--surface-1); font-size: var(--t-14); line-height: 1.5; }
+  .step-advice ul { margin: 4px 0 0; padding-left: 18px; }
+  .meet-line { font-size: var(--t-16) !important; }
+  .meet { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0 0 16px; font-size: var(--t-14); }
+  .meet dt { color: var(--ink-muted); }
+  .meet dd { margin: 0; }
+  .step-open h3 { margin: 0 0 4px; font-size: var(--t-16); }
+  .pick-line { display: block; font-size: var(--t-14); }
   .easy-new { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
   body.mode-steps .roll-trait-mini-btn { display: none; }
   body.mode-steps .trait-row > .trait-label { cursor: help; }

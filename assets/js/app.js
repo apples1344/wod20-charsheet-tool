@@ -29,7 +29,7 @@ import { fillStep, takeBack } from './fill.js';
 import { initSteps, drawSteps, inSteps, afterWho, revealInSteps, goTo } from './steps.js';
 import { IDENTITY } from './identity.js';
 import { initNews } from './whats-new.js';
-import { initEasy, openIdentity, openBlood, openFreebies, beforePlay, drawKeptTip, saidLater } from './easy.js';
+import { identityCards, pathAbilities, openList, openGifts, initEasy, openIdentity, openBlood, openFreebies, beforePlay, drawKeptTip, saidLater } from './easy.js';
 import { initActions, afterRoll, drawAttackButtons, spendable, spend, weaponRolls, weaponsNote, hit, ownRolls, powerGroups, poolList, setPoolByName } from './actions.js';
 import { initPowerCards, openCards, cleanCards } from './power-cards.js';
 import { initFlow, startGuiding, drawNextStep, unfold, creating, guiding, stopGuiding } from './flow.js';
@@ -284,13 +284,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       refreshExtras();
       refreshPlay();
     },
-    setDots: (dots) => {
-      Object.entries(dots).forEach(([id, v]) => {
-        const box = [...activeSheet().querySelectorAll('.dots-container[data-id], .boxes-container[data-id]')].find(c => c.dataset.id === id);
-        if (box) writeDotValue(box, box.matches('.boxes-container') ? 'square-box' : 'dot', box.matches('.boxes-container'), null, v);
-      });
-      refreshPlay();
-    },
+    setDots: setDotsOnSheet,
     changed: () => { drawSteps(); drawNextStep(); refreshPlay(); },
     afterWho,
     showMerits: () => { if (inSteps()) goTo('freebies'); else jumpToSection('mechanics'); },
@@ -311,16 +305,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     blood: () => openBlood(),
     freebies: openFreebies,
     help: (heading) => helpFor(heading, currentSplat),
-    fill: (step, role) => {
+    cards: identityCards,
+    paths: pathAbilities,
+    list: (part) => openList(part),
+    gifts: () => openGifts(),
+    setDots: setDotsOnSheet,
+    fill: (step, role, groups) => {
       const st = captureCurrentState();
-      const f = fillStep(st, step, { role, traits: sheetTraits() });
+      const f = fillStep(st, step, { role, groups, traits: sheetTraits() });
       if (f.added) replaceSheet(f.state, st);
       return f.added ? { before: st, after: captureCurrentState(), notes: f.notes, role: f.role } : { notes: f.notes, before: st, after: st, role: f.role };
     },
-    refill: (last, step, role) => {
+    refill: (last, step, role, groups) => {
       const st = captureCurrentState();
       const base = takeBack(st, last);
-      const f = fillStep(base, step, { role, traits: sheetTraits().map(t => ({ ...t, val: base.dots[t.id] || 0 })) });
+      const f = fillStep(base, step, { role, groups, traits: sheetTraits().map(t => ({ ...t, val: base.dots[t.id] || 0 })) });
       replaceSheet(base, st); // first back, so the pools that follow a Virtue go back too
       replaceSheet(f.state, st);
       return { before: base, after: captureCurrentState(), notes: f.notes, role: f.role };
@@ -957,6 +956,15 @@ function isFinished() {
 const ROLLED_KEY = 'wod_sheet_has_rolled_v1';
 let hasRolled = false;
 try { hasRolled = localStorage.getItem(ROLLED_KEY) === '1'; } catch (e) { /* show the tip */ }
+
+/** Writes a few ratings by id, dots or boxes. */
+function setDotsOnSheet(dots) {
+  Object.entries(dots).forEach(([id, v]) => {
+    const box = [...activeSheet().querySelectorAll('.dots-container[data-id], .boxes-container[data-id]')].find(c => c.dataset.id === id);
+    if (box) writeDotValue(box, box.matches('.boxes-container') ? 'square-box' : 'dot', box.matches('.boxes-container'), null, v);
+  });
+  refreshPlay();
+}
 
 /** Puts a whole state on the sheet as one change that Undo can take back. */
 function replaceSheet(state, before) {
@@ -4769,7 +4777,8 @@ function bindStartCard() {
       drawNextStep();
       refreshExtras();
       window.scrollTo({ top: 0 });
-      if (!openIdentity()) document.getElementById(currentSplat + '_char_name')?.focus({ preventScroll: true });
+      drawSteps();
+      if (inSteps()) goTo('concept'); else if (!openIdentity()) document.getElementById(currentSplat + '_char_name')?.focus({ preventScroll: true });
     }
   });
   updateStartCard();
@@ -4911,7 +4920,8 @@ function applyQuickStart(roleKey, style) {
   window.scrollTo({ top: 0 });
   const notes = q.notes.filter(n => !/set (it|them) on the sheet/.test(n)); // the next window sets those
   showToast(`${q.role.label} filled in.${notes.length ? ' ' + notes.join(' ') : ''}`);
-  if (missingIdentity(captureCurrentState()).length) openIdentity();
+  drawSteps();
+  if (missingIdentity(captureCurrentState()).length) { if (inSteps()) goTo('who'); else openIdentity(); }
 }
 
 function bindPrintDialog() {

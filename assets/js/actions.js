@@ -9,7 +9,7 @@ import { nextHealing, healthIds, formSteps, sidewaysResult } from './tools.js';
 import { WEREWOLF_FORMS } from './rules.js';
 import { castingReach, rankNumber, rankCalm } from './situation.js';
 import { openAttackChoice, ATTRS } from './attack-choice.js';
-import { openCards } from './power-cards.js';
+import { openCards, powerKey } from './power-cards.js';
 
 const MOON_KEY = 'wod_sheet_moon_v1';
 let api = null;
@@ -464,7 +464,7 @@ export function powerGroups(cards) {
       if (sp === 'mage') return [{ name: t.name, lines: [size, 'Opens the casting helper'], run: () => api.openCasting(t.val) }];
       if (sp === 'changeling') return [{ name: t.name, lines: [size, 'Opens the cantrip helper'], run: () => { api.pickArt(t.id); api.openHelper('cantripCasting'); } }];
       const open = () => openCards(t.name);
-      const mine = cards.filter(c => c.power === t.name.trim().toLowerCase());
+      const mine = cards.filter(c => powerKey(c.power) === powerKey(t.name));
       if (!mine.length) return [{ name: t.name, lines: [size, 'Add what it rolls'], run: open }];
       return mine.map(c => ({ name: c.name, lines: [`${t.name} ${t.val}`, [c.traits.map(x => x.name).join(' + '), c.cost && pools[c.pool] ? `${c.cost} ${pools[c.pool].label}` : ''].filter(Boolean).join(', ') || 'Your notes'], run: open }));
     });

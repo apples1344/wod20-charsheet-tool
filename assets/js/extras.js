@@ -16,6 +16,7 @@ import { purchases } from './buy.js';
 import { keepPoolsInStep } from './easy.js';
 import { creating } from './flow.js';
 import { computeCreation } from './creation.js';
+import { pathParts } from './course.js';
 
 let api; // { splat, capture, applyDots, setDice, changed, toast }
 
@@ -351,7 +352,7 @@ function drawNumina(st) {
     const name = add.value;
     const rows = numinaRows();
     if (!name) return;
-    if (rows.some(r => r.input.value.trim() === name)) { api.toast(`${name} is already on the sheet`); add.value = ''; return; }
+    if (rows.some(r => pathParts(r.input.value).path === name)) { api.toast(`${name} is already on the sheet`); add.value = ''; return; }
     const free = rows.find(r => !r.input.value.trim() && !r.dots);
     if (!free) { api.toast('No empty row. Use + Add Numina first.'); add.value = ''; return; }
     free.input.value = name;
@@ -367,7 +368,7 @@ function drawNumina(st) {
     const prev = box.dataset;
     const which = pick(known.map((r, i) => [i, `${r.input.value.trim()} ${r.dots}`]), prev.which);
     const cur = known[which.value];
-    const name = cur.input.value.trim();
+    const { path: name, ability: basis } = pathParts(cur.input.value);
     const isPhen = Boolean(find(PHENOMENA, name)) && !PATHS.some(([x]) => x.toLowerCase() === name.toLowerCase());
     const mind = isPhen && /mind shields/i.test(name);
     const mode = isPhen ? 'psychic' : 'path';
@@ -380,7 +381,8 @@ function drawNumina(st) {
       const list = [...document.querySelectorAll('#splat-mortal .dots-container[data-id]')]
         .filter(d => /^mortal_(custom_)?abi_/.test(d.dataset.id) && Number(d.dataset.val) > 0)
         .map(d => [d.dataset.id, `${(d.closest('.trait-row, .trait-flex-row')?.querySelector('.trait-label')?.textContent || d.closest('.trait-row, .trait-flex-row')?.querySelector('.trait-name-input')?.value || 'Ability').trim()} ${d.dataset.val}`]);
-      ability = pick(list.length ? list : [['', 'No Abilities yet']], prev.ability || 'mortal_abi_2_occult');
+      const own = basis && list.find(([, t]) => t.replace(/ \d+$/, '').toLowerCase() === basis.toLowerCase()); // chosen while making the character
+      ability = pick(own ? [own] : (list.length ? list : [['', 'No Abilities yet']]), own ? own[0] : prev.ability || 'mortal_abi_2_occult');
       grid.append(field('Based on Ability', ability));
     }
     const warn = note('', 'helper-warn');

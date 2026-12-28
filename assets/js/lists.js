@@ -2,7 +2,7 @@
  * lists.js: names of powers and Backgrounds with the page to read. No DOM.
  * Names and page numbers only: what each one does stays in the book. A player can always type their own.
  */
-import { PATHS, PHENOMENA, humanType } from './human.js';
+import { PATHS, PHENOMENA, humanType, rulesKey } from './human.js';
 
 const DISCIPLINES = [['Animalism', 128], ['Auspex', 134], ['Celerity', 142], ['Chimerstry', 144], ['Dementation', 147], ['Dominate', 151], ['Fortitude', 158], ['Necromancy', 159], ['Obfuscate', 184], ['Obtenebration', 188], ['Potence', 192], ['Presence', 193], ['Protean', 199], ['Quietus', 203], ['Serpentis', 209], ['Thaumaturgy', 212], ['Vicissitude', 241]];
 /** V20 p.49-73, each clan's own write-up. */
@@ -24,6 +24,9 @@ const BACKGROUNDS = {
   changeling: from('C20', [['Chimera', 169], ['Contacts', 169], ['Dreamers', 169], ['Holdings', 169], ['Mentor', 170], ['Remembrance', 170], ['Resources', 170], ['Retinue', 170], ['Title', 171], ['Treasures', 171]])
 };
 
+/** M20 Sorcerer p.104: these, not the ones ordinary people have. Pages are M20's. */
+const SORCERER_BACKGROUNDS = [{ name: 'Artifact', page: 'M20 Sorcerer p.105' }, ...BACKGROUNDS.mage.filter(b => ['Allies', 'Alternate Identity', 'Arcane', 'Backup', 'Blessing', 'Certification', 'Contacts', 'Cult', 'Destiny', 'Fame', 'Familiar', 'Influence', 'Library', 'Mentor', 'Past Lives', 'Patron', 'Rank', 'Resources', 'Spies', 'Status', 'Totem'].includes(b.name))];
+
 /** Rows of the sheet a list can fill: { part of the row's id: [label, one of them] }. */
 export const LISTS = {
   mortal: { adv_0: ['Numina', 'power'], adv_1: ['Backgrounds', 'Background'] },
@@ -38,7 +41,7 @@ export const clanOf = (state) => { const c = String(state.inputs?.vampire_char_c
 /** What the list offers: [{ heading, items: [{ name, page }] }]. */
 export function choices(state, part) {
   const sp = state.splat, kind = LISTS[sp]?.[part]?.[0];
-  if (kind === 'Backgrounds') return [{ heading: 'Backgrounds', items: BACKGROUNDS[sp] }];
+  if (kind === 'Backgrounds') return [{ heading: 'Backgrounds', items: rulesKey(state) === 'mortal_numina' ? SORCERER_BACKGROUNDS : BACKGROUNDS[sp] }];
   if (kind === 'Arts') return [{ heading: 'Arts', items: from('C20', ARTS) }];
   if (kind === 'Disciplines') {
     const all = from('V20', DISCIPLINES), clan = clanOf(state), own = CLAN_DISCIPLINES[clan] || [];

@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.27.0
+
+- Making a character asks one question at a time, in each book's order, and starts with the person: "Who were you before you died?" Name and concept come first, and a type you pick there guides every suggestion after it.
+- Every choice says what it is: 200 short lines, in this project's own words, for kinds of human, clans, breeds, auspices, tribes, mage groups, seemings, kiths, Disciplines, Backgrounds, Arts, Paths and psychic powers. Cards also show what a choice puts on the sheet.
+- Paths: each one is based on an Ability you choose, and stops at that Ability. It is written in the name, "Fortune (Occult)", so files, links and paper keep it, and the roll helper uses it. The old limit, your highest Ability, was wrong. A sorcerer is told about this before placing Abilities.
+- Advice, never rules: at the Freebies and at the end, up to three things a Storyteller would point out, such as low Willpower or no way to fight or hide.
+- The last step is "Meet your character": who they are, best and weak sides, powers, what is still open, and three questions that make them a person.
+- Fill the rest makes believable people: two traits at 4 at most, and no 5.
+- Storyteller options: 4 Disciplines without Backgrounds (V20 p.85), and 7, 5 and 3 for expert hunters (Hunters Hunted II p.37).
+- A ritual beyond one per Path dot costs 3 Freebies in the count.
+- Nature, Demeanor, Essence, Court and Legacies suggest names while you type.
+- The dice button stays away until the character is made, and a reload returns to the question you were on.
+
+## 1.26.0
+
+- Making a character follows each book's own order, checked again page by page: V20, W20, M20, C20, Hunters Hunted II and M20 Sorcerer. Wraith keeps its totals; that book was not opened.
+  - Human: Backgrounds, Virtues. Psychic: Backgrounds, Willpower, Powers. Sorcerer: Backgrounds, Paths.
+  - Vampire: Disciplines, Backgrounds, Virtues, Blood. Werewolf: Backgrounds, Gifts, Renown.
+  - Mage: Backgrounds, Focus, Arete and Spheres. Changeling: Backgrounds, Arts and Realms, Birthright.
+- Each step says the rules that matter there, with the page.
+- Limits that were missing: a psychic power stops at half Willpower, a Path at your highest Ability, a Sphere at Arete, starting Disciplines at your clan's three. Tribes can't take the Backgrounds the book forbids them, Silver Fangs need Pure Breed 3, and a mage needs a dot in an Affinity Sphere.
+- Set for you: the free dot in each Virtue, Renown from the auspice, Appearance 0 for Nosferatu and Samedi, and the extra dots of piskies, satyrs and sidhe, which no longer use up starting dots.
+- Asked for: rituals, casting Attribute and Affinity Path, seven instruments, clan weakness, Birthright and antithesis, True Faith, and a specialty at 4 dots.
+- Sorcerers and psychics choose from their own book's Backgrounds.
+- Freebies can buy a new Gift.
+- The six mage samples have the seven instruments the book asks for.
+
 ## 1.25.0
 
 - Making a character, step by step: each step now takes only the starting dots you have. An Ability stops at 3, a full group stops there, and a note beside the dots says why and where to go on. The Freebies step goes higher. "Show whole sheet" has no limits, and no dot on an existing character changes.

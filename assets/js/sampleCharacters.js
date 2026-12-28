@@ -342,9 +342,9 @@ export const SAMPLE_CHARACTERS = {
       "mortal_abi_2_medicine_spec": "Herbs",
       "mortal_abi_2_occult_spec": "Folklore",
       "mortal_abi_1_animal_ken_spec": "Horses",
-      "mortal_adv_0_0_name": "Healing",
-      "mortal_adv_0_1_name": "Fortune",
-      "mortal_adv_0_2_name": "Weather Control",
+      "mortal_adv_0_0_name": "Healing (Medicine)",
+      "mortal_adv_0_1_name": "Fortune (Occult)",
+      "mortal_adv_0_2_name": "Weather Control (Survival)",
       "mortal_adv_1_0_name": "Allies (Valley Families)",
       "mortal_adv_1_1_name": "Library (Grandmother's Almanacs)",
       "mortal_adv_1_2_name": "Mentor (Aunt Odessa)",
@@ -459,8 +459,8 @@ export const SAMPLE_CHARACTERS = {
       "mortal_abi_2_medicine_spec": "Surgery",
       "mortal_abi_2_occult_spec": "Vampires",
       "mortal_abi_2_science_spec": "Chemistry",
-      "mortal_adv_0_0_name": "Summoning, Binding, and Warding",
-      "mortal_adv_0_1_name": "Divination",
+      "mortal_adv_0_0_name": "Summoning, Binding, and Warding (Occult)",
+      "mortal_adv_0_1_name": "Divination (Occult)",
       "mortal_adv_1_0_name": "Allies (Sworn Hunters)",
       "mortal_adv_1_1_name": "Library (Occult Folios)",
       "mortal_adv_1_2_name": "Status (Medical Academy)",
@@ -506,7 +506,7 @@ export const SAMPLE_CHARACTERS = {
       "mortal_cast_attr": "Intelligence",
       "mortal_affinity": "Summoning, Binding, and Warding",
       "mortal_rituals": "Healing Slumber (Healing 1), Jolt (Healing 2), Store Spell (Summoning, Binding, and Warding 5)",
-      "mortal_adv_0_2_name": "Healing"
+      "mortal_adv_0_2_name": "Healing (Medicine)"
     },
     "dots": {
       "mortal_attr_str": 3,
@@ -2287,7 +2287,7 @@ export const SAMPLE_CHARACTERS = {
       "mage_desc": "24 years old, warm dark eyes, braided hair tied back with a green scarf, soil under her fingernails, and an easy smile.",
       "mage_focus_paradigm": "Life grows where care is given",
       "mage_focus_practice": "Witchcraft",
-      "mage_focus_instruments": "Dried herbs, copper mortar, rainwater"
+      "mage_focus_instruments": "Dried herbs, copper mortar, rainwater, candles, songs, blood, bare hands"
     },
     "dots": {
       "mage_attr_str": 2,
@@ -2393,7 +2393,7 @@ export const SAMPLE_CHARACTERS = {
       "mage_exp_val": "",
       "mage_focus_paradigm": "Reality is information, and information can be edited",
       "mage_focus_practice": "Reality Hacking",
-      "mage_focus_instruments": "Modified laptop, command line, noise-cancelling headphones"
+      "mage_focus_instruments": "Modified laptop, command line, headphones, code, music, phone, energy drinks"
     },
     "dots": {
       "mage_attr_str": 2,
@@ -2519,7 +2519,7 @@ export const SAMPLE_CHARACTERS = {
       "mage_merit_1_cost": "1 pt.",
       "mage_focus_paradigm": "Creation is sacred geometry",
       "mage_focus_practice": "High Ritual Magick",
-      "mage_focus_instruments": "Ash wand, Enochian chants, engraved circles"
+      "mage_focus_instruments": "Ash wand, Enochian chants, engraved circles, seals, robes, incense, books"
     },
     "dots": {
       "mage_attr_str": 2,
@@ -2629,7 +2629,7 @@ export const SAMPLE_CHARACTERS = {
       "mage_exp_val": "8",
       "mage_focus_paradigm": "A calm world needs careful management",
       "mage_focus_practice": "Hypertech",
-      "mage_focus_instruments": "Mirrorshades, badge, recorded interviews, soft lighting"
+      "mage_focus_instruments": "Mirrorshades, badge, recorded interviews, soft lighting, files, earpiece, suit"
     },
     "dots": {
       "mage_attr_str": 2,
@@ -2792,7 +2792,7 @@ export const SAMPLE_CHARACTERS = {
       "mage_custom_abi_2_1_name": "Lore: High Enochian",
       "mage_focus_paradigm": "Creation is a symphony of true names",
       "mage_focus_practice": "High Ritual Magick, Dominion",
-      "mage_focus_instruments": "Books of lore, cedar staff, astrolabe, spoken command"
+      "mage_focus_instruments": "Books of lore, cedar staff, astrolabe, spoken command, circles, stars, ink"
     },
     "dots": {
       "mage_attr_str": 3,
@@ -2928,7 +2928,7 @@ export const SAMPLE_CHARACTERS = {
       "mage_exp_val": "Master of the Art",
       "mage_focus_paradigm": "Time is a dance, and any dancer can change the step",
       "mage_focus_practice": "Crazy Wisdom",
-      "mage_focus_instruments": "Drums, bare feet, incense, a cracked pocket watch"
+      "mage_focus_instruments": "Drums, bare feet, incense, a cracked pocket watch, dance, wine, breath"
     },
     "dots": {
       "mage_attr_str": 3,

@@ -5,6 +5,7 @@
 import { CREATION_LIMITS, POOL_BASES, XP_ESTIMATE } from './rules.js';
 import { rulesKey, humanType, psychicCap } from './human.js';
 import { computeCreation } from './creation.js';
+import { ruleLimit } from './course.js';
 import { follow } from './identity.js';
 
 const MAX_BY_GENERATION = { 7: 6, 6: 7, 5: 8, 4: 9, 3: 10 };
@@ -100,7 +101,7 @@ export function freebieOffers(state, traits) {
       if (group === 'Numina' && psychic) max = Math.min(5, psychicCap(val('mortal_wp_dots')));
     }
     const from = val(t.id);
-    if (from >= max) continue;
+    if (from >= max || ruleLimit(state, t.id, from + 1, t.name, true)) continue;
     const after = { ...state, dots: { ...state.dots, [t.id]: from + 1 } };
     Object.assign(after.dots, follow(state, after));
     const cost = computeCreation(after).freebies.used - now.freebies.used;

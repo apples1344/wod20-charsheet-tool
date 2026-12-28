@@ -9,7 +9,10 @@ import { rollD10 } from './dice.js';
 import { computeCreation } from './creation.js';
 import { startingLimit } from './starting.js';
 import { inSteps } from './steps.js';
-import { LISTS, choices, giftSources, rowsOn, rowFor, setRow } from './lists.js';
+import { ruleLimit, backgroundNote, blockedNote, tribeRules, affinityOf, kithDots, pathParts, TABLE, tableOn, MAGIC_ABILITIES } from './course.js';
+import { wordsFor } from './words.js';
+import { humanType } from './human.js';
+import { LISTS, CLAN_DISCIPLINES, choices, giftSources, rowsOn, rowFor, setRow } from './lists.js';
 
 let api = null;
 const byId = (id) => document.getElementById(id);
@@ -112,6 +115,102 @@ export function openIdentity(afterwards = null) {
   return true;
 }
 
+/* ---------- the same choices as cards, inside a step ---------- */
+
+let foldsBy = {}; // { field: open } as the player left them, until the next choice
+
+/** Writes one choice on the sheet, with everything that follows from it. */
+function setIdentity(key, value) {
+  const sp = api.splat(), first = api.capture(), st = structuredClone(first);
+  st.inputs[`${sp}_${key}`] = value;
+  if (sp === 'vampire') {
+    if (key === 'char_clan' && !st.inputs.vampire_char_gen.trim()) st.inputs.vampire_char_gen = '13th Generation';
+    if (key === 'char_gen') {
+      const row = rowsOn(st, 'adv_1').find(r => /^generation/i.test(r.name));
+      if (row && (parseInt(value, 10) || 13) >= 13) setRow(st, 'adv_1', row.name, 0);
+      payGeneration(st);
+    }
+  }
+  Object.assign(st.dots, follow(first, st));
+  foldsBy = {};
+  api.applyState(st);
+  api.changed();
+  // the card folded away: go on to the next choice, or to Next when all are made
+  const next = document.querySelector('#stepPanel .choice-fold[open]:not(.choice-table) > summary');
+  (next || byId('stepNext'))?.focus({ preventScroll: true });
+  if (next) next.scrollIntoView({ block: 'start' }); else scrollTo({ top: 0 });
+}
+
+/** What a choice puts on the sheet, in a few words. */
+function facts(sp, key, value) {
+  const st = { splat: sp, inputs: { [`${sp}_${key}`]: value }, dots: {} };
+  const pools = () => (startingPools(st)?.options || []).map(o => o.label.replace(/ · Banality.*/, '').replace(/ · /g, ', ')).join(', or ');
+  if (key === 'char_clan') return CLAN_DISCIPLINES[value]?.join(', ') || 'Any Disciplines';
+  if (['char_breed', 'char_auspice', 'char_seeming'].includes(key)) return pools();
+  if (key === 'char_tribe') { const t = tribeRules(st); return [pools(), t?.needs ? `needs ${t.needs[0]} ${t.needs[1]}` : '', t?.never.length ? `no ${t.never.join(' or ')}` : ''].filter(Boolean).join(', '); }
+  if (key === 'char_affiliation') { const a = affinityOf(st); return Array.isArray(a) ? `Affinity: ${a.map(x => x.replace(/^./, c => c.toUpperCase())).join(', ')}` : 'Affinity: any Sphere'; }
+  if (key === 'char_kith') return Object.entries(kithDots(st)).map(([a, n]) => `+${n} ${{ dex: 'Dexterity', sta: 'Stamina', app: 'Appearance' }[a]}`).join('');
+  if (key === 'char_type') return { Sorcerer: '5 dots of Paths, Willpower 5', Psychic: '5 dots of powers, Willpower 5', 'True Faith': 'The first dot of Faith costs 7 Freebies' }[value] || '';
+  return '';
+}
+
+/** One fold per choice. The first one still open is unfolded; a choice made folds away and shows what it was. */
+export function identityCards() {
+  const sp = api.splat(), fields = IDENTITY[sp] || [], st = api.capture();
+  const read = (key) => String(st.inputs[`${sp}_${key}`] || '').trim();
+  const next = fields.find(f => !read(f.key))?.key;
+  const card = (label, line, fact, on, run, act) => {
+    const b = el('button', { type: 'button', className: 'choice-card', onclick: run }, el('strong', { textContent: label }), line ? el('span', { textContent: line }) : null, fact ? el('small', { textContent: fact }) : null);
+    b.setAttribute('aria-pressed', String(on));
+    b.dataset.act = act;
+    return b;
+  };
+  const out = fields.map(f => {
+    const now = read(f.key), known = f.options.some(o => o[0] === now);
+    const own = el('input', { type: 'text', maxLength: 80, value: known ? '' : now, placeholder: 'Or write your own', autocomplete: 'off' });
+    own.setAttribute('aria-label', `${f.label}, your own`);
+    own.dataset.act = `own-${f.key}`;
+    own.addEventListener('change', () => { if (own.value.trim() !== (known ? '' : now)) setIdentity(f.key, own.value.trim()); });
+    const box = el('details', { className: 'choice-fold', open: f.key === next }, el('summary', {}, el('b', { textContent: f.label }), el('span', { textContent: now || 'Choose one' })),
+      el('div', { className: 'choice-grid' }, ...f.options.map(([v, shown]) => card(f.key === 'char_gen' ? shown.split(',')[0] : v, f.key === 'char_gen' ? shown.split(', ')[1] : wordsFor(f.key, v), facts(sp, f.key, v), v === now, () => setIdentity(f.key, v), `${f.key}-${v}`))),
+      f.closed ? null : own);
+    box.dataset.field = f.key;
+    box.firstChild.dataset.act = `fold-${f.key}`;
+    if (foldsBy[f.key] !== undefined) box.open = foldsBy[f.key];
+    box.firstChild.addEventListener('click', () => { foldsBy[f.key] = !box.open; }); // what the player opened stays open when the page redraws
+    return box;
+  });
+  const options = startingPools(st)?.options || [];
+  if (sp === 'changeling' && options.length > 1) { // a wilder picks which pool gets the extra dot
+    const on = options.findIndex(o => Object.keys(o.dots).filter(k => k.endsWith('_dots')).every(k => st.dots[k] === o.dots[k]));
+    out.push(el('div', { className: 'choice-extra' }, el('b', { textContent: 'Your extra dot' }), el('div', { className: 'choice-grid' }, ...options.map((o, i) => card(o.label.replace(/ · Banality.*/, '').replace(' · ', ', '), '', '', i === on, () => { api.setDots(o.dots); api.changed(); }, `pool-${i}`)))));
+  }
+  const t = TABLE[sp], type = humanType(st)?.key;
+  if (t && !['Sorcerer', 'Psychic'].includes(type)) {
+    const check = el('input', { type: 'checkbox', checked: tableOn(st), onchange: () => { setIdentity('table', check.checked ? t.key : ''); document.querySelector('[data-act="table"]')?.focus({ preventScroll: true }); } });
+    check.dataset.act = 'table';
+    out.push(el('details', { className: 'choice-fold choice-table', open: tableOn(st) }, el('summary', {}, el('b', { textContent: 'Storyteller option' }), el('span', { textContent: tableOn(st) ? 'On' : 'Off' })), el('label', {}, check, el('span', {}, t.label, el('small', { textContent: t.note })))));
+  }
+  return out;
+}
+
+/** For a Sorcerer: which Ability each Path is based on. It becomes part of the Path's name. */
+export function pathAbilities(abilities) {
+  return rowsOn(api.capture(), 'adv_0').map(r => {
+    const { path, ability } = pathParts(r.name);
+    const known = abilities.some(a => a.name.toLowerCase() === ability.toLowerCase());
+    const pick = el('select', { onchange: () => {
+      const field = byId(r.id.replace(/_dots$/, '_name'));
+      field.value = pick.value ? `${path} (${pick.value})` : path;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      api.changed();
+    } }, el('option', { value: '', textContent: 'Choose its Ability' }), ...(ability && !known ? [el('option', { value: ability, textContent: `${ability} 0` })] : []), ...[['Often used for magic', abilities.filter(a => MAGIC_ABILITIES.includes(a.name))], ['Others', abilities.filter(a => !MAGIC_ABILITIES.includes(a.name))]].filter(([, l]) => l.length).map(([label, l]) => el('optgroup', { label }, ...l.map(a => el('option', { value: a.name, textContent: `${a.name} ${a.dots}` })))));
+    pick.value = known ? abilities.find(a => a.name.toLowerCase() === ability.toLowerCase()).name : ability;
+    pick.dataset.act = `path-${r.id}`;
+    return el('label', {}, el('span', { textContent: `${path} ${r.dots}` }), pick);
+  });
+}
+
 /* ---------- the one die a vampire rolls while being made (V20, step four) ---------- */
 
 /** The player rolls it here, or types what they rolled at the table. Nothing is set until they say so. */
@@ -183,6 +282,7 @@ export function openFreebies() {
     });
     const done = !offers.length;
     const news = Object.entries(LISTS[st.splat] || {}).filter(([part]) => choices(st, part).length).map(([part, [, one]]) => button(`New ${one}`, () => { d.close(); openList(part, true); }));
+    if (st.splat === 'werewolf' && left >= 7) news.push(button('New Gift for 7', () => { d.close(); openNewGift(); }));
     d.replaceChildren(el('div', { className: 'modal-content card-box easy-box' },
       el('div', { className: 'easy-head' }, el('h3', { textContent: 'Freebie Points' }), el('strong', { textContent: `${Math.max(0, left)} left` })),
       el('p', { className: 'helper-note', textContent: done ? (left > 0 ? 'Nothing on the sheet costs that little. Your character is ready.' : 'All spent. Your character is ready.') : 'Spend them on anything you like. Each kind of trait has its own price.' }),
@@ -216,19 +316,21 @@ export function openList(part, buying = false) {
     const now = computeCreation(st), limits = !buying && inSteps();
     // why one more dot in this row is not possible, or ''
     const why = (name) => {
+      if (kind === 'Backgrounds' && blockedNote(backgroundNote(st, name)) && (buying || limits)) return 'rule';
       if (!buying && !limits) return '';
       const id = rowFor(st, part, name)?.id, try_ = { ...st, inputs: { ...st.inputs }, dots: { ...st.dots } };
       setRow(try_, part, name, (rowFor(st, part, name)?.dots || 0) + 1);
-      if (buying) { const cost = computeCreation(try_).freebies.used - now.freebies.used; return cost > now.freebies.left ? 'cost' : ''; }
+      if (buying) { const at = id || rowFor(try_, part, name).id, was = rowFor(st, part, name)?.dots || 0; if (ruleLimit({ ...try_, dots: { ...try_.dots, [at]: was } }, at, was + 1, name, true)) return 'rule'; const cost = computeCreation(try_).freebies.used - now.freebies.used; return cost > now.freebies.left ? 'cost' : ''; }
       const at = id || rowFor(try_, part, name).id;
       return startingLimit({ ...try_, dots: { ...try_.dots, [at]: rowFor(st, part, name)?.dots || 0 } }, at, try_.dots[at], name).note;
     };
     const row = ({ name, page, dots }) => {
       const step = (by, text, label) => { const b = el('button', { type: 'button', className: 'mini-step', textContent: text, disabled: dots + by < 0 || dots + by > 5 || (by > 0 && Boolean(why(name))), onclick: () => { sign = text; change(name, dots + by); } }); b.setAttribute('aria-label', `${label} ${name}`); b.dataset.row = `${name}${text}`; return b; };
-      return el('li', { className: dots ? 'is-on' : '' }, el('span', {}, el('b', { textContent: name }), page ? el('small', { textContent: page }) : null), step(-1, '\u2212', 'One dot less in'), el('strong', { textContent: dots }), step(1, '+', 'One dot more in'));
+      return el('li', { className: dots ? 'is-on' : '' }, el('span', {}, el('b', { textContent: name }), wordsFor(kind, name) ? el('span', { className: 'pick-line', textContent: wordsFor(kind, name) }) : null, page ? el('small', { textContent: [page, kind === 'Backgrounds' && api.guiding() ? backgroundNote(st, name) : ''].filter(Boolean).join(' \u00b7 ') }) : null), step(-1, '\u2212', 'One dot less in'), el('strong', { textContent: dots }), step(1, '+', 'One dot more in'));
     };
     const wants = (n) => n.toLowerCase().includes(query.toLowerCase());
-    const groups = choices(st, part).map(g => ({ ...g, items: g.items.filter(i => wants(i.name)) })).filter(g => g.items.length);
+    const own = kind === 'Disciplines' && limits && choices(st, part).length > 1; // starting dots: the clan's three only
+    const groups = choices(st, part).slice(0, own ? 1 : undefined).map(g => ({ ...g, items: g.items.filter(i => wants(i.name)) })).filter(g => g.items.length);
     const listed = new Set(choices(st, part).flatMap(g => g.items.map(i => rowFor(st, part, i.name)?.id)));
     const typed = on.filter(r => !listed.has(r.id) && wants(r.name));
     const search = el('input', { type: 'text', value: query, placeholder: `Find or type a ${one}`, autocomplete: 'off' });
@@ -237,7 +339,8 @@ export function openList(part, buying = false) {
     const exact = groups.some(g => g.items.some(i => i.name.toLowerCase() === query.trim().toLowerCase()));
     const bodies = [...(typed.length ? [{ heading: 'Your own', items: typed }] : []), ...groups].flatMap(g => [el('h4', { textContent: g.heading }), el('ul', { className: 'pick-list' }, ...g.items.map(i => row({ page: '', ...i, name: rowFor(st, part, i.name)?.name || i.name, dots: rowFor(st, part, i.name)?.dots || 0 })))]);
     const box = el('div', { className: 'modal-content card-box easy-box' },
-      el('div', { className: 'easy-head' }, el('h3', { textContent: kind }), buying ? el('strong', { textContent: `${Math.max(0, now.freebies.left)} Freebies left` }) : (group && api.guiding() ? el('strong', { textContent: group.left ? `${group.left} left` : (group.over ? `${group.over} from Freebies` : 'All placed') }) : null)),
+      el('div', { className: 'easy-head' }, el('h3', { textContent: kind === 'Numina' ? { Sorcerer: 'Paths', Psychic: 'Powers' }[humanType(st)?.key] || kind : kind }), buying ? el('strong', { textContent: `${Math.max(0, now.freebies.left)} Freebies left` }) : (group && api.guiding() ? el('strong', { textContent: group.left ? `${group.left} starting ${group.left === 1 ? 'dot' : 'dots'} left` : (group.over ? `${group.over} from Freebies` : 'All placed') }) : null)),
+      own ? el('p', { className: 'helper-note', textContent: 'Your starting dots go here. The other Disciplines are in the Freebies step.' }) : null,
       limits && group && !group.left ? el('p', { className: 'helper-note', textContent: 'Lower one to move a dot, or add more in the Freebies step.' }) : null,
       search,
       el('div', { className: 'pick-scroll' }, ...bodies, ...(query.trim() && !exact && !why(query.trim()) ? [button(`Add \u201c${query.trim()}\u201d`, () => { const n = query.trim(); query = ''; change(n, 1); })] : [])),
@@ -249,6 +352,26 @@ export function openList(part, buying = false) {
     else if (focus) (box.querySelector(`[data-row="${CSS.escape(focus + sign)}"]:not(:disabled)`) || box.querySelector('.btn-accent')).focus({ preventScroll: true });
   };
   draw();
+  if (!d.open) d.showModal();
+}
+
+/** One more level 1 Gift, bought with Freebies (W20 p.116). */
+function openNewGift() {
+  const d = windowFor('gift', 'New Gift');
+  const name = el('input', { type: 'text', maxLength: 80, placeholder: 'Name of a level 1 Gift', autocomplete: 'off' });
+  const form = el('form', { className: 'modal-content card-box easy-box' }, el('h3', { textContent: 'New Gift' }),
+    el('p', { className: 'helper-note', textContent: 'It costs 7 Freebies and has to be level 1. Choose it in the book.' }), el('label', {}, 'Name', name),
+    el('div', { className: 'card-foot' }, el('button', { type: 'submit', className: 'btn btn-accent', textContent: 'Buy it' }), button('Cancel', () => { d.close(); openFreebies(); })));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!name.value.trim()) { name.focus(); return; }
+    const st = api.capture();
+    setRow(st, 'adv_1', name.value.trim(), 1);
+    d.close();
+    api.applyState(st);
+    openFreebies();
+  });
+  d.replaceChildren(form);
   if (!d.open) d.showModal();
 }
 
