@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.19.2
+
+- Exported JSON files hold only the character: the Dark Pack notice is no longer written into them. It stays on every page and on printed sheets. Older files still load.
+
 ## 1.19.1
 
 - Guide: a few well-known names sit in the 5-dot row of the Dot Scale, instead of a separate list.

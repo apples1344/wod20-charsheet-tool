@@ -2706,7 +2706,6 @@ function bindRosterControls() {
       flushAutoSave();
       const store = loadGlobalStore();
       const payload = {
-        _darkPack: DARK_PACK_JSON_NOTICE,
         type: 'wod20_roster_backup',
         exportedAt: new Date().toISOString(),
         roster: store.roster
@@ -3303,18 +3302,10 @@ async function checkUrlForCharacter() {
   return false;
 }
 
-const DARK_PACK_JSON_NOTICE = {
-  license: 'World of Darkness Dark Pack Agreement',
-  agreementUrl: 'https://www.paradoxinteractive.com/games/world-of-darkness/community/dark-pack-agreement',
-  copyright: 'Portions of the materials are the copyrights and trademarks of Paradox Interactive AB, and are used with permission. All rights reserved. For more information please visit worldofdarkness.com.',
-  disclaimer: 'This is an unofficial fan creation and not official World of Darkness material. It is not affiliated with or endorsed by Paradox Interactive.'
-};
-
 function saveAsJson() {
   const state = captureCurrentState();
   const name = state.inputs[state.splat + '_char_name'] || 'character';
   const payload = {
-    _darkPack: DARK_PACK_JSON_NOTICE,
     ...state,
     ...(activeRolls().length ? { savedRolls: activeRolls() } : {}),
     ...(activeSlot()?.cards?.length ? { powerCards: cleanCards(activeSlot().cards, currentSplat) } : {})
