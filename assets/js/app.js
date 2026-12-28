@@ -312,7 +312,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     freebies: openFreebies,
     help: (heading) => helpFor(heading, currentSplat),
     cards: identityCards,
-    list: (part) => openList(part),
+    list: (part, role) => openList(part, false, role),
     addAbility: (name, col) => addNamedAbility(name, col),
     setDots: setDotsOnSheet,
     replace: (state, before) => replaceSheet(state, before),

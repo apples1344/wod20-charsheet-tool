@@ -19,6 +19,7 @@ import { keepPoolsInStep } from './easy.js';
 import { creating } from './flow.js';
 import { computeCreation } from './creation.js';
 import { pathParts, findAbility } from './course.js';
+import { callIt, ownName } from './names.js';
 
 let api; // { splat, capture, applyDots, setDice, changed, toast }
 
@@ -190,7 +191,13 @@ function bindCasting() {
     b.setAttribute('aria-pressed', 'false');
     picks.append(b);
   });
-  const changes = () => [...picks.querySelectorAll('[aria-pressed="true"]')].reduce((t, b) => t + Number(b.dataset.by), 0);
+  // only for a mage who says Data for Correspondence: the book's optional rule (M20 p.467)
+  const web = button('In the Digital Web, using Data', () => { web.setAttribute('aria-pressed', String(web.getAttribute('aria-pressed') !== 'true')); show(); });
+  web.append(el('small', { textContent: ' 1 easier' }));
+  web.dataset.by = -1;
+  web.setAttribute('aria-pressed', 'false');
+  picks.append(web);
+  const changes = () => [...picks.querySelectorAll('[aria-pressed="true"]:not([hidden])')].reduce((t, b) => t + Number(b.dataset.by), 0);
   const quint = () => Math.min(3, Math.max(0, parseInt(byId('castQuint').value, 10) || 0));
   const read = () => castingRoll({
     sphere: byId('castSphere').value, kind: kind.value, modifier: (parseInt(byId('castMod').value, 10) || 0) + changes() - quint(),
@@ -204,6 +211,7 @@ function bindCasting() {
   const how = howBox('casting', { pool: 1, difficulty: 6, noWounds: true, ...about({ pool: 1 }) });
   out.after(how);
   const show = () => {
+    web.hidden = ownName(api.capture(), 'Correspondence') !== 'Data';
     const r = read();
     how.update({ ...r, noWounds: true, ...about(r) });
     out.textContent = `Roll ${r.pool}d10 (${low() ? 'your Willpower, because it is below your Arete: M20 p.329' : 'your Arete'}) at difficulty ${r.difficulty}. ${r.note}`;
@@ -367,9 +375,9 @@ function drawNumina(st) {
 
   const known = numinaRows().filter(r => r.input.value.trim() && r.dots);
   if (known.length) {
-    const find = (list, n) => list.find(([x]) => n.toLowerCase().includes(x.toLowerCase()));
+    const find = (list, n) => list.find(([x]) => n.toLowerCase().includes(x.toLowerCase()) || pathParts(n).path === x);
     const prev = box.dataset;
-    const which = pick(known.map((r, i) => [i, `${r.input.value.trim()} ${r.dots}`]), prev.which);
+    const which = pick(known.map((r, i) => [i, `${callIt(st, r.input.value.trim())} ${r.dots}`]), prev.which);
     const cur = known[which.value];
     const hunters = fromHunters(cur.input.value);
     const { path: name, ability: basis } = pathParts(cur.input.value);
@@ -455,7 +463,7 @@ function drawNumina(st) {
   box.replaceChildren(...kids);
   box.open = open;
   // Hellfire's bought extras, only for somebody with that Path
-  byId('hellfireRow')?.classList.toggle('type-hidden', !(st.inputs.mortal_effects || '').trim() && !numinaRows().some(r => /^hellfire/i.test(r.input.value) && r.dots));
+  byId('hellfireRow')?.classList.toggle('type-hidden', !(st.inputs.mortal_effects || '').trim() && !numinaRows().some(r => pathParts(r.input.value).path.toLowerCase() === 'hellfire' && r.dots));
 }
 const spellMemo = {}; // { Path: { Aspect: level } }: what was set last, for this visit
 

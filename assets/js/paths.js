@@ -121,9 +121,15 @@ export const effectsIn = (text) => EFFECTS.filter(([n]) => String(text || '').sp
 /* ---------- blood magic: a vampire's paths (V20 p.159-229) ---------- */
 
 export const BLOOD_PATHS = {
-  Thaumaturgy: [['Path of Blood', 213], ['Elemental Mastery', 214], ['The Green Path', 215], ['Hands of Destruction', 217], ['The Lure of Flames', 218], ['Neptune’s Might', 218], ['Movement of the Mind', 220], ['The Path of Conjuring', 220], ['The Path of Corruption', 221], ['The Path of Mars', 224], ['The Path of Technomancy', 224], ['The Path of the Father’s Vengeance', 226], ['Weather Control', 228]],
+  Thaumaturgy: [['Path of Blood', 213], ['Elemental Mastery', 214], ['The Green Path', 215], ['Hands of Destruction', 217], ['The Lure of Flames', 218], ['Neptune’s Might', 218], ['Movement of the Mind', 220], ['The Path of Conjuring', 220], ['The Path of Corruption', 221], ['The Path of Mars', 224], ['The Path of Technomancy', 224], ['The Path of the Father’s Vengeance', 226], ['Weather Control', 228], ['Awakening of the Steel', 440]],
   Necromancy: [['The Sepulchre Path', 160], ['The Ash Path', 163], ['The Bone Path', 164], ['The Cenotaph Path', 166], ['The Corpse in the Monster', 168], ['The Grave’s Decay', 171], ['Path of the Four Humors', 173], ['The Vitreous Path', 174]]
 };
+/** Assamite Sorcery works exactly like Thaumaturgy (V20 p.440). These are taught in it; any other costs half as much XP again. */
+export const ASSAMITE_PATHS = ['Awakening of the Steel', 'Path of Blood', 'The Lure of Flames', 'Movement of the Mind', 'The Path of Conjuring', 'Hands of Destruction'];
+const SORCERY = /^\s*assamite sorcery/i;
+/** Which kind of blood magic a Discipline on the sheet is, whatever it is called: 'Thaumaturgy', 'Necromancy' or ''. */
+export const magicOf = (name) => (SORCERY.test(name) ? 'Thaumaturgy' : Object.keys(BLOOD_PATHS).find(d => new RegExp(`^\\s*${d}`, 'i').test(name)) || '');
+export const isAssamite = (name) => SORCERY.test(name);
 const pathKey = (s) => bare(String(s || '').replace(/^the\s+/i, '').replace(/\bpath\b( of( the)?)?/ig, ''));
 /** The Discipline a path belongs to, or ''. */
 export const bloodPath = (name) => Object.keys(BLOOD_PATHS).find(d => BLOOD_PATHS[d].some(([n]) => pathKey(n) === pathKey(name))) || '';

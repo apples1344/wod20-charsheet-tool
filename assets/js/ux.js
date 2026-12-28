@@ -406,7 +406,7 @@ function initSavedClock() {
 }
 
 function maybeNudgeBackup(edits) {
-  if (nudged) return;
+  if (nudged || document.body.matches('.mode-steps, .is-fresh, .is-choosing') || document.querySelector('dialog[open]')) return; // never over the button somebody is about to press; Review has "Download a copy"
   const last = parseInt(storeGet(LAST_BACKUP_KEY) || '0', 10) || 0;
   const days = last ? (Date.now() - last) / 86400000 : Infinity;
   const due = edits >= BACKUP_NUDGE_EDITS || (days >= BACKUP_NUDGE_DAYS && edits >= 20);

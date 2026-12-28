@@ -5,10 +5,10 @@
 import { PATHS, PHENOMENA, humanType, rulesKey } from './human.js';
 import { GIFTS, GIFT_SOURCES, ARCANOI, WRAITH_BACKGROUNDS, fellowshipOf } from './starters.js';
 
-const DISCIPLINES = [['Animalism', 128], ['Auspex', 134], ['Celerity', 142], ['Chimerstry', 144], ['Dementation', 147], ['Dominate', 151], ['Fortitude', 158], ['Necromancy', 159], ['Obfuscate', 184], ['Obtenebration', 188], ['Potence', 192], ['Presence', 193], ['Protean', 199], ['Quietus', 203], ['Serpentis', 209], ['Thaumaturgy', 212], ['Vicissitude', 241]];
-/** V20 p.49-73, each clan's own write-up. */
+const DISCIPLINES = [['Animalism', 128], ['Assamite Sorcery', 440], ['Auspex', 134], ['Celerity', 142], ['Chimerstry', 144], ['Dementation', 147], ['Dominate', 151], ['Fortitude', 158], ['Necromancy', 159], ['Obfuscate', 184], ['Obtenebration', 188], ['Potence', 192], ['Presence', 193], ['Protean', 199], ['Quietus', 203], ['Serpentis', 209], ['Thaumaturgy', 212], ['Vicissitude', 241]];
+/** V20 p.49-73, each clan's own write-up; the sorcerers among the Assamites p.434. */
 export const CLAN_DISCIPLINES = {
-  Assamite: ['Celerity', 'Obfuscate', 'Quietus'], Brujah: ['Celerity', 'Potence', 'Presence'], 'Followers of Set': ['Obfuscate', 'Presence', 'Serpentis'],
+  'Assamite Sorcerer': ['Assamite Sorcery', 'Obfuscate', 'Quietus'], Assamite: ['Celerity', 'Obfuscate', 'Quietus'], Brujah: ['Celerity', 'Potence', 'Presence'], 'Followers of Set': ['Obfuscate', 'Presence', 'Serpentis'],
   Gangrel: ['Animalism', 'Fortitude', 'Protean'], Giovanni: ['Dominate', 'Necromancy', 'Potence'], Lasombra: ['Dominate', 'Obtenebration', 'Potence'],
   Malkavian: ['Auspex', 'Dementation', 'Obfuscate'], Nosferatu: ['Animalism', 'Obfuscate', 'Potence'], Ravnos: ['Animalism', 'Chimerstry', 'Fortitude'],
   Toreador: ['Auspex', 'Celerity', 'Presence'], Tremere: ['Auspex', 'Dominate', 'Thaumaturgy'], Tzimisce: ['Animalism', 'Auspex', 'Vicissitude'], Ventrue: ['Dominate', 'Fortitude', 'Presence']
@@ -31,8 +31,8 @@ const BACKGROUNDS = {
   changeling: from('C20', [['Chimera', 169], ['Contacts', 169], ['Dreamers', 169], ['Holdings', 169], ['Mentor', 170], ['Remembrance', 170], ['Resources', 170], ['Retinue', 170], ['Title', 171], ['Treasures', 171]])
 };
 
-/** M20 Sorcerer p.104: these, not the ones ordinary people have. Pages are M20's. */
-const SORCERER_BACKGROUNDS = [{ name: 'Artifact', page: 'M20 Sorcerer p.105' }, ...BACKGROUNDS.mage.filter(b => ['Allies', 'Alternate Identity', 'Arcane', 'Backup', 'Blessing', 'Certification', 'Chantry', 'Contacts', 'Cult', 'Destiny', 'Fame', 'Familiar', 'Influence', 'Library', 'Mentor', 'Node', 'Past Lives', 'Patron', 'Rank', 'Resources', 'Retainers', 'Sanctum', 'Spies', 'Status', 'Totem'].includes(b.name))];
+/** M20 Sorcerer p.104: these, not the ones ordinary people have. Pages are M20's. Four of them are for people who serve the Technocracy (p.100, 104). */
+const SORCERER_BACKGROUNDS = [{ name: 'Artifact', page: 'M20 Sorcerer p.105' }, ...BACKGROUNDS.mage.filter(b => ['Allies', 'Alternate Identity', 'Arcane', 'Backup', 'Blessing', 'Certification', 'Chantry', 'Contacts', 'Cult', 'Destiny', 'Fame', 'Familiar', 'Influence', 'Library', 'Mentor', 'Node', 'Past Lives', 'Patron', 'Rank', 'Resources', 'Retainers', 'Sanctum', 'Spies', 'Status', 'Totem', 'Dream', 'Enhancement', 'Requisitions', 'Secret Weapons'].includes(b.name))];
 
 /** Rows of the sheet a list can fill: { part of the row's id: [label, one of them] }. */
 export const LISTS = {

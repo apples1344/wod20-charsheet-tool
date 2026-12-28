@@ -13,6 +13,11 @@ import { followText, magicAbility, planRituals, fixAffinity, affinityChoices, mi
 import { ruleLimit, backgroundNote, blockedNote, tribeRules, affinityOf, kithDots, pathParts, TABLE, tableOn, ritualList } from './course.js';
 import { wordsFor } from './words.js';
 import { sensible } from './sense.js';
+import { suitPowers, suitBackgrounds } from './suggest.js';
+import { suitsOn } from './ask.js';
+import { callIt, alsoCalled } from './names.js';
+import { LIKELY } from './people.js';
+import { QUICK_ROLES } from './quickstart.js';
 import { humanType } from './human.js';
 import { LISTS, CLAN_DISCIPLINES, choices, giftSources, giftNames, giftPage, rowsOn, rowFor, setRow } from './lists.js';
 
@@ -159,12 +164,13 @@ function facts(sp, key, value) {
 }
 
 /** One fold per choice. The first one still open is unfolded; a choice made folds away and shows what it was. */
-export function identityCards() {
+export function identityCards(role = '') {
+  const likely = suitsOn() ? (LIKELY[role] || '').split(',') : [], kind = QUICK_ROLES.find(r => r.key === role)?.label;
   const sp = api.splat(), fields = IDENTITY[sp] || [], st = api.capture();
   const read = (key) => String(st.inputs[`${sp}_${key}`] || '').trim();
   const next = fields.find(f => !read(f.key))?.key;
-  const card = (label, line, fact, on, run, act) => {
-    const b = el('button', { type: 'button', className: 'choice-card', onclick: run }, el('strong', { textContent: label }), line ? el('span', { textContent: line }) : null, fact ? el('small', { textContent: fact }) : null);
+  const card = (label, line, fact, on, run, act, suits = '') => {
+    const b = el('button', { type: 'button', className: 'choice-card', onclick: run }, el('strong', { textContent: label }), line ? el('span', { textContent: line }) : null, suits ? el('span', { className: 'suit-line', textContent: suits }) : null, fact ? el('small', { textContent: fact }) : null);
     b.setAttribute('aria-pressed', String(on));
     b.dataset.act = act;
     return b;
@@ -176,7 +182,7 @@ export function identityCards() {
     own.dataset.act = `own-${f.key}`;
     own.addEventListener('change', () => { if (own.value.trim() !== (known ? '' : now)) setIdentity(f.key, own.value.trim()); });
     const box = el('details', { className: 'choice-fold', open: f.key === next }, el('summary', {}, el('b', { textContent: f.label }), el('span', { textContent: now || 'Choose one' })),
-      el('div', { className: 'choice-grid' }, ...f.options.map(([v, shown]) => card(f.key === 'char_gen' ? shown.split(',')[0] : v, f.key === 'char_gen' ? shown.split(', ')[1] : wordsFor(f.key, v), facts(sp, f.key, v), v === now, () => setIdentity(f.key, v), `${f.key}-${v}`))),
+      el('div', { className: 'choice-grid' }, ...f.options.map(([v, shown]) => card(f.key === 'char_gen' ? shown.split(',')[0] : v, f.key === 'char_gen' ? shown.split(', ')[1] : wordsFor(f.key, v), facts(sp, f.key, v), v === now, () => setIdentity(f.key, v), `${f.key}-${v}`, !now && kind && likely.includes(v) ? `Suits ${/^[AEIOU]/.test(kind) ? 'an' : 'a'} ${kind}` : ''))),
       f.closed ? null : own);
     box.dataset.field = f.key;
     box.firstChild.dataset.act = `fold-${f.key}`;
@@ -304,9 +310,11 @@ export function openFreebies() {
 /* ---------- powers and Backgrounds from a list ---------- */
 
 /** `buying`: opened from the Freebie Points window, so new dots are paid for. Otherwise only starting dots while making a character. */
-export function openList(part, buying = false) {
+export function openList(part, buying = false, role = '') {
   const sp = api.splat();
   const [kind, one] = LISTS[sp][part];
+  // the ideas as they were when the window opened, so that no line moves under the finger
+  const suits = buying || !inSteps() || !suitsOn() ? [] : (kind === 'Backgrounds' ? suitBackgrounds(api.capture(), { role }) : suitPowers(api.capture(), part, { role })).map(x => ({ ...x, name: kind === 'Backgrounds' || kind === 'Numina' ? pathParts(x.name).path : x.name }));
   const d = windowFor('pick', kind);
   let query = '';
   const sorcerer = () => kind === 'Numina' && humanType(api.capture())?.key === 'Sorcerer';
@@ -332,13 +340,14 @@ export function openList(part, buying = false) {
       const at = id || rowFor(try_, part, name).id;
       return startingLimit({ ...try_, dots: { ...try_.dots, [at]: rowFor(st, part, name)?.dots || 0 } }, at, try_.dots[at], name).note;
     };
-    const row = ({ name, page, dots }) => {
+    const row = ({ name, page, dots, suits: good }) => {
       const step = (by, text, label) => { const b = el('button', { type: 'button', className: 'mini-step', textContent: text, disabled: dots + by < 0 || dots + by > 5 || (by > 0 && Boolean(why(name))), onclick: () => { sign = text; change(name, dots + by); } }); b.setAttribute('aria-label', `${label} ${name}`); b.dataset.row = `${name}${text}`; return b; };
-      return el('li', { className: dots ? 'is-on' : '' }, el('span', {}, el('b', { textContent: name }), wordsFor(kind, name) ? el('span', { className: 'pick-line', textContent: wordsFor(kind, name) }) : null, page ? el('small', { textContent: [page, kind === 'Backgrounds' && api.guiding() ? backgroundNote(st, name) : ''].filter(Boolean).join(' \u00b7 ') }) : null), step(-1, '\u2212', 'One dot less in'), el('strong', { textContent: dots }), step(1, '+', 'One dot more in'));
+      return el('li', { className: dots ? 'is-on' : '' }, el('span', {}, el('b', { textContent: callIt(st, name) }), wordsFor(kind, name) ? el('span', { className: 'pick-line', textContent: wordsFor(kind, name) }) : null, good ? el('span', { className: 'suit-line', textContent: good.replace(/^./, c => c.toUpperCase()) }) : null, page ? el('small', { textContent: [page, kind === 'Backgrounds' && api.guiding() ? backgroundNote(st, name) : ''].filter(Boolean).join(' \u00b7 ') }) : null), step(-1, '\u2212', 'One dot less in'), el('strong', { textContent: dots }), step(1, '+', 'One dot more in'));
     };
-    const wants = (n) => n.toLowerCase().includes(query.toLowerCase());
+    const wants = (n) => `${n} ${alsoCalled(st, n)}`.toLowerCase().includes(query.toLowerCase());
     const own = kind === 'Disciplines' && limits && choices(st, part).length > 1; // starting dots: the clan's three only
-    const groups = choices(st, part).slice(0, own ? 1 : undefined).map(g => ({ ...g, items: g.items.filter(i => wants(i.name)) })).filter(g => g.items.length);
+    const offered = choices(st, part).slice(0, own ? 1 : undefined), pageOf = (n) => offered.flatMap(g => g.items).find(i => i.name === n), first = suits.filter(x => pageOf(x.name)).map(x => ({ ...pageOf(x.name), suits: x.why }));
+    const groups = [{ heading: 'Suits you', items: first }, ...offered.map(g => ({ ...g, items: g.items.filter(i => !first.some(x => x.name === i.name)) }))].map(g => ({ ...g, items: g.items.filter(i => wants(i.name)) })).filter(g => g.items.length);
     const listed = new Set(choices(st, part).flatMap(g => g.items.map(i => rowFor(st, part, i.name)?.id)));
     const typed = on.filter(r => !listed.has(r.id) && wants(r.name));
     const search = el('input', { type: 'text', value: query, placeholder: `Find or type a ${one}`, autocomplete: 'off' });
@@ -417,6 +426,7 @@ const warned = new Set();
 
 /** Calls `go` at once, or asks first when a pool the game runs on is still empty. */
 export function beforePlay(go) {
+  keepPoolsInStep(); // a Virtue changed a moment ago may still be on its way to Humanity or Willpower
   if (playGate(go)) return; // an empty sheet too
   const st = api.capture();
   const empty = api.hasData() ? emptyPools(st, api.guiding()) : [];

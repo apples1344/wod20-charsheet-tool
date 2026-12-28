@@ -10,6 +10,7 @@ import { freebieOffers } from './buy.js';
 import { follow } from './identity.js';
 import { noLooks, kithDots, affinityOf, isBatini, sphereCap, backgroundNote, MAGIC_ABILITIES, startingRenown } from './course.js';
 import { CLAN_DISCIPLINES, clanOf, choices, rowsOn, rowFor, setRow } from './lists.js';
+import { BACKGROUNDS } from './suggest.js';
 import { fillPerson, fillWho, fillWeakness, fillBirthright, fillFocus, fillGifts, fillNumina, fillGhost, fillBloodPaths, fixVirtues, clearOdd, planRituals } from './people.js';
 
 const WRITTEN = ['Numina', 'Gifts', 'Focus', 'Birthright', 'Arcanoi', 'Passions'];
@@ -18,14 +19,6 @@ const FILLS = ['Backgrounds', 'Virtues', 'Disciplines', 'Arts', 'Realms', 'Spher
 export const canFill = (step, groups = []) => ['concept', 'who', 'attributes', 'abilities', 'freebies'].includes(step) || (groups || []).some(g => FILLS.includes(g));
 const CATS = { Physical: ['str', 'dex', 'sta'], Social: ['cha', 'man', 'app'], Mental: ['per', 'int', 'wit'] };
 const norm = (s) => String(s).toLowerCase().replace(/[^a-z]/g, '');
-const BACKGROUNDS = {
-  bruiser: ['allies', 'backup', 'contacts', 'resources', 'armory'], face: ['contacts', 'fame', 'influence', 'resources', 'dreamers', 'retinue'],
-  sneak: ['contacts', 'arcane', 'resources', 'spies', 'allies'], scholar: ['mentor', 'library', 'resources', 'remembrance', 'contacts'],
-  investigator: ['contacts', 'library', 'resources', 'allies'], survivor: ['allies', 'mentor', 'contacts', 'resources'],
-  soldier: ['resources', 'armory', 'backup', 'allies', 'contacts'], mystic: ['mentor', 'avatar', 'dream', 'guide', 'remembrance', 'contacts'],
-  artist: ['fame', 'dreamers', 'resources', 'contacts'], leader: ['retainers', 'influence', 'allies', 'resources', 'retinue'],
-  healer: ['contacts', 'resources', 'mentor', 'allies'], tech: ['resources', 'contacts', 'library', 'backup']
-};
 const ANY_BACKGROUND = ['allies', 'contacts', 'resources', 'mentor', 'dreamers', 'memoriam', 'haunt'];
 const PACK = ['kinfolk', 'rites', 'spiritheritage'];
 const ARTS = ['Chicanery', 'Legerdemain', 'Primal', 'Soothsay', 'Sovereign', 'Wayfare'];
@@ -157,7 +150,7 @@ function powers(st, role, traits, rng, groups) {
       inGroup.forEach(t => { if (!val(st, t.id)) st.dots[t.id] = 1; });
       spread(st, inGroup.map(t => ({ id: t.id, max: 4, weight: [3, 2.5, 2][role.virtues.findIndex(v => norm(t.name).startsWith(v))] || 2 })), leftOf(label), 0, rng);
     } else if (label === 'Backgrounds') {
-      const offered = choices(st, part).flatMap(g => g.items.map(i => i.name)).filter(n => !/not for|discouraged|only|double/.test(backgroundNote(st, n)));
+      const offered = choices(st, part).flatMap(g => g.items.map(i => i.name)).filter(n => !/not for|discouraged|only|double|serve/.test(backgroundNote(st, n)));
       if (sp === 'werewolf' && /silver fang/i.test(st.inputs.werewolf_char_tribe || '')) { // this tribe starts with three
         const has = rowFor(st, part, 'Pure Breed')?.dots || 0, add = Math.min(left, Math.max(0, 3 - has));
         if (add) { setRow(st, part, 'Pure Breed', has + add); left -= add; }

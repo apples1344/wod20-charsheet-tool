@@ -198,7 +198,7 @@ export const nameIdea = (rng = Math.random) => `${FIRST_NAMES[Math.floor(rng() *
 /* ---------- what follows from a clan or a kith, written for the player ---------- */
 
 export const WEAKNESS = { // the idea and the page; the rule itself is in the book
-  Assamite: ['Other vampires’ blood hurts you.', 49], Brujah: ['Quick to rage, slow to calm down.', 51], 'Followers of Set': ['Light harms you more than it harms others.', 53],
+  'Assamite Sorcerer': ['Anyone searching with powers finds you more easily.', 434], Assamite: ['Other vampires’ blood hurts you.', 49], Brujah: ['Quick to rage, slow to calm down.', 51], 'Followers of Set': ['Light harms you more than it harms others.', 53],
   Gangrel: ['Each frenzy leaves something of the animal on you.', 55], Giovanni: ['Your bite is agony.', 57], Lasombra: ['You have no reflection.', 59], Malkavian: ['One derangement that never heals. Which one?', 61], Nosferatu: ['Hideous. You have no Appearance.', 63],
   Ravnos: ['One vice that is hard to resist. Which one?', 65], Toreador: ['Beauty can hold you spellbound.', 67], Tremere: ['You are bound by another’s blood sooner than most.', 69], Tzimisce: ['You must rest near the soil of home.', 71], Ventrue: ['You can feed on only one kind of person. Which kind?', 73],
   Caitiff: ['No clan weakness, but other vampires look down on you.', 0]

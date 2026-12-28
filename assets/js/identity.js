@@ -13,7 +13,7 @@ const GENERATIONS = [['13th Generation', '13th, the usual start'], ...[12, 11, 1
 export const IDENTITY = {
   mortal: [{ key: 'char_type', label: 'Type of human', options: HUMAN_TYPES.map(t => [t.key, `${t.label}: ${t.blurb.replace(/\.$/, '').toLowerCase()}`]), closed: true }],
   vampire: [
-    { key: 'char_clan', label: 'Clan', options: same('Assamite', 'Brujah', 'Followers of Set', 'Gangrel', 'Giovanni', 'Lasombra', 'Malkavian', 'Nosferatu', 'Ravnos', 'Toreador', 'Tremere', 'Tzimisce', 'Ventrue', 'Caitiff') },
+    { key: 'char_clan', label: 'Clan', options: same('Assamite', 'Assamite Sorcerer', 'Brujah', 'Followers of Set', 'Gangrel', 'Giovanni', 'Lasombra', 'Malkavian', 'Nosferatu', 'Ravnos', 'Toreador', 'Tremere', 'Tzimisce', 'Ventrue', 'Caitiff') },
     { key: 'char_gen', label: 'Generation', options: GENERATIONS }
   ],
   werewolf: [

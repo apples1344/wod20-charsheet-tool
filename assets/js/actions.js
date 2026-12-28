@@ -10,6 +10,7 @@ import { WEREWOLF_FORMS } from './rules.js';
 import { castingReach, rankNumber, rankCalm } from './situation.js';
 import { openAttackChoice, ATTRS } from './attack-choice.js';
 import { openCards, powerKey } from './power-cards.js';
+import { callIt } from './names.js';
 
 const MOON_KEY = 'wod_sheet_moon_v1';
 let api = null;
@@ -456,17 +457,17 @@ const POWERS = { mortal: [['Numina', 'mortal_adv_0_']], vampire: [['Disciplines'
 
 /** The character's powers, each with the cards its player wrote. `cards` is that list. */
 export function powerGroups(cards) {
-  const sp = api.splat();
+  const sp = api.splat(), names = api.capture ? api.capture() : { splat: sp, inputs: {} };
   const pools = spendable();
   return POWERS[sp].map(([heading, ...prefixes]) => {
     const rated = api.traits().filter(t => t.val > 0 && prefixes.some(p => t.id.startsWith(p)));
     const list = rated.flatMap(t => {
       const size = sp === 'werewolf' ? `Level ${t.val}` : `${t.val} ${t.val === 1 ? 'dot' : 'dots'}`;
-      if (sp === 'mage') return [{ name: t.name, lines: [size, 'Opens the casting helper'], run: () => api.openCasting(t.val) }];
+      if (sp === 'mage') return [{ name: callIt(names, t.name), lines: [size, 'Opens the casting helper'], run: () => api.openCasting(t.val) }];
       if (sp === 'changeling') return [{ name: t.name, lines: [size, 'Opens the cantrip helper'], run: () => { api.pickArt(t.id); api.openHelper('cantripCasting'); } }];
       const open = () => openCards(t.name);
       const mine = cards.filter(c => powerKey(c.power) === powerKey(t.name));
-      if (!mine.length) return [{ name: t.name, lines: [size, 'Add what it rolls'], run: open }];
+      if (!mine.length) return [{ name: callIt(names, t.name), lines: [size, 'Add what it rolls'], run: open }];
       return mine.map(c => ({ name: c.name, lines: [`${t.name} ${t.val}`, [c.traits.map(x => x.name).join(' + '), c.cost && pools[c.pool] ? `${c.cost} ${pools[c.pool].label}` : ''].filter(Boolean).join(', ') || 'Your notes'], run: open }));
     });
     if (sp === 'mortal') list.unshift(...ownRolls().list.map(o => ({ name: o.name, lines: [o.text], run: o.run }))); // the Path, psychic and Faith helpers

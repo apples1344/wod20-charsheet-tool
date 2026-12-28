@@ -13,7 +13,7 @@ const KIND = {
   'True Faith': 'Believes so strongly that monsters feel it.'
 };
 const CLAN = {
-  Assamite: 'Silent killers with a strict code.', Brujah: 'Rebels with a cause and a short temper.', 'Followers of Set': 'Tempters who find what you want and use it.',
+  Assamite: 'Silent killers with a strict code.', 'Assamite Sorcerer': 'Blood wizards of the same clan. Ask your Storyteller.', Brujah: 'Rebels with a cause and a short temper.', 'Followers of Set': 'Tempters who find what you want and use it.',
   Gangrel: 'Loners, half wild, at home outdoors.', Giovanni: 'A rich family that does business with the dead.', Lasombra: 'Proud leaders who command the dark itself.',
   Malkavian: 'Broken minds that see what others miss.', Nosferatu: 'Hideous, hidden, and they know your secrets.', Ravnos: 'Wandering tricksters who make you see things.',
   Toreador: 'Artists and beauties in love with the living.', Tremere: 'Blood wizards who answer to a strict order.', Tzimisce: 'Cruel hosts who sculpt flesh like clay.',
@@ -43,7 +43,7 @@ const KITH = {
   'Arcadian Sidhe': 'Beautiful nobles, newly come from the fairy lands.', 'Autumn Sidhe': 'Beautiful nobles who have lived among humans.', Sluagh: 'Pale whisperers who collect secrets.', Troll: 'Big, strong, and their word is iron.'
 };
 const DISCIPLINE = {
-  Animalism: 'Talk to beasts and command them.', Auspex: 'Sharper senses, auras, thoughts.', Celerity: 'Move faster than anyone can follow.', Chimerstry: 'Make people see what is not there.', Dementation: 'Stir up madness and strong feelings.',
+  Animalism: 'Talk to beasts and command them.', 'Assamite Sorcery': 'Blood magic of the desert, older than the Tremere.', Auspex: 'Sharper senses, auras, thoughts.', Celerity: 'Move faster than anyone can follow.', Chimerstry: 'Make people see what is not there.', Dementation: 'Stir up madness and strong feelings.',
   Dominate: 'Give orders that must be obeyed.', Fortitude: 'Shrug off wounds, even some fire.', Necromancy: 'Call the dead and make them answer.', Obfuscate: 'Go unseen, or wear another face.', Obtenebration: 'Shape shadows as tools and weapons.',
   Potence: 'Hit harder than any human could.', Presence: 'Be loved, feared or impossible to ignore.', Protean: 'Claws, wolf shape, sleeping in the earth.', Quietus: 'Silent killing and poisonous blood.', Serpentis: 'The gifts of the snake.', Thaumaturgy: 'Blood magic, learned like a craft.', Vicissitude: 'Reshape flesh and bone, yours or theirs.'
 };

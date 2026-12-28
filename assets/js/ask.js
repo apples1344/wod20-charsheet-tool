@@ -9,8 +9,10 @@ import { startingLimit } from './starting.js';
 import { computeCreation } from './creation.js';
 import { humanType } from './human.js';
 import { pathParts, abilitiesOf, findAbility, MAGIC_ABILITIES, ritualList, ritualLine, joinRituals, instrumentList, ritualDots, liveWarnings } from './course.js';
-import { PRACTICE_ABILITIES, practices, practiceOf, withPractice, withUsual, suits, pathFacts, EFFECTS, effectsIn, effectCost, BLOOD_PATHS, PATH_PAGE, readPaths, writePaths, agree, MAGE_ABILITIES, abilityKey } from './paths.js';
-import { ideaFor, focusFor, affinityChoices, fixAffinity, planRituals } from './people.js';
+import { PRACTICE_ABILITIES, practices, practiceOf, withPractice, withUsual, suits, pathFacts, EFFECTS, effectsIn, effectCost, BLOOD_PATHS, ASSAMITE_PATHS, magicOf, isAssamite, PATH_PAGE, readPaths, writePaths, agree, MAGE_ABILITIES, abilityKey } from './paths.js';
+import { ownName, callIt, setName, groupNames, usesGroupNames, setGroupNames } from './names.js';
+import { ideaFor, focusFor, affinityChoices, fixAffinity, planRituals, magicAbility } from './people.js';
+import { suitAttributes, suitAbilities, suitBackgrounds, suitPowers, suitGifts, suitSpheres, suitRealms, suitSocieties, suitPractices, suitMerits } from './suggest.js';
 import { ARCHETYPES, ESSENCES, COURTS, LEGACIES, GOOD_LEGACIES, DARK_LEGACIES, PARADIGMS, PRACTICES, INSTRUMENTS, FELLOWSHIPS, fellowshipOf, ON_YOUR_OWN, CAST_ATTRIBUTES, ritualsFor, ANTITHESES, ANIMALS, FEELINGS, PASSION_IDEAS, FETTER_IDEAS, weakPicks, weaknessText, ideasFor } from './starters.js';
 
 let api = null;
@@ -72,6 +74,49 @@ function choose({ key, label, value, options, groups, pick, own = true, hint = '
 const question = (title, note, ...kids) => el('section', { className: 'ask-block' }, el('h3', { textContent: title }), note ? el('p', { className: 'helper-note', textContent: note }) : null, ...kids);
 const chips = (list, on, run, key) => el('div', { className: 'role-chips' }, ...list.map(([v, shown]) => { const b = button(shown || v, () => run(v), 'btn-sm', `${key}-${plain(v) || v}`); b.setAttribute('aria-pressed', String(on(v))); return b; }));
 
+/* ---------- "Suits you": a few ideas, each with its reason ---------- */
+
+const SUITS_KEY = 'wod_sheet_suits_v1'; // '0': the player would rather not see them
+export const suitsOn = () => { try { return localStorage.getItem(SUITS_KEY) !== '0'; } catch (e) { return true; } };
+const showSuits = (on) => { try { localStorage.setItem(SUITS_KEY, on ? '1' : '0'); } catch (e) { /* this visit only */ } api.redraw(); document.querySelector('[data-act="suits"]')?.focus({ preventScroll: true }); };
+/** items: [{ name, why }]. `run(item)` takes one. Nothing at all when there is no good reason for any. */
+function suitBox(items, run, { note = 'Only ideas. You choose.', tag = '+1 dot' } = {}) {
+  if (!items.length) return null;
+  if (!suitsOn()) return act(el('button', { type: 'button', className: 'link-btn suit-show', textContent: 'Show ideas that suit me', onclick: () => showSuits(true) }), 'suits');
+  return el('section', { className: 'suit-box' }, el('div', { className: 'suit-head' }, el('b', { textContent: 'Suits you' }), el('span', { textContent: note }), act(el('button', { type: 'button', className: 'link-btn', textContent: 'Hide', title: 'Hide these ideas in every step', onclick: () => showSuits(false) }), 'suits')),
+    el('div', { className: 'choice-grid' }, ...items.map(x => act(el('button', { type: 'button', className: 'choice-card', onclick: () => run(x) }, el('strong', { textContent: callIt(api.capture(), x.name) }), el('span', { textContent: x.why.replace(/^./, c => c.toUpperCase()) }), el('small', { textContent: [x.page, x.tag || tag].filter(Boolean).join(' \u00b7 ') })), `suit-${plain(x.name)}`))));
+}
+/** Puts one dot of an idea on the sheet, the same way the lists do. */
+function takeSuit(x) {
+  write(st => {
+    if (x.id) { st.dots[x.id] = (Number(st.dots[x.id]) || 0) + 1; return; }
+    const now = rowsOn(st, x.part).find(r => r.name === x.name || pathParts(r.name).path === x.name), sorcerer = LISTS[st.splat][x.part][0] === 'Numina' && humanType(st)?.key === 'Sorcerer';
+    const best = sorcerer && !now ? magicAbility(st, x.name) : null; // worked with your best magic Ability until you say otherwise
+    setRow(st, x.part, now?.name || (best ? `${x.name} (${best.name})` : x.name), (now?.dots || 0) + 1);
+    if (sorcerer) { planRituals(st, { add: false }); if (!affinityChoices(st).some(p => p === st.inputs.mortal_affinity) && rowsOn(st, x.part).length < 2) fixAffinity(st); }
+  });
+}
+/** The ideas for one step: its key, the trait groups it holds. */
+export function askSuits(st, step, groups = []) {
+  const o = { role: api.role(), traits: api.traits() }, has = (g) => groups.includes(g), part = Object.keys(LISTS[st.splat] || {}).find(p => groups.includes(LISTS[st.splat][p][0]));
+  if (step === 'attributes') return suitBox(suitAttributes(st, o), takeSuit);
+  if (step === 'abilities') return suitBox(suitAbilities(st, o), takeSuit);
+  if (has('Spheres')) return suitBox(suitSpheres(st, o), takeSuit);
+  if (has('Backgrounds')) return suitBox(suitBackgrounds(st, o), takeSuit);
+  const powers = part ? suitPowers(st, part, o) : [];
+  return suitBox([...powers, ...(powers.length ? [] : suitRealms(st, o))], takeSuit);
+}
+/** Merits and Flaws, once the player has asked for them. */
+export function askMerits(st) {
+  const items = suitMerits(st, { role: api.role() }).map(x => ({ ...x, tag: x.flaw ? `Flaw, gives ${x.cost} back` : `Merit, costs ${x.cost}` }));
+  return suitBox(items, x => write(n => {
+    const kind = x.flaw ? 'flaw' : 'merit', at = Object.keys(n.inputs).map(k => k.match(new RegExp(`^${n.splat}_${kind}_(\\d+)_name$`))).filter(Boolean).map(m => Number(m[1])).sort((a, b) => a - b);
+    const free = at.find(i => !String(n.inputs[`${n.splat}_${kind}_${i}_name`]).trim() && !String(n.inputs[`${n.splat}_${kind}_${i}_cost`] || '').trim()) ?? (at.length ? at[at.length - 1] + 1 : 0);
+    n.inputs[`${n.splat}_${kind}_${free}_name`] = x.name; n.inputs[`${n.splat}_${kind}_${free}_cost`] = String(x.cost);
+    n[`${kind}Count`] = Math.max(Number(n[`${kind}Count`]) || 0, free + 1);
+  }), { note: 'A few easy ones. The books have many more.' });
+}
+
 /* ---------- who ---------- */
 
 const lines = (o) => Object.entries(o);
@@ -130,10 +175,41 @@ export function askRows(st, part, { fixed = '' } = {}) {
     const stop = note.note && !/all placed/.test(note.note) && r.dots < 5 ? el('small', { textContent: note.note }) : null;
     const allow = stop && note.key && abilitiesReady(r, sorcerer) ? act(el('button', { type: 'button', className: 'link-btn allow-btn', textContent: ALLOW, onclick: () => write(next => agree(next, note.key)) }), `allow-${r.id}`) : null;
     const word = wordsFor(kind, path);
-    return el('li', { className: 'is-on' }, el('span', {}, el('b', { textContent: name }), word ? el('span', { className: 'pick-line', textContent: word }) : null, abilities, who, stop, allow),
+    return el('li', { className: 'is-on' }, el('span', {}, el('b', { textContent: callIt(st, name) }), word ? el('span', { className: 'pick-line', textContent: word }) : null, abilities, sorcerer ? naming(st, path) : null, who, stop, allow),
       step(-1, '\u2212', 'One dot less in', false), el('strong', { textContent: r.dots }), step(1, '+', 'One dot more in', r.dots >= 5 || note.to <= r.dots, note.note));
   }));
 }
+const naming_ = new Set(); // Paths whose player is giving them a name
+/** "What do you call it?": a label of the player's own. The book's name stays beside it (M20 Sorcerer p.11). */
+function naming(st, path) {
+  const now = ownName(st, path), idea = { Hellfire: 'Pyrotechnics', Alchemy: 'Advanced Chemistry', Enchantment: 'Engineering' }[path];
+  if (!naming_.has(path)) return act(el('button', { type: 'button', className: 'link-btn', textContent: now ? 'Change the name' : 'Call it something else', onclick: () => { naming_.add(path); api.redraw(); document.querySelector(`[data-act="name-${plain(path)}"]`)?.focus(); } }), `rename-${plain(path)}`);
+  const n = act(el('input', { type: 'text', value: now, maxLength: 40, placeholder: idea ? `Such as ${idea}` : 'Your own name for it', autocomplete: 'off' }), `name-${plain(path)}`);
+  n.setAttribute('aria-label', `What you call ${path}`);
+  n.addEventListener('change', () => { if (n.value.trim() && !sensible(n.value, 2)) { n.value = now; api.toast('A real word or two, or leave it empty.'); return; } naming_.delete(path); write(next => setName(next, path, n.value)); });
+  return el('span', { className: 'ask-with' }, n);
+}
+/** The words the character's group uses, all at once: only for a group whose book gives them. */
+export function askNames(st) {
+  const names = groupNames(st);
+  if (!names) return null;
+  const on = usesGroupNames(st), pairs = Object.entries(names).filter(([b]) => !/^(Arcane|Dream|Familiar|Cosmology|Sanctum)$/.test(b)), shown = [...new Set([...pairs.slice(0, 3), pairs[pairs.length - 1]])].map(([b, o]) => `${o} (${b})`).join(', '), union = Object.keys(names).length > 3;
+  const extra = { Data: 'Data is an optional rule: magic through the Digital Web is 1 easier (M20 p.467).', 'Primal Utility': 'Primal Utility is an optional rule: a business can be your Node (M20 p.526).', 'Dimensional Science': 'Dimensional Science works like Spirit, with machines (M20 p.525).' }[names.Correspondence || names.Prime || names.Spirit];
+  return question(union ? 'Whose words do you use?' : 'What do you call it?', `The book\u2019s names, or your own people\u2019s: ${shown}. Only the words change, and the book\u2019s name stays beside them.`,
+    chips([['book', 'The book\u2019s names'], ['own', union ? 'The Technocracy\u2019s names' : 'Data']], v => (v === 'own') === on, v => write(next => setGroupNames(next, v === 'own')), 'names'), extra ? el('p', { className: 'helper-note', textContent: `${extra}${/optional/.test(extra) ? ' Ask your Storyteller.' : ''}` }) : null);
+}
+const LABEL = { mage: { mage_arete_dots: 'Arete' } };
+/** Puts the character's own names on the sheet, in front of the book's. The names underneath are never touched. */
+export function drawNames() {
+  const st = api.capture(), root = byId(`splat-${st.splat}`);
+  if (!root || !(`${st.splat}_names` in st.inputs)) return;
+  const set = (n, own) => { if (!n) return; if (own) { if (n.dataset.own !== own) n.dataset.own = own; } else if (n.dataset.own) delete n.dataset.own; };
+  root.querySelectorAll('.trait-row').forEach(r => { const l = r.querySelector('.trait-label'), id = r.querySelector('.dots-container')?.dataset.id || ''; if (l && /_(abi_\d|adv_0)_/.test(id)) set(l, ownName(st, l.textContent)); });
+  root.querySelectorAll('.trait-flex-row').forEach(r => { const i = r.querySelector('.trait-name-input'); if (i && /_adv_[01]_\d+_name$/.test(i.id)) set(r, ownName(st, i.value)); });
+  for (const [id, name] of Object.entries(LABEL[st.splat] || {})) set(root.querySelector(`[data-id="${id}"]`)?.closest('.pool-box')?.querySelector('.pool-title-text'), ownName(st, name));
+  root.querySelectorAll('.own-names-row').forEach(r => r.classList.toggle('type-hidden', !text(st, 'names') && !groupNames(st)));
+}
+
 const ALLOW = 'My Storyteller allows it';
 const abilitiesReady = (r, sorcerer) => !sorcerer || Boolean(pathParts(r.name).ability);
 const otherWay = new Set(); // Paths whose player wants to work them another way than the rest
@@ -153,27 +229,30 @@ function pathAbility(st, r, path, ability) {
 
 /* ---------- a sorcerer's questions ---------- */
 
+const pickTeacher = (v) => write(next => { next.inputs.mortal_char_affiliation = v; const f = fellowshipOf(v); if (f && !f[2].includes(text(next, 'cast_attr'))) next.inputs.mortal_cast_attr = ''; if (f) fixAffinity(next); });
 export function askPaths(st, listButton) {
   const who = fellowshipOf(text(st, 'char_affiliation')), out = [];
   const taught = choose({
     key: 'char_affiliation', label: 'Teacher or society', value: text(st, 'char_affiliation'), hint: 'It decides what you can cast with and which Path comes easiest.',
-    groups: [{ label: 'On your own', options: [[ON_YOUR_OWN, 'Nobody. You learned it alone, so you are free to choose.', 'Nobody: I learned alone']] }, { label: 'Societies', options: FELLOWSHIPS.map(f => [f[0], `${f[4]} (M20 Sorcerer p.${f[1]})`]) }],
-    pick: v => write(next => { next.inputs.mortal_char_affiliation = v; const f = fellowshipOf(v); if (f && !f[2].includes(text(next, 'cast_attr'))) next.inputs.mortal_cast_attr = ''; if (f) fixAffinity(next); })
+    groups: [{ label: 'On your own', options: [[ON_YOUR_OWN, 'Nobody. You learned it alone, so you are free to choose.', 'Nobody: I learned alone'], ['Technocratic Union', 'You serve the Union as an extraordinary citizen: the same magic, called science. Free to choose (M20 Sorcerer p.99).', 'The Technocracy: I call it science']] }, { label: 'Societies', options: FELLOWSHIPS.map(f => [f[0], `${f[4]} (M20 Sorcerer p.${f[1]})`]) }],
+    pick: v => pickTeacher(v)
   });
-  out.push(question('1. Who taught you?', '', taught));
+  const words = askNames(st);
+  out.push(question('1. Who taught you?', '', suitBox(suitSocieties(st, { role: api.role() }), x => pickTeacher(x.name), { note: 'Only ideas. Any other is fine.', tag: 'M20 Sorcerer' }), taught));
+  if (words) out.push(words);
   const attrs = (who ? who[2] : CAST_ATTRIBUTES).map(a => [a, `${a} ${st.dots[`mortal_attr_${a.slice(0, 3).toLowerCase()}`] || 0}`]).sort((a, b) => Number(b[1].slice(-1)) - Number(a[1].slice(-1)));
   out.push(question('2. What do you cast with?', 'You roll this for all your magic, so take a high one.', chips(attrs, v => v === text(st, 'cast_attr'), v => setText('cast_attr', v), 'cast')));
-  const strong = abilitiesOf(st).filter(a => a.dots >= 2), good = (p) => strong.filter(a => suits(p, a.name)).length, usual = practices(text(st, 'practice')).all;
-  const ways = Object.keys(PRACTICE_ABILITIES).map(p => [p, `${PRACTICES[p] || ''} (${PRACTICE_ABILITIES[p][0]})`.trim(), good(p)]), best = Math.max(1, ...ways.map(w => w[2])), top = ways.filter(w => w[2] >= Math.max(1, best - 1)).sort((a, b) => b[2] - a[2]);
-  out.push(question('3. How do you work it?', 'Your practice: what your magic looks like. It suggests which Abilities fit. One answer is enough for all your Paths.', choose({
-    key: 'practice', label: 'Practice', value: usual, groups: [{ label: 'Suits what you are good at', options: top.map(w => w.slice(0, 2)) }, { label: 'Others', options: ways.filter(w => !top.includes(w)).map(w => w.slice(0, 2)) }],
-    pick: v => setText('practice', withUsual(text(api.capture(), 'practice'), v.replace(/[;:]/g, ' ').trim()))
+  const usual = practices(text(st, 'practice')).all, work = (v) => setText('practice', withUsual(text(api.capture(), 'practice'), v.replace(/[;:]/g, ' ').trim()));
+  const ways = Object.keys(PRACTICE_ABILITIES).map(p => [p, `${PRACTICES[p] || ''} (${PRACTICE_ABILITIES[p][0]})`.trim()]);
+  out.push(question('3. How do you work it?', 'Your practice: what your magic looks like. It suggests which Abilities fit. One answer is enough for all your Paths.', usual ? null : suitBox(suitPractices(st, { role: api.role() }).map(x => ({ ...x, page: PRACTICE_ABILITIES[x.name][0] })), x => work(x.name), { note: 'Only ideas. Any other is fine.', tag: '' }), choose({
+    key: 'practice', label: 'Practice', value: usual, options: ways,
+    pick: work
   })));
   const rows = rowsOn(st, 'adv_0').filter(r => r.dots);
-  out.push(question('4. Which magic do you know?', 'Every Path is worked with one of your Abilities and can\u2019t go above it.', askRows(st, 'adv_0'), listButton));
+  out.push(question('4. Which magic do you know?', 'Every Path is worked with one of your Abilities and can\u2019t go above it.', suitBox(suitPowers(st, 'adv_0', { role: api.role() }), takeSuit), askRows(st, 'adv_0'), listButton));
   if (!rows.length) return out;
   const easy = affinityChoices(st);
-  if (easy.length) out.push(question('5. Which one comes easiest to you?', 'Your Affinity Path. It also helps you resist the magic of others.', chips(easy.map(p => [p]), v => plain(v) === plain(text(st, 'affinity')), v => setText('affinity', v), 'easy')));
+  if (easy.length) out.push(question('5. Which one comes easiest to you?', 'Your Affinity Path. It also helps you resist the magic of others.', chips(easy.map(p => [p, callIt(st, p)]), v => plain(v) === plain(text(st, 'affinity')), v => setText('affinity', v), 'easy')));
   out.push(question('6. Which rituals do you know?', 'One for each dot. A ritual is slower than a spell and can do more.', ...askRituals(st, rows)));
   if (rows.some(r => plain(pathParts(r.name).path) === 'hellfire')) {
     const have = effectsIn(text(st, 'effects')).map(([n]) => n), left = computeCreation(st).freebies.left;
@@ -197,7 +276,7 @@ function askRituals(st, rows) {
     const facts = pathFacts(path);
     if (!facts.rituals) { out.push(el('p', { className: 'helper-note' }, el('b', { textContent: `${path}. ` }), 'No rituals of its own (M20 Sorcerer p.50), so nothing to choose.')); if (mine.length) mine.forEach(x => used.delete(x)); continue; }
     const slots = Array.from({ length: r.dots }, (_, i) => mine[i] || null);
-    out.push(el('div', { className: 'ask-rituals' }, el('b', { textContent: path }), facts.note ? el('p', { className: 'helper-note', textContent: `${facts.note} (M20 Sorcerer p.${facts.page})` }) : null, ...slots.map((x, i) => {
+    out.push(el('div', { className: 'ask-rituals' }, el('b', { textContent: callIt(st, path) }), facts.note ? el('p', { className: 'helper-note', textContent: `${facts.note} (M20 Sorcerer p.${facts.page})` }) : null, ...slots.map((x, i) => {
       const free = (level) => ritualsFor(path, level).filter(([n]) => (x && x.name === n && x.level === level) || !all.some(o => o.line === ritualLine(n, path, level)));
       return choose({
         key: `ritual-${r.id}-${i}`, label: `Ritual ${i + 1}`, value: x ? ritualLine(x.name, path, x.level) : '', hint: '',
@@ -223,16 +302,16 @@ export function askBlood(st) {
   const list = readPaths(text(st, 'paths')), rows = rowsOn(st, 'adv_0').filter(r => r.dots), out = [];
   const put = (change) => write(next => { const l = readPaths(text(next, 'paths')); change(l); next.inputs.vampire_paths = writePaths([...l.filter(p => p.of === 'Thaumaturgy'), ...l.filter(p => p.of === 'Necromancy')]); });
   for (const d of Object.keys(BLOOD_PATHS)) {
-    const own = rows.find(r => plain(r.name).startsWith(plain(d)));
+    const own = rows.find(r => magicOf(r.name) === d), desert = Boolean(own) && isAssamite(own.name), kind = own ? pathParts(own.name).path : d;
     if (!own || pathParts(own.name).ability) continue; // "Thaumaturgy (Path of Blood)" says it already
     const mine = list.filter(p => p.of === d), [first, ...rest] = mine, dots = Math.min(5, own.dots), need = d === 'Thaumaturgy' ? 2 : 3;
     const line = (n) => (BLOOD_PATHS[d].find(([x]) => plain(x) === plain(n))?.[1] ? `V20 p.${BLOOD_PATHS[d].find(([x]) => plain(x) === plain(n))[1]}` : '');
-    out.push(choose({ key: `blood-${d}`, label: `First path of ${d}`, value: first?.name || '', hint: 'It rises together with the Discipline.', own: false, options: BLOOD_PATHS[d].filter(([n]) => !rest.some(p => p.name === n)).map(([n, page]) => [n, `V20 p.${page}. It rises together with ${d}.`]),
+    out.push(choose({ key: `blood-${d}`, label: `First path of ${kind}`, value: first?.name || '', hint: 'It rises together with the Discipline.', own: false, options: BLOOD_PATHS[d].filter(([n]) => !rest.some(p => p.name === n) && (desert ? ASSAMITE_PATHS.includes(n) : n !== ASSAMITE_PATHS[0])).map(([n, page]) => [n, `V20 p.${page}. It rises together with ${kind}.`]),
       pick: v => put(l => { const i = l.findIndex(p => p.of === d); if (i >= 0) l[i] = { ...l[i], name: v }; else if (v) l.push({ name: v, dots, of: d }); if (!v && i >= 0) l.splice(i, 1); }) }));
     if (!first) continue;
     const step = (p, by, sign) => { const b = act(el('button', { type: 'button', className: 'mini-step', textContent: sign, disabled: by > 0 && p.dots >= 5, onclick: () => put(l => { const x = l.find(q => q.name === p.name); x.dots += by; }) }), `path-${plain(p.name)}${sign}`); b.setAttribute('aria-label', `${by < 0 ? 'Lower' : 'Raise'} ${p.name}`); return b; };
     if (rest.length) out.push(el('ul', { className: 'pick-list ask-rows' }, ...rest.map(p => el('li', { className: 'is-on' }, el('span', {}, el('b', { textContent: p.name }), el('small', { textContent: line(p.name) })), step(p, -1, '\u2212'), el('strong', { textContent: p.dots }), step(p, 1, '+')))));
-    if (dots >= need) out.push(choose({ key: `more-${d}`, label: `Another path of ${d}`, value: '', own: false, hint: `Bought with XP: 7 for the first dot, then the rating you have times 4 (V20 p.124).`, options: BLOOD_PATHS[d].filter(([n]) => !mine.some(p => p.name === n)).map(([n, page]) => [n, `V20 p.${page}`]), pick: v => { if (v) put(l => { l.push({ name: v, dots: 1, of: d }); }); } }));
+    if (dots >= need) out.push(choose({ key: `more-${d}`, label: `Another path of ${kind}`, value: '', own: false, hint: `Bought with XP: 7 for the first dot, then the rating you have times 4 (V20 p.124).${desert ? ' Paths of other sorcerers cost half as much again (p.440).' : ''}`, options: BLOOD_PATHS[d].filter(([n]) => !mine.some(p => p.name === n)).map(([n, page]) => [n, `V20 p.${page}`]), pick: v => { if (v) put(l => { l.push({ name: v, dots: 1, of: d }); }); } }));
   }
   return out;
 }
@@ -307,10 +386,11 @@ export function askGifts(st) {
   const sources = giftSources(st).map(g => { const names = giftNames(g), mine = have.find(r => !used.has(r.id) && names.includes(r.name)); if (mine) used.add(mine.id); return { ...g, names, mine }; });
   const next = sources.find(s => !s.mine)?.kind;
   const folds = sources.map(s => {
+    const good = s.mine || !suitsOn() ? {} : suitGifts(st, s.names.filter(n => !have.some(r => r.name === n))), order = [...s.names].sort((a, b) => Number(b in good) - Number(a in good));
     const box = el('details', { className: 'choice-fold', open: giftOpen ? giftOpen === s.kind : s.kind === next }, act(el('summary', {}, el('b', { textContent: `From your ${s.kind.toLowerCase()}${s.who ? `: ${s.who}` : ''}` }), el('span', { textContent: s.mine?.name || (s.names.length ? 'Choose one' : `choose your ${s.kind.toLowerCase()} first`) })), `gifts-${s.kind}`),
-      el('div', { className: 'choice-grid' }, ...s.names.map(n => {
+      el('div', { className: 'choice-grid' }, ...order.map(n => {
         const taken = have.some(r => r.name === n && r !== s.mine);
-        const b = act(el('button', { type: 'button', className: 'choice-card', disabled: taken, onclick: () => { giftOpen = null; write(st2 => { if (s.mine) st2.inputs[s.mine.id.replace(/_dots$/, '_name')] = n; else setRow(st2, 'adv_1', n, 1); }); document.querySelector('#stepPanel .choice-fold[open] > summary, #stepNext')?.focus({ preventScroll: true }); } }, el('strong', { textContent: n }), el('span', { textContent: wordsFor('Gifts', n) }), el('small', { textContent: taken ? 'you have this one' : giftPage(n) })), `gift-${s.kind}-${plain(n)}`);
+        const b = act(el('button', { type: 'button', className: 'choice-card', disabled: taken, onclick: () => { giftOpen = null; write(st2 => { if (s.mine) st2.inputs[s.mine.id.replace(/_dots$/, '_name')] = n; else setRow(st2, 'adv_1', n, 1); }); document.querySelector('#stepPanel .choice-fold[open] > summary, #stepNext')?.focus({ preventScroll: true }); } }, el('strong', { textContent: n }), el('span', { textContent: wordsFor('Gifts', n) }), good[n] ? el('span', { className: 'suit-line', textContent: `Suits you: ${good[n]}` }) : null, el('small', { textContent: taken ? 'you have this one' : giftPage(n) })), `gift-${s.kind}-${plain(n)}`);
         b.setAttribute('aria-pressed', String(s.mine?.name === n));
         return b;
       })));
@@ -337,7 +417,7 @@ export function askFocus(st) {
   more_.addEventListener('toggle', () => { moreTools = more_.open; });
   return [
     question('1. What do you believe?', '', choose({ key: 'focus_paradigm', label: 'Paradigm', value: text(st, 'focus_paradigm'), options: mark(PARADIGMS, f.paradigm), pick: v => setText('focus_paradigm', v), hint: 'Why your magic works at all.' })),
-    question('2. How do you do it?', '', choose({ key: 'focus_practice', label: 'Practice', value: text(st, 'focus_practice'), options: mark(PRACTICES, f.practice), pick: v => setText('focus_practice', v), hint: 'What it looks like when you work.' })),
+    question('2. How do you do it?', '', text(st, 'focus_practice') ? null : suitBox([{ name: f.practice, why: 'common in your group' }, ...suitPractices(st, { role: api.role() }).filter(x => x.name !== f.practice && x.name in PRACTICES).slice(0, 2)], x => setText('focus_practice', x.name), { note: 'Only ideas. Any other is fine.', tag: '' }), choose({ key: 'focus_practice', label: 'Practice', value: text(st, 'focus_practice'), options: mark(PRACTICES, f.practice), pick: v => setText('focus_practice', v), hint: 'What it looks like when you work.' })),
     question(`3. Which tools do you use? ${have.length} of 7`, 'At least seven. You need them in your hands to do magic, so mix easy ones with impressive ones.', chips([...f.tools, ...own, ...have.filter(h => !own.includes(h) && !f.tools.some(t => plain(t) === plain(h)))].map(t => [t]), on, toggle, 'tool'), el('div', { className: 'step-fill' }, mine, button('Add', add, '', 'add-tool')), more_)
   ];
 }

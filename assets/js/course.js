@@ -7,7 +7,8 @@ import { humanType, psychicCap, faithDots, PATHS, PHENOMENA } from './human.js';
 import { CLAN_DISCIPLINES, clanOf } from './lists.js';
 import { sensible } from './sense.js';
 import { fellowshipOf } from './starters.js';
-import { abilityKey, agreements, suits, practiceOf, practices, pathFacts, effectsIn, NEEDS_AREA, bloodPath, readPaths, pathProblems, PATH_PAGE } from './paths.js';
+import { bookPath } from './names.js';
+import { magicOf, abilityKey, agreements, suits, practiceOf, practices, pathFacts, effectsIn, NEEDS_AREA, bloodPath, readPaths, pathProblems, PATH_PAGE } from './paths.js';
 
 const val = (st, id) => Number(st.dots?.[id]) || 0;
 const text = (st, key) => String(st.inputs?.[`${st.splat}_${key}`] || '').trim();
@@ -64,7 +65,9 @@ export function affinityOf(st) {
 /** The highest a Sphere can stand: Arete, and Willpower when that is lower (M20 p.329). */
 export const sphereCap = (st) => { const a = Math.max(1, val(st, 'mage_arete_dots')), w = val(st, 'mage_wp_dots'); return w ? Math.min(a, w) : a; };
 export const isBatini = (st) => st.splat === 'mage' && /batin/i.test(`${text(st, 'char_affiliation')} ${text(st, 'char_sect')}`);
-const TECHNOCRACY = /iteration|new world|progenitor|syndicate|void|technocra/i;
+const TECHNOCRACY = /iteration|new world|progenitor|syndicate|void|technocra|enlightened altruistic/i;
+/** Backgrounds a sorcerer or psychic only gets from the Technocracy (M20 Sorcerer p.100, 104). */
+const UNION_ONLY = ['Dream', 'Enhancement', 'Requisitions', 'Secret Weapons'];
 
 /* ---------- what a clan or kith does to Attributes ---------- */
 
@@ -86,7 +89,8 @@ const plain = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
 /** A Path carries the Ability it is based on in brackets: "Fortune (Occult)", or "Alchemy (Esoterica (Alchemy))". It is part of the name, so files, links and paper keep it. */
 export function pathParts(name) {
   const m = String(name || '').match(/^([^()]*?)\s*\((.+)\)\s*$/);
-  return { path: (m ? m[1] : String(name || '')).trim(), ability: m ? m[2].trim() : '' };
+  const path = (m ? m[1] : String(name || '')).trim();
+  return { path: bookPath(path) || path, ability: m ? m[2].trim() : '' };
 }
 /** Every Ability with dots: [{ name, dots }], best first. */
 export const abilitiesOf = (st) => Object.keys(st.dots).filter(k => /_(custom_)?abi_/.test(k) && val(st, k) > 0)
@@ -223,17 +227,18 @@ export function scattered(st) {
   return r.length >= 4 && r.filter(x => x.dots >= 2).length < 2 ? r : [];
 }
 /** What an experienced Storyteller would point out, most important first. Nothing here is required. */
-export function advice(st, c) {
+/** `soon`: while Abilities are being placed. What a later step decides (Willpower, Arete, Avatar, powers) is not a fault yet. */
+export function advice(st, c, { soon = false } = {}) {
   const sp = st.splat, out = [], at = (k) => val(st, `${sp}_attr_${k}`);
   const abi = (...n) => Math.max(0, ...n.map(x => ratingOf(st, x)));
   const wp = val(st, `${sp}_wp_dots`), app = val(st, `${sp}_attr_app`);
   if (!c.attributes.started || !c.abilities.started) return out;
-  const thin = scattered(st);
+  const thin = soon ? [] : scattered(st);
   if (thin.length) out.push(`You have ${thin.length} powers and none of them is strong. One or two good ones work better at the table.`);
-  if (sp === 'werewolf' && val(st, 'werewolf_rage_dots') > wp && wp) out.push('Your Rage is above your Willpower. Until they match, you lose dice when you deal with people (W20 p.146). Willpower costs 1 a dot.');
-  if (wp && wp < 4) out.push(`Willpower ${wp} runs out fast, and it is what saves a bad roll. It costs only 1 Freebie a dot.`);
-  if (sp === 'mage' && val(st, 'mage_arete_dots') < 2) out.push('With Arete 1 you roll a single die for magic. Many players buy a second dot.');
-  if (sp === 'mage' && !named(st, 'mage_adv_1_').some(r => /avatar|genius/i.test(r.name))) out.push('Without the Avatar Background you start with no Quintessence.');
+  if (!soon && sp === 'werewolf' && val(st, 'werewolf_rage_dots') > wp && wp) out.push('Your Rage is above your Willpower. Until they match, you lose dice when you deal with people (W20 p.146). Willpower costs 1 a dot.');
+  if (!soon && wp && wp < 4) out.push(`Willpower ${wp} runs out fast, and it is what saves a bad roll. It costs only 1 Freebie a dot.`);
+  if (!soon && sp === 'mage' && val(st, 'mage_arete_dots') < 2) out.push('With Arete 1 you roll a single die for magic. Many players buy a second dot.');
+  if (!soon && sp === 'mage' && !named(st, 'mage_adv_1_').some(r => /avatar|genius/i.test(r.name))) out.push('Without the Avatar Background you start with no Quintessence.');
   if (sp === 'changeling' && !abi('Kenning')) out.push('Without Kenning it is hard to spot anything fae.');
   if (sp === 'changeling' && c.traits.find(t => t.label === 'Realms')?.spent && !val(st, 'changeling_adv_2_actor') && !val(st, 'changeling_adv_2_fae')) out.push('With no dots in Actor or Fae, your magic can\'t touch people.');
   if (sorcerer(st)) { const cast = text(st, 'cast_attr').slice(0, 3).toLowerCase(); if (cast && at(cast) && at(cast) < 3) out.push(`You cast with ${text(st, 'cast_attr')}, and it is only ${at(cast)}. A higher one makes every spell safer.`); }
@@ -287,7 +292,7 @@ export function warnings(st, c) {
     if (stray) add('disciplines', `row:${plain(stray.name)}`, `${stray.name} is a path of ${bloodPath(stray.name)}, not a Discipline. Give ${bloodPath(stray.name)} the dots and write the path under Blood magic paths.`, PATH_PAGE[bloodPath(stray.name)]);
     const paths = readPaths(text(st, 'paths'));
     for (const d of ['Thaumaturgy', 'Necromancy']) {
-      const dots = Math.max(0, ...rows.filter(r => plain(r.name).startsWith(plain(d))).map(r => r.dots));
+      const dots = Math.max(0, ...rows.filter(r => magicOf(r.name) === d).map(r => r.dots));
       if (dots) for (const p of pathProblems(paths, d, dots)) add('disciplines', p.key, p.text, PATH_PAGE[d]);
     }
   }
@@ -345,8 +350,8 @@ export function courseGaps(st, c) {
   if (st.splat === 'vampire') {
     if (clanOf(st) && !sensible(text(st, 'weakness_box'))) say('blood', 'Your clan weakness is missing.');
     else if (/\(choose which\)/.test(text(st, 'weakness_box'))) say('blood', 'Your clan weakness needs a choice.');
-    const paths = readPaths(text(st, 'paths')), magic = named(st, 'vampire_adv_0_').filter(r => /^(thaumaturgy|necromancy)/i.test(r.name) && !pathParts(r.name).ability);
-    const open = magic.find(r => !paths.some(p => plain(r.name).startsWith(plain(p.of))));
+    const paths = readPaths(text(st, 'paths')), magic = named(st, 'vampire_adv_0_').filter(r => magicOf(r.name) && !pathParts(r.name).ability);
+    const open = magic.find(r => !paths.some(p => p.of === magicOf(r.name)));
     if (open) say('disciplines', `Choose your first path of ${pathParts(open.name).path}.`);
   }
   if (st.splat === 'werewolf') {
@@ -435,6 +440,7 @@ export function backgroundNote(st, name) {
   if (t?.never.includes(name)) return `not for ${t.who}`;
   if (t?.rarely.includes(name)) return 'discouraged for your tribe';
   if (t?.needs?.[0] === name) return `your tribe needs ${t.needs[1]}`;
+  if ((sorcerer(st) || psychic(st)) && UNION_ONLY.includes(name) && !TECHNOCRACY.test(text(st, 'char_affiliation'))) return sensible(text(st, 'char_affiliation')) ? 'Technocracy only' : 'if you serve the Technocracy';
   if (st.splat === 'mage' && ['Requisitions', 'Secret Weapons'].includes(name) && text(st, 'char_affiliation') && !TECHNOCRACY.test(text(st, 'char_affiliation'))) return 'Technocracy only';
   if (st.splat === 'mage' && ['Enhancement', 'Sanctum', 'Totem'].includes(name)) return 'counts double';
   return '';

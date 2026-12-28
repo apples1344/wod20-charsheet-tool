@@ -10,11 +10,13 @@ import { canFill } from './fill.js';
 import { course, courseGaps, kithDots, noLooks, whoRule, advice, lookAhead, warnings } from './course.js';
 import { specialtyIdeas, goodSpecialty } from './starters.js';
 import { mend } from './finish.js';
-import { initAsk, askPerson, askMore, askRows, askPaths, askGifts, askFocus, askBirthright, askWeakness, askTies, askBlood, askWarnings, askMageAbilities, drawSheetWarnings, drawBloodPaths } from './ask.js';
+import { initAsk, askSuits, askMerits, suitsOn, askPerson, askMore, askRows, askPaths, askGifts, askFocus, askBirthright, askWeakness, askTies, askBlood, askWarnings, askMageAbilities, drawSheetWarnings, drawBloodPaths, askNames, drawNames } from './ask.js';
 import { QUICK_ROLES } from './quickstart.js';
 import { LISTS } from './lists.js';
 import { askFor } from './words.js';
 import { bloodOf } from './identity.js';
+import { weakSpot } from './suggest.js';
+import { callIt } from './names.js';
 import { humanType } from './human.js';
 
 const WHOLE_KEY = 'wod_sheet_whole_v1'; // '1': the player prefers the whole sheet while creating
@@ -128,7 +130,7 @@ function storyOf(text) {
 function review({ st, steps, c }) {
   const get = (k) => (st.inputs[`${st.splat}_${k}`] || '').trim(), name = get('char_name');
   const all = api.traits(), of = (label) => c.traits.some(t => t.label === label) ? all.filter(t => t.val > 0 && groupOf(st, t.id, t.name)?.label === label) : [];
-  const rated = all.filter(t => /_(attr|(custom_)?abi)_/.test(t.id)), say = (l) => l.map(t => `${t.name} ${t.val}`).join(', ');
+  const rated = all.filter(t => /_(attr|(custom_)?abi)_/.test(t.id)), say = (l) => l.map(t => `${callIt(st, t.name)} ${t.val}`).join(', ');
   const best = rated.filter(t => t.val >= 3).sort((a, b) => b.val - a.val).slice(0, 5), weak = rated.filter(t => /_attr_/.test(t.id) && t.val <= 1);
   const powers = ['Disciplines', 'Numina', 'True Faith', 'Gifts', 'Spheres', 'Arts', 'Realms', 'Arcanoi'].flatMap(of), has = of('Backgrounds');
   const born = st.splat === 'werewolf' ? [get('char_breed'), get('char_auspice'), get('char_tribe')] : (IDENTITY[st.splat] || []).map(f => get(f.key)).filter(v => v !== 'Ordinary');
@@ -141,7 +143,7 @@ function review({ st, steps, c }) {
   const line = (label, value, key, placeholder, save) => { const n = el('input', { type: 'text', value, placeholder, maxLength: 160, autocomplete: 'off' }); n.dataset.act = `mirror-${key}`; n.addEventListener('input', () => save(n.value)); return el('div', { className: 'ask-field' }, el('label', { className: 'ask-line' }, el('span', { textContent: label }), n)); };
   const tell = (field, value) => { field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })); };
   return [
-    el('p', { className: 'meet-line' }, el('strong', { textContent: name || 'Someone without a name yet' }), [get('char_concept'), ...born].filter(Boolean).map(x => `, ${x}`).join('') + '.'),
+    el('p', { className: 'meet-line' }, el('strong', { textContent: name || 'Someone without a name yet' }), [get('char_concept') || get('char_life'), ...born].filter(Boolean).map(x => `, ${x}`).join('') + '.'),
     lines.length ? el('dl', { className: 'meet' }, ...lines.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })])) : null,
     adviceBox(tips, { st, c }),
     special.length ? el('section', { className: 'ask-block' }, el('h3', { textContent: 'What are they known for?' }), el('p', { className: 'helper-note', textContent: 'At 4 dots a trait gets a specialty: one narrow part of it where 10s count twice. One or two words, so that anyone at the table can say yes or no when you ask \u201cdoes it count here?\u201d' }), el('div', { className: 'ask-grid' }, ...special.map(specialtyField))) : null,
@@ -264,7 +266,7 @@ function stepper({ id, name, min, max }, data) {
     byId('stepPanel').querySelector(`[data-act="${act}"]:not(:disabled)`)?.focus({ preventScroll: true });
   };
   const b = (textContent, v, act, disabled, label) => { const n = el('button', { type: 'button', className: 'mini-step', textContent, disabled, onclick: put(v, act) }); n.dataset.act = act; n.setAttribute('aria-label', label); return n; };
-  return el('div', { className: 'step-fill step-count' }, el('b', { textContent: name }),
+  return el('div', { className: 'step-fill step-count' }, el('b', { textContent: callIt(data.st, name) }),
     b('\u2212', now - 1, 'less', now <= min, `Lower ${name}`), el('strong', { textContent: now }),
     b('+', now + 1, 'more', now >= max || data.c.freebies.left < cost, `Raise ${name} for ${cost} Freebie ${cost === 1 ? 'Point' : 'Points'}`),
     el('span', { textContent: now >= max ? 'the most for now' : `next dot costs ${cost} ${cost === 1 ? 'Freebie' : 'Freebies'}, ${Math.max(0, data.c.freebies.left)} left` }));
@@ -302,8 +304,10 @@ function worthBuying(data) {
   add(at(o => ['Disciplines', 'Numina', 'Arts', 'Arcanoi', 'Spheres'].includes(o.group) && o.from), 'your best power, stronger');
   add(at(o => o.group === 'Abilities' && o.from >= 2 && type?.picks.includes(norm(o.name))), 'what you are good at');
   add(at(o => o.group === 'Abilities' && norm(o.name) === 'athletics' && dex + o.from < 4), 'dodging');
-  if (!out.length) return [];
-  return [el('p', { className: 'chip-title', textContent: 'Worth a look' }), el('div', { className: 'choice-grid buy-grid' }, ...out.slice(0, 4).map(([o, why]) => {
+  const weak = suitsOn() && weakSpot(data.st, api.traits()), gap = weak && offers.find(o => o.id === weak.id), shown = out.slice(0, 4);
+  if (gap && !shown.some(([o]) => o.id === gap.id)) shown.push([gap, weak.why]);
+  if (!shown.length) return [];
+  return [el('p', { className: 'chip-title', textContent: 'Worth a look' }), el('div', { className: 'choice-grid buy-grid' }, ...shown.map(([o, why]) => {
     const b = el('button', { type: 'button', className: 'choice-card', onclick: () => { api.buy(o); drawSteps(); } }, el('strong', { textContent: `${o.name.replace(/\s*\?$/, '')} ${o.from} to ${o.to}` }), el('span', { textContent: why }), el('small', { textContent: `${o.cost} ${o.cost === 1 ? 'point' : 'points'}` }));
     b.dataset.act = `buy-${o.id}`;
     return b;
@@ -345,7 +349,7 @@ function panel(data) {
       data.steps[0].done ? null : button('Do the rest for me', () => { api.fill('concept', role()); drawSteps(); byId('stepNext').focus({ preventScroll: true }); }, '', 'fill')
     ].filter(Boolean);
   }
-  if (cur === 'who') return [rule(whoRule(data.st)), ...api.cards(), data.steps.find(s => s.key === 'who').done ? null : button('Choose for me', () => { api.fill('who', role()); drawSteps(); byId('stepNext').focus({ preventScroll: true }); }, '', 'fill')].filter(Boolean);
+  if (cur === 'who') return [rule(whoRule(data.st)), ...api.cards(role()), data.st.splat === 'mage' ? askNames(data.st) : null, data.steps.find(s => s.key === 'who').done ? null : button('Choose for me', () => { api.fill('who', role()); drawSteps(); byId('stepNext').focus({ preventScroll: true }); }, '', 'fill')].filter(Boolean);
   if (cur === 'blood') return [el('p', { textContent: data.c.noBlood ? 'This is the one die you roll while making a vampire. Roll it here, or use your own.' : `You start with ${bloodOf(data.st)} Blood.` }), button(data.c.noBlood ? 'Roll for Blood' : 'Roll again', () => api.blood(), data.c.noBlood ? 'btn-accent' : ''), askWeakness(data.st)];
   if (cur === 'freebies') {
     const before = data.steps.slice(0, data.steps.findIndex(s => s.key === 'freebies')).filter(s => !s.done && !s.optional), done = data.steps.find(s => s.key === 'freebies').done;
@@ -354,14 +358,14 @@ function panel(data) {
       el('ul', { className: 'step-review' }, ...before.map(s => el('li', { className: 'is-open' }, el('span', {}, el('b', { textContent: s.label }), el('small', { textContent: s.need })), button('Go there', () => goTo(s.key), 'btn-sm', `go-${s.key}`)))),
       button('Finish those for me', () => { api.finish(role(), { freebies: false }); drawSteps(); }, 'btn-accent', 'finish-before')];
     return [el('p', { textContent: 'Fifteen or so points to make them special. Buy anything you like, and go past 3 dots if you want.'.replace('Fifteen or so points', `${data.c.freebies.budget} points`) }), rule(freebieRule(data)), ...worthBuying(data), button(done ? 'See the list' : 'Show everything', () => api.freebies(), done ? '' : 'btn-accent', 'spend'), adviceBox(advice(data.st, data.c), data), ...fillRow(data), ...xpRow(data),
-      meritsOpen(data) ? el('p', { className: 'helper-note', textContent: 'Merits cost points and Flaws give some back, 7 at most. Ask your Storyteller first. Each needs its name and its cost from the book.' }) : el('button', { type: 'button', className: 'link-btn', textContent: 'Add a Merit or a Flaw (optional)', onclick: () => { merits = api.slot(); drawSteps(); } })].filter(Boolean);
+      meritsOpen(data) ? el('p', { className: 'helper-note', textContent: 'Merits cost points and Flaws give some back, 7 at most. Ask your Storyteller first. Each needs its name and its cost from the book.' }) : null, meritsOpen(data) ? askMerits(data.st) : el('button', { type: 'button', className: 'link-btn', textContent: 'Add a Merit or a Flaw (optional)', onclick: () => { merits = api.slot(); drawSteps(); } })].filter(Boolean);
   }
   if (cur === 'review') return review(data);
-  if (cur === 'attributes') return [rule('1 is weak, 2 is average, 3 is good, 4 is outstanding and 5 is as good as people get. Tap a name to see what it does.'), rule(attributeRule(data)), rule(lookAhead(data.st, cur)), ...fillRow(data)].filter(Boolean);
-  if (cur === 'abilities') return [rule('0 is never learned, 1 a beginner, 2 does it regularly, 3 an expert others ask for help. Most stay at 0. Tap a name to see what it does.'), rule(lookAhead(data.st, cur)), askMageAbilities(data.st), data.steps.find(s => s.key === 'abilities').done ? adviceBox(advice(data.st, data.c), data) : null, ...fillRow(data)].filter(Boolean);
+  if (cur === 'attributes') return [rule('1 is weak, 2 is average, 3 is good, 4 is outstanding and 5 is as good as people get. Tap a name to see what it does.'), rule(attributeRule(data)), rule(lookAhead(data.st, cur)), askSuits(data.st, cur), ...fillRow(data)].filter(Boolean);
+  if (cur === 'abilities') return [rule('0 is never learned, 1 a beginner, 2 does it regularly, 3 an expert others ask for help. Most stay at 0. Tap a name to see what it does.'), rule(lookAhead(data.st, cur)), askSuits(data.st, cur), askMageAbilities(data.st), data.steps.find(s => s.key === 'abilities').done ? adviceBox(advice(data.st, data.c, { soon: true }), data) : null, ...fillRow(data)].filter(Boolean);
   const step = data.steps.find(s => s.key === cur);
   const lists = Object.entries(LISTS[data.st.splat] || {}).filter(([, [kind]]) => step?.groups?.includes(kind));
-  const choose = lists.map(([part, [kind]]) => { const b = button(`Choose ${kind === 'Numina' ? step.label : kind}`, () => api.list(part), step.done ? '' : 'btn-accent'); b.dataset.act = `list-${part}`; return b; });
+  const choose = lists.map(([part, [kind]]) => { const b = button(`Choose ${kind === 'Numina' ? step.label : kind}`, () => api.list(part, role()), step.done ? '' : 'btn-accent'); b.dataset.act = `list-${part}`; return b; });
   const has = (g) => Boolean(step?.groups?.includes(g)), sorcerer = humanType(data.st)?.key === 'Sorcerer' && has('Numina');
   const listed = choose.length ? el('div', { className: 'step-choose' }, ...choose) : null;
   const own = [
@@ -369,7 +373,7 @@ function panel(data) {
     ...(has('Gifts') ? askGifts(data.st) : []), ...(has('Focus') ? askFocus(data.st) : []), ...(has('Birthright') ? askBirthright(data.st) : []), ...(has('Passions') ? askTies(data.st) : [])
   ];
   const thin = /^You have \d+ powers/, tips = has('Numina') || has('Arcanoi') ? advice(data.st, data.c).filter(t => thin.test(t)) : [];
-  return [rule(step?.rule), askWarnings(data.st, data.c, cur), step?.stepper ? stepper(step.stepper, data) : null, sorcerer ? null : listed, ...own, adviceBox(tips, data), ...fillRow(data)].filter(Boolean);
+  return [rule(step?.rule), askWarnings(data.st, data.c, cur), step?.stepper ? stepper(step.stepper, data) : null, sorcerer ? null : askSuits(data.st, cur, step?.groups), sorcerer ? null : listed, ...own, adviceBox(tips, data), ...fillRow(data)].filter(Boolean);
 }
 
 export function drawSteps() {
@@ -377,11 +381,12 @@ export function drawSteps() {
   const on = api.guiding() && !api.playing() && !api.fresh() && !get();
   drawSheetWarnings(on || api.playing() || api.fresh());
   if (!on) drawBloodPaths();
+  drawNames();
   const was = inSteps();
   document.body.classList.toggle('mode-steps', on);
   byId('stepBar').hidden = byId('stepNav').hidden = !on;
   byId('stepPanel').hidden = true;
-  if (!on) { shownFor = ''; if (was) api.relayout(); return; }
+  if (!on) { document.body.classList.remove('steps-bare'); shownFor = ''; if (was) api.relayout(); return; }
   const data = list();
   if (shownFor !== api.slot()) { shownFor = api.slot(); const begun = data.c.attributes.started || !data.c.identity.length && api.hasList(); cur = (left().slot === api.slot() && left().step) || data.steps.find(s => !s.done && !(s.optional && begun))?.key || 'review'; }
   const all = [...data.steps, { key: 'review', label: 'Review', groups: ['Story'], done: false, need: 'A last look before you play.' }];
@@ -394,7 +399,8 @@ export function drawSteps() {
     for (const col of k.children) { const here = Boolean(now.groups?.includes(col.dataset.group)) && !ASKED.includes(col.dataset.group) && !(col.dataset.group === 'Story' && storyOf(byId(`${data.st.splat}_history`)?.value || '')); col.classList.toggle('step-off', !here); any ||= here; }
     k.classList.toggle('step-off', !any);
   }
-  root.classList.toggle('step-bare', ![...root.children].some(k => !k.classList.contains('step-off') && !k.classList.contains('not-in-steps')));
+  // on the page, not on this game's sheet: a mark left on another game's sheet once hid the dots of the one in view
+  document.body.classList.toggle('steps-bare', ![...root.children].some(k => !k.classList.contains('step-off') && !k.classList.contains('not-in-steps')));
 
   const kept = document.activeElement?.closest('#stepBar, #stepNav, #stepPanel') ? document.activeElement.dataset.step || document.activeElement.dataset.act : '';
   byId('stepList').replaceChildren(...all.map(s => {

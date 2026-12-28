@@ -8,7 +8,9 @@ import { IDENTITY } from './identity.js';
 import { computeCreation } from './creation.js';
 import { giftSources, giftNames, rowsOn, setRow, rowFor, clanOf } from './lists.js';
 import { personGaps, pathParts, abilitiesOf, findAbility, ritualDots, MAGIC_ABILITIES, ritualList, ritualLine, joinRituals, instrumentList } from './course.js';
-import { practiceFor, practices, withUsual, pathFacts, agreements, readPaths, writePaths, BLOOD_PATHS } from './paths.js';
+import { GHOSTS } from './suggest.js';
+import { practiceFor, practices, withUsual, pathFacts, agreements, readPaths, writePaths, BLOOD_PATHS, magicOf } from './paths.js';
+import { groupNames, usesGroupNames, setGroupNames } from './names.js';
 import { ideasFor, nameIdea, natureFor, deathIdeas, ESSENCES, COURTS, GOOD_LEGACIES, DARK_LEGACIES, weaknessText, isOurWeakness, weakPicks, birthrightText, isOurBirthright, ANIMALS, ANTITHESES, GROUP_FOCUS, fellowshipOf, ON_YOUR_OWN, CAST_ATTRIBUTES, ritualsFor, PASSION_IDEAS, FETTER_IDEAS } from './starters.js';
 
 const val = (st, id) => Number(st.dots?.[id]) || 0;
@@ -35,7 +37,7 @@ export function fillPerson(st, role, rng) {
   for (const { key } of personGaps(st)) put(st, key, ideaFor(st, key, role, rng));
 }
 
-const LIKELY = { // choices a type sits well with; anything else is as good
+export const LIKELY = { // choices a type sits well with; anything else is as good
   bruiser: 'Brujah,Gangrel,Homid,Ahroun,Get of Fenris,Verbena,Troll', face: 'Toreador,Ventrue,Homid,Galliard,Fianna,Cult of Ecstasy,Eshu', sneak: 'Nosferatu,Assamite,Lupus,Ragabash,Silent Striders,Hollow Ones,Pooka', scholar: 'Tremere,Homid,Theurge,Uktena,Order of Hermes,Sluagh',
   investigator: 'Malkavian,Homid,Philodox,Glass Walkers,Virtual Adepts,Sluagh', survivor: 'Gangrel,Lupus,Ragabash,Bone Gnawers,Orphan,Redcap', soldier: 'Brujah,Homid,Ahroun,Shadow Lords,Akashayana,Troll', mystic: 'Malkavian,Lupus,Theurge,Stargazers,Dreamspeakers,Selkie',
   artist: 'Toreador,Homid,Galliard,Fianna,Celestial Chorus,Satyr', leader: 'Ventrue,Homid,Philodox,Shadow Lords,Order of Hermes,Autumn Sidhe', healer: 'Toreador,Homid,Theurge,Children of Gaia,Verbena,Boggan', tech: 'Nosferatu,Homid,Ragabash,Glass Walkers,Virtual Adepts,Nocker'
@@ -53,6 +55,13 @@ export function fillWho(st, role, rng) {
 /** Lines that belong to a clan or a kith and change with it, unless the player wrote their own. */
 export function followText(prev, next) {
   const out = {};
+  if (prev && ['mage', 'mortal'].includes(next.splat) && text(prev, 'char_affiliation') !== text(next, 'char_affiliation') && groupNames(prev) && usesGroupNames(prev)) { // the group's words leave with the group
+    const st = { ...next, inputs: { ...next.inputs } };
+    setGroupNames(st, false, groupNames(prev));
+    if (groupNames(next)) setGroupNames(st, true);
+    out[`${next.splat}_names`] = st.inputs[`${next.splat}_names`];
+  }
+  if (next.splat === 'werewolf' && 'werewolf_rank_val' in next.inputs && !text(next, 'rank_val') && text(next, 'char_auspice') && text(prev || { splat: 'werewolf', inputs: {} }, 'char_auspice') !== text(next, 'char_auspice')) out.werewolf_rank_val = '1 (Cliath)'; // everybody starts there (W20 p.112)
   if (next.splat === 'vampire') {
     const now = String(next.inputs.vampire_weakness_box || ''), clan = clanOf(next) || (/caitiff/i.test(text(next, 'char_clan')) ? 'Caitiff' : '');
     const changed = text(prev || { splat: 'vampire', inputs: {} }, 'char_clan') !== text(next, 'char_clan');
@@ -169,8 +178,8 @@ export function fillPractice(st) {
 export function fillBloodPaths(st, { start = true } = {}) {
   const list = readPaths(text(st, 'paths')), had = writePaths(list);
   for (const d of Object.keys(BLOOD_PATHS)) {
-    const r = rowsOn(st, 'adv_0').find(x => x.dots && new RegExp(`^${d}\\s*$`, 'i').test(x.name)), first = list.find(p => p.of === d);
-    if (!r) { for (let i = list.length - 1; i >= 0; i -= 1) if (list[i].of === d && !rowsOn(st, 'adv_0').some(x => x.dots && x.name.startsWith(d))) list.splice(i, 1); continue; }
+    const r = rowsOn(st, 'adv_0').find(x => x.dots && magicOf(x.name) === d && !pathParts(x.name).ability), first = list.find(p => p.of === d);
+    if (!r) { for (let i = list.length - 1; i >= 0; i -= 1) if (list[i].of === d && !rowsOn(st, 'adv_0').some(x => x.dots && magicOf(x.name) === d)) list.splice(i, 1); continue; }
     if (first) first.dots = Math.min(5, r.dots); else if (start) list.push({ name: BLOOD_PATHS[d][0][0], dots: Math.min(5, r.dots), of: d });
   }
   if (writePaths(list) !== had) put(st, 'paths', writePaths(list));
@@ -234,14 +243,13 @@ export function planRituals(st, { add = true, extras = Infinity } = {}) {
 /** Path dots that still have no ritual. */
 export const missingRituals = (st) => Math.max(0, ritualDots(st) - ritualList(st).filter(r => sensible(r.name)).length);
 
-const GHOST = { healer: ['Embody', 'Castigate'], bruiser: ['Outrage', 'Moliate'], soldier: ['Outrage', 'Argos'], sneak: ['Argos', 'Inhabit'], face: ['Keening', 'Embody'], leader: ['Keening', 'Castigate'], investigator: ['Fatalism', 'Argos'], mystic: ['Fatalism', 'Phantasm'], tech: ['Inhabit', 'Outrage'], artist: ['Keening', 'Phantasm'], scholar: ['Fatalism', 'Lifeweb'], survivor: ['Argos', 'Moliate'] };
 export function fillGhost(st, role, rng, groups) {
   const left = (label) => computeCreation(st).traits.find(t => t.label === label)?.left || 0;
   if (groups.includes('Arcanoi')) {
     clearOdd(st, 'adv_1');
     for (let i = 0; left('Arcanoi') > 0 && i < 20; i += 1) {
       const mine = rowsOn(st, 'adv_1'), room = mine.filter(r => r.dots < 3).sort((a, b) => b.dots - a.dots);
-      const next = (GHOST[role] || GHOST.survivor).find(n => !rowFor(st, 'adv_1', n));
+      const next = (GHOSTS[role] || GHOSTS.survivor).find(n => !rowFor(st, 'adv_1', n));
       if (mine.length < 2 && next) setRow(st, 'adv_1', next, 1); else if (room.length) st.dots[room[0].id] += 1; else break;
     }
   }
