@@ -26,6 +26,10 @@ export function cleanRolls(raw, splat) {
   }).filter(Boolean);
 }
 
+/** Cards the player starred: "Do|Sneak". */
+export const MAX_PINS = 40;
+export const cleanPins = (raw) => (Array.isArray(raw) ? [...new Set(raw.filter(p => typeof p === 'string' && /^(Fight|Notice|Talk|Do|Powers)\|.{1,120}$/.test(p)))].slice(0, MAX_PINS) : []);
+
 /** Looks the traits up on the sheet. `find(trait)` returns { val, ... } or null. */
 export function resolveRollSpec(roll, find) {
   const found = roll.traits.map(find);
@@ -47,7 +51,8 @@ export function drawSavedRolls() {
     host.hidden = !rolls.length && editable;
     const list = host.querySelector('.saved-rolls-list');
     if (!rolls.length) {
-      list.replaceChildren(Object.assign(document.createElement('p'), { className: 'saved-rolls-empty', textContent: 'No saved rolls yet. Set one up in the roller, then press Save roll.' }));
+      if (!editable && api.pinned?.()) { list.replaceChildren(); return; }
+      list.replaceChildren(Object.assign(document.createElement('p'), { className: 'saved-rolls-empty', textContent: 'Nothing here yet. Press the star on any card, or set up a roll and press Save roll.' }));
       return;
     }
     list.replaceChildren(...rolls.map((r, i) => {

@@ -1,6 +1,7 @@
 // Passive character-creation counter: works out how many starting dots are used, where a
 // sheet is above the starting numbers, and an estimate of Freebie Points spent.
 // Pure: takes a captured sheet state, returns numbers. Never blocks anything.
+import { missingIdentity, bloodOf } from './identity.js';
 import { CREATION_LIMITS, POOL_BASES, XP_ESTIMATE } from './rules.js';
 import { rulesKey, unifyFaith, humanType } from './human.js';
 import { startingPools } from './tools.js';
@@ -299,7 +300,7 @@ export function computeCreation(rawState) {
   ];
   if (xp && xp.beyond) steps.push({ key: 'xp', label: 'XP', state: 'xp', hint: `About ${xp.total} XP beyond creation` });
 
-  return { splat: sp, attributes, abilities, traits, pools, freebies, xp, steps };
+  return { splat: sp, identity: missingIdentity(state), noBlood: sp === 'vampire' && !bloodOf(state), attributes, abilities, traits, pools, freebies, xp, steps };
 }
 
 /**
@@ -307,8 +308,11 @@ export function computeCreation(rawState) {
  * `parts` says how many dots each group still needs, so a player never has to work it out:
  * [{ name, note, state: 'left' | 'done' | 'over' }]. `target` and `group` are where to go.
  */
-export function nextStep(c) {
+export function nextStep(c, { later = false } = {}) {
   if (!c || (c.xp && c.xp.beyond)) return null;
+  const list = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0].replace(/^T(?=ype of)/, 't'));
+  const who = () => ({ target: 'identity', parts: [], lead: `Next: choose your ${list(c.identity)}.`, tail: 'Your starting pools follow from it.', text: `Next: choose your ${list(c.identity)}. Your starting pools follow from it.` });
+  if (c.identity?.length && !later) return who();
   const say = (lead, parts, tail = '') => [`${lead}${parts.length ? ' ' : ''}${parts.map(p => `${p.name}: ${p.note}`).join(', ')}${parts.length ? '.' : ''}`, tail].filter(Boolean).join(' ');
   for (const [b, name, tip] of [[c.attributes, 'Attributes', 'First dots are free.'], [c.abilities, 'Abilities', 'None above 3 for now.']]) {
     const [hi, mid, lo] = b.priorities;
@@ -319,6 +323,7 @@ export function nextStep(c) {
       return { target: name, group: b.groups.find(g => g.left > 0).name, lead: `${name}:`, parts, tail, text: say(`${name}:`, parts, tail) };
     }
   }
+  if (c.identity?.length) return who(); // put off, but powers and Freebies depend on it
   const open = c.traits.filter(x => x.left > 0);
   if (open.length) {
     const parts = open.map(t => ({ name: t.label, note: `${t.left} more`, state: 'left' }));
@@ -326,6 +331,7 @@ export function nextStep(c) {
       : (open.some(t => t.label === 'Fetters') ? 'Start a row with “Fetter” to count it as a Fetter.' : '');
     return { target: open[0].label, lead: 'Next:', parts, tail, text: say('Next:', parts, tail) };
   }
+  if (c.noBlood) return { target: 'blood', parts: [], text: 'Next: roll one die for your starting Blood.' };
   const f = c.freebies;
   if (f.used < f.budget) return { target: 'freebies', parts: [], text: `Last step: spend ${f.left} Freebie ${f.left === 1 ? 'Point' : 'Points'} on anything you like.` };
   return null;
@@ -341,6 +347,7 @@ export function nextStepText(c) {
     if (b.left > 0) return `Next: ${what}. ${plural(b.left, 'dot', 'dots')} left to place.`;
     return '';
   };
+  if (c.identity?.length) return `Next: choose your ${c.identity.join(', ')}.`;
   const attr = block(c.attributes, 'Attributes', 'Physical, Social and Mental');
   if (attr) return attr;
   const abil = block(c.abilities, 'Abilities', 'Talents, Skills and Knowledges');

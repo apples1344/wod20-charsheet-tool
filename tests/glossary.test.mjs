@@ -81,14 +81,14 @@ test('every heading term matches something on its sheet', () => {
 });
 
 test('next step follows the usual order and goes quiet when done', () => {
-  const blank = computeCreation({ splat: 'mortal', dots: {}, inputs: {} });
+  const blank = computeCreation({ splat: 'mortal', dots: {}, inputs: { mortal_char_type: 'Ordinary' } });
   assert.match(nextStepText(blank), /^Next: Attributes\. Split 6 \/ 4 \/ 3 dots/);
 
   const abilities = { 0: [], 1: [], 2: [] };
   for (const m of html.matchAll(/data-id="(vampire_abi_([012])_([^"]+))"/g)) abilities[m[2]].push({ id: m[1], name: m[3] });
   const virtueIds = [...html.matchAll(/data-id="(vampire_adv_2_[a-z][^"]*)"/g)].map(m => m[1]).filter(id => !/_\d+_dots$/.test(id));
   const qs = buildQuickStart({ splat: 'vampire', roleKey: 'face', style: 'rounded', abilities, virtueIds });
-  const afterQuick = computeCreation({ splat: 'vampire', dots: qs.dots, inputs: {} });
+  const afterQuick = computeCreation({ splat: 'vampire', dots: qs.dots, inputs: { vampire_char_clan: 'Brujah', vampire_char_gen: '13th' } });
   // Attributes and Abilities are placed by Quick Start, so Advantages come next
   assert.match(nextStepText(afterQuick), /^Next: Advantages\. .*Disciplines 3.*Backgrounds 5/);
 

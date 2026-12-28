@@ -3,7 +3,9 @@
  * Prices come from XP_ESTIMATE in rules.js, so the Guide, the estimate and the shop always agree.
  */
 import { CREATION_LIMITS, POOL_BASES, XP_ESTIMATE } from './rules.js';
-import { rulesKey } from './human.js';
+import { rulesKey, humanType, psychicCap } from './human.js';
+import { computeCreation } from './creation.js';
+import { follow } from './identity.js';
 
 const MAX_BY_GENERATION = { 7: 6, 6: 7, 5: 8, 4: 9, 3: 10 };
 
@@ -64,4 +66,47 @@ export function purchases(state, traits) {
     out.push({ id, name, from: val, to: val + 1, prices });
   });
   return out;
+}
+
+/* ---------- Freebie Points ---------- */
+
+const ORDER = ['Willpower', 'Humanity', 'Humanity / Path', 'Rage', 'Gnosis', 'Arete', 'Glamour', 'Disciplines', 'Numina', 'True Faith', 'Spheres', 'Arts', 'Realms', 'Arcanoi', 'Backgrounds', 'Virtues', 'Passions', 'Fetters', 'Abilities', 'Attributes'];
+
+/**
+ * Every dot the Freebie Points that are left can buy: [{ group, id, name, from, to, cost }].
+ * The price is what the site's own counter says after adding the dot, so the two always agree.
+ */
+export function freebieOffers(state, traits) {
+  const sp = state.splat, key = rulesKey(state), limits = CREATION_LIMITS[key];
+  const now = computeCreation(state);
+  if (!limits || !now) return { left: 0, offers: [] };
+  const left = now.freebies.left;
+  const val = (id) => Number(state.dots?.[id]) || 0;
+  const psychic = humanType(state)?.key === 'Psychic';
+  const offers = [];
+  for (const t of traits) {
+    let group, max = 5;
+    const pool = (POOL_BASES[key] || []).find(p => p.id === t.id);
+    if (pool) { group = pool.label; max = 10; }
+    else if (t.id.startsWith(`${sp}_attr_`)) group = 'Attributes';
+    else if (/_(custom_)?abi_/.test(t.id)) group = 'Abilities';
+    else {
+      const g = limits.traits.find(x => (x.ids || []).includes(t.id) || ((x.prefixes || []).some(p => t.id.startsWith(p)) && (!x.rowName || x.rowName(t.name))));
+      if (!g || g.label === 'Gifts') continue; // a Gift is added whole, by name
+      group = g.label;
+      if (g.freebieMax) max = g.freebieMax;
+      if (group === 'Arete') max = 3;
+      if (group === 'Spheres') max = Math.min(5, val('mage_arete_dots'));
+      if (group === 'Numina' && psychic) max = Math.min(5, psychicCap(val('mortal_wp_dots')));
+    }
+    const from = val(t.id);
+    if (from >= max) continue;
+    const after = { ...state, dots: { ...state.dots, [t.id]: from + 1 } };
+    Object.assign(after.dots, follow(state, after));
+    const cost = computeCreation(after).freebies.used - now.freebies.used;
+    if (cost > 0 && cost <= left) offers.push({ group, id: t.id, name: t.name, from, to: from + 1, cost });
+  }
+  const at = (g) => { const i = ORDER.indexOf(g); return i < 0 ? 99 : i; };
+  offers.sort((a, b) => at(a.group) - at(b.group));
+  return { left, offers };
 }

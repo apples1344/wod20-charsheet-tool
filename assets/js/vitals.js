@@ -37,7 +37,10 @@ export function drawVitals() {
       el('span', { className: 'vital-name', textContent: p.label }),
       step(`Take 1 from ${p.label}`, '\u2212', p.now <= 0, () => { api.setPool(p.key, p.now - 1); drawVitals(); }),
       el('b', { textContent: p.now }),
-      step(`Add 1 to ${p.label}`, '+', p.now >= p.max, () => { api.setPool(p.key, p.now + 1); drawVitals(); })))
+      step(`Add 1 to ${p.label}`, '+', p.now >= p.max, () => { api.setPool(p.key, p.now + 1); drawVitals(); }))),
+    ...(tracks.length && api.canTakeDamage() ? [el('div', { className: 'vital-acts' },
+      el('button', { type: 'button', className: 'btn', id: 'gotHitBtn', textContent: 'I got hit', onclick: () => api.damage(false) }),
+      ...(hurt ? [el('button', { type: 'button', className: 'btn', id: 'healBtn', textContent: 'Heal', onclick: () => api.damage(true) })] : []))] : [])
   );
   if (focus >= 0) host.querySelectorAll('button')[focus]?.focus({ preventScroll: true });
 }

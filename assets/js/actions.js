@@ -3,10 +3,12 @@
  * leads to next. Every offer is a button the player presses; nothing changes by itself.
  */
 import {
-  attackKind, guessAbility, parseDamage, damagePool, MOONS, rageDifficulty, rageAtMoonrise, castingParadox, backlash, nightmare
+  resolveAttack, NO_ROLL, parseDamage, damagePool, MOONS, rageDifficulty, rageAtMoonrise, castingParadox, backlash, nightmare
 } from './combat.js';
 import { nextHealing, healthIds, formSteps, sidewaysResult } from './tools.js';
 import { WEREWOLF_FORMS } from './rules.js';
+import { castingReach, rankNumber, rankCalm } from './situation.js';
+import { openAttackChoice, ATTRS } from './attack-choice.js';
 import { openCards } from './power-cards.js';
 
 const MOON_KEY = 'wod_sheet_moon_v1';
@@ -67,16 +69,19 @@ function offer(...list) {
 }
 
 /** Called after every roll. `after` comes from whatever set the roll up. */
-export function afterRoll(result, { after, usesNightmare }) {
+export function afterRoll(result, { after, usesNightmare, retry }) {
   offer();
-  const next = after?.(result);
+  let next = [after?.(result)].flat().filter(Boolean);
+  if (!next.length && retry && result.netSuccesses < 1 && !result.isBotch) {
+    next = [{ text: `Trying again is usually 1 harder${api.splat() === 'werewolf' ? ' (rule from V20)' : ''}.`, label: `Set up at ${retry.difficulty}`, run: retry.run }];
+  }
   if (usesNightmare) {
     const rating = amount('nightmare');
     const n = nightmare(result, rating);
     if (n.dice) result.dice.slice(0, n.dice).forEach(d => { d.nightmare = true; });
     if (n.gain) {
       const why = [n.tens ? `${plural(n.tens, 'Nightmare die', 'Nightmare dice')} rolled 10` : '', result.isBotch ? 'the roll botched' : ''].filter(Boolean).join(' and ');
-      offer(next, { text: `${why[0].toUpperCase()}${why.slice(1)}.`, label: `Add ${n.gain} Nightmare`, run: () => {
+      offer(...next, { text: `${why[0].toUpperCase()}${why.slice(1)}.`, label: `Add ${n.gain} Nightmare`, run: () => {
         const now = Math.min(10, rating + n.gain);
         setAmount('nightmare', now);
         api.toast(now === 10 ? 'Nightmare is full: clear it and mark an Imbalance on Willpower (C20 p.275).' : `Nightmare is now ${now}.`);
@@ -84,74 +89,155 @@ export function afterRoll(result, { after, usesNightmare }) {
       return;
     }
   }
-  offer(next);
+  offer(...next);
 }
 
 /* ---------- Attack ---------- */
 
-function readWeapon(row) {
-  const [name, diff, damage, range] = [...row.querySelectorAll('input[type="text"]')].map(i => i.value.trim());
-  const abilities = api.traits().filter(t => /_(custom_)?abi_/.test(t.id));
-  return { name, diff, damage, ability: guessAbility({ name, range }, abilities), ...attackKind({ name, range }, api.splat(), abilities) };
-}
+const choiceField = (row) => row.querySelector('.combat-roll');
 
-/** The named weapons on the sheet, as rolls for the Fight tab. */
+function readWeapon(row) {
+  const cells = [...row.querySelectorAll('input[type="text"]:not(.combat-roll)')].map(i => i.value.trim());
+  const [name, diff, damage, range, rate, clip] = cells;
+  const abilities = api.traits().filter(t => /_(custom_)?abi_/.test(t.id));
+  return { name, diff, damage, ...resolveAttack({ name, range, rate, clip }, choiceField(row)?.value || '', api.splat(), abilities) };
+}
+const attrName = (k) => ATTRS[k];
+
+/** The named attacks on the sheet, as rolls for the Fight tab. */
 export const weaponRolls = (root) => [...(root?.querySelectorAll('[id$="_combat_tbody"] > tr') || [])].map(row => {
   const w = readWeapon(row);
-  return w.name ? { name: w.name, kind: w.kind, ability: w.ability, dice: api.attribute('dex') + (w.ability?.val || 0), damage: w.damage, run: () => attack(row) } : null;
+  return w.name ? {
+    ...w, traits: w.ability ? `${attrName(w.attr)} + ${w.ability.name}` : '', dice: api.attribute(w.attr) + (w.ability?.val || 0),
+    idle: w.kind === 'none' && !parseDamage(w.damage),
+    run: () => (w.kind === 'unknown' ? choose(row, true) : attack(row)), change: () => choose(row)
+  } : null;
 }).filter(Boolean);
 
+/** Asks the player what an attack rolls. After choosing from an attack that had no roll yet, that roll is set up. */
+function choose(row, thenRoll = false) {
+  const w = readWeapon(row);
+  const guess = resolveAttack({ name: w.name, ...rowDetails(row) }, '', api.splat(), api.traits().filter(t => /_(custom_)?abi_/.test(t.id)));
+  openAttackChoice({
+    name: w.name, now: w, guess, mage: api.splat() === 'mage', traits: api.traits(), value: choiceField(row).value,
+    save: (value) => {
+      const f = choiceField(row);
+      f.value = value;
+      f.dispatchEvent(new Event('input', { bubbles: true }));
+      api.redrawAttacks();
+      if (thenRoll && value && value !== NO_ROLL) attack(row);
+    }
+  });
+}
+function rowDetails(row) {
+  const [, , , range, rate, clip] = [...row.querySelectorAll('input[type="text"]:not(.combat-roll)')].map(i => i.value.trim());
+  return { range, rate, clip };
+}
+
+function damageOf(name, text) {
+  const dmg = parseDamage(text);
+  const kind = dmg ? TYPE[dmg.type] : '';
+  const potence = () => (api.splat() === 'vampire' ? api.traits().find(t => /^potence/i.test(t.name))?.val || 0 : 0);
+  return {
+    dmg,
+    damageDice: (successes) => damagePool(dmg, { strength: api.attribute('str'), potence: potence(), successes }),
+    damageRoll: {
+      noBotch: true,
+      why: 'Damage is always difficulty 6.',
+      after: (d) => ({ text: d.netSuccesses > 0 ? `${plural(d.netSuccesses, 'level')} of ${kind ? `${kind} ` : ''}damage. Now the target soaks.` : 'No damage gets through.' })
+    }
+  };
+}
+
+/** What follows an attack roll: a miss, or the damage roll. Also used by the ready-made moves in Play. */
+export const hit = (name, dmgText) => (r) => {
+  if (r.netSuccesses < 1) return { text: r.isBotch ? 'A botch: something goes wrong.' : 'A miss.' };
+  const { dmg, damageDice, damageRoll } = damageOf(name, dmgText);
+  if (!dmg) return { text: 'A hit. Write a damage number on the weapon to roll it here.' };
+  const pool = damageDice(r.netSuccesses);
+  return {
+    text: `A hit with ${plural(r.netSuccesses, 'success', 'successes')}.`,
+    label: `Roll damage: ${plural(pool, 'die', 'dice')}`,
+    run: () => api.rollPool(pool, 6, `Damage: ${name}`, damageRoll)
+  };
+};
+
 function attack(row) {
-  const { name, diff, damage: dmgText, ability, kind: how, sphere } = readWeapon(row);
+  const { name, diff, damage: dmgText, attr, ability, kind: how, sphere, chosen } = readWeapon(row);
+  if (how === 'unknown') { choose(row, true); return; }
   if (how === 'magick') { api.openCasting(sphere); return; }
   if (how === 'power') { api.setUpPool(0, null, name, { hint: 'Tap the traits your book names for this, then pick a difficulty.' }); return; }
-  const sp = api.splat();
-  const dmg = parseDamage(dmgText);
-  const kind = dmg ? TYPE[dmg.type] : '';
+  const { dmg, damageDice, damageRoll } = damageOf(name, dmgText);
+  if (how === 'none') {
+    if (dmg) api.setUpPool(damageDice(1), 6, `Damage: ${name}`, damageRoll);
+    else api.toast(`${name} has no attack roll.`);
+    return;
+  }
   // the difficulty is the one written on the weapon; with none written, the roller asks
   api.setUp({
     name: `Attack: ${name}`,
-    traits: [{ id: `${sp}_attr_dex`, name: 'Dexterity' }, ...(ability ? [{ id: ability.id, name: ability.name }] : [])],
+    traits: [{ id: `${api.splat()}_attr_${attr}`, name: attrName(attr) }, { id: ability.id, name: ability.name }],
     mod: 0, difficulty: parseInt(diff, 10) || null, specialty: false, wounds: true
   }, {
     title: `Attack with ${name}`,
-    after: (r) => {
-      if (r.netSuccesses < 1) return { text: r.isBotch ? 'A botch: something goes wrong.' : 'A miss.' };
-      if (!dmg) return { text: 'A hit. Write a damage number on the weapon to roll it here.' };
-      const strength = api.attribute('str');
-      const potence = sp === 'vampire' ? api.traits().find(t => /^potence/i.test(t.name))?.val || 0 : 0;
-      const pool = damagePool(dmg, { strength, potence, successes: r.netSuccesses });
-      return {
-        text: `A hit with ${plural(r.netSuccesses, 'success', 'successes')}.`,
-        label: `Roll damage: ${plural(pool, 'die', 'dice')}`,
-        run: () => api.rollPool(pool, 6, `Damage: ${name}`, {
-          noBotch: true,
-          why: 'Damage is always difficulty 6.',
-          after: (d) => ({ text: d.netSuccesses > 0 ? `${plural(d.netSuccesses, 'level')} of ${kind ? `${kind} ` : ''}damage. Now the target soaks.` : 'No damage gets through.' })
-        })
-      };
-    }
+    hint: chosen ? '' : `${attrName(attr)} + ${ability.name} is only a suggestion from the name. Press Change on the attack if it is wrong.`,
+    after: hit(name, dmgText)
   });
 }
 
-/** Puts an Attack button on every weapon that has a name. */
+/** Under each named attack: a button to use it, and what it rolls with a way to change that. */
 export function drawAttackButtons(root) {
+  let open = 0, guessed = 0;
   root?.querySelectorAll('[id$="_combat_tbody"] > tr').forEach(row => {
     const cell = row.querySelector('.td-action');
     const named = Boolean(row.querySelector('input')?.value.trim());
-    let b = cell?.querySelector('.attack-btn');
-    if (!named) { b?.remove(); return; }
+    let box = cell?.querySelector('.attack-acts');
+    if (!named) { box?.remove(); if (choiceField(row)?.value) choiceField(row).value = ''; return; }
     if (!cell) return;
-    if (!b) {
-      b = chip('Attack', () => attack(row));
-      b.classList.add('attack-btn');
-      cell.prepend(b);
+    if (!box) {
+      box = el('div', { className: 'attack-acts' }, chip('Attack', () => attack(row)), el('button', { type: 'button', className: 'attack-with', onclick: () => choose(row) }));
+      box.firstChild.classList.add('attack-btn');
+      cell.prepend(box);
     }
-    const [text, title] = { magick: ['Cast', 'Opens the casting helper'], power: ['Use', 'Opens the roller, so you can pick its traits'], weapon: ['Attack', 'Roll to hit, then damage'] }[readWeapon(row).kind];
-    if (b.textContent !== text) b.textContent = text;
-    b.title = title;
+    const w = readWeapon(row);
+    const [go, change] = box.children;
+    const [text, title] = {
+      magick: ['Cast', 'Opens the casting helper'], power: ['Use', 'Opens the roller, so you can pick its traits'], weapon: ['Attack', 'Roll to hit, then damage'],
+      none: ['Damage', 'Sets up the damage roll'], unknown: ['Choose roll', 'The sheet does not know what this rolls']
+    }[w.kind];
+    if (go.textContent !== text) go.textContent = text;
+    go.title = title;
+    go.hidden = w.kind === 'none' && !parseDamage(w.damage);
+    go.classList.toggle('needs-choice', w.kind === 'unknown');
+    const rolls = { magick: 'Arete', power: 'Pick each time', weapon: `${attrName(w.attr).slice(0, 3)} + ${w.ability?.name}`, none: 'No attack roll', unknown: '' }[w.kind];
+    const label = rolls && !w.chosen ? `${rolls}?` : rolls;
+    if (change.textContent !== label) change.textContent = label;
+    change.hidden = w.kind === 'unknown';
+    change.title = w.chosen ? 'You chose this. Press to change it.' : 'Suggested from the name. Press to check or change it.';
+    change.setAttribute('aria-label', `${w.name}: ${rolls}. ${change.title}`);
+    if (w.kind === 'unknown') open += 1; else if (!w.chosen) guessed += 1;
   });
+  drawAttackNote(root, open, guessed);
 }
+
+const attackNote = (open, guessed) => [
+  open ? `${plural(open, 'attack')} ${open === 1 ? 'needs' : 'need'} you to choose what to roll.` : '',
+  guessed ? `${open ? 'The others are only suggestions' : 'These rolls are only suggestions'} from the names. You decide: change any that are wrong.` : ''
+].filter(Boolean).join(' ');
+
+function drawAttackNote(root, open, guessed) {
+  const wrap = root?.querySelector('[id$="_combat_tbody"]')?.closest('.combat-table-wrap');
+  if (!wrap) return;
+  let p = wrap.parentElement.querySelector('.combat-note');
+  if (!p) { p = el('p', { className: 'combat-note no-print' }); wrap.before(p); }
+  const text = attackNote(open, guessed);
+  if (p.textContent !== text) p.textContent = text;
+  p.hidden = !text;
+  p.classList.toggle('needs-choice', open > 0);
+}
+
+/** The same sentence for the Fight tab. */
+export const weaponsNote = (list) => attackNote(list.filter(w => w.kind === 'unknown').length, list.filter(w => w.kind !== 'unknown' && !w.chosen).length);
 
 /* ---------- buttons on the pools ---------- */
 
@@ -168,23 +254,62 @@ function healWithBlood() {
 function frenzyRoll() {
   const t = api.traits().find(x => /^vampire_adv_2_self-control/.test(x.id));
   if (!t) return;
-  const blood = amount('blood');
-  api.setUpPool(Math.min(t.val, blood), null, 'Resist frenzy', {
+  const cap = Math.min(amount('blood'), humanity());
+  api.setUpPool(Math.min(t.val, cap), null, 'Resist frenzy', {
     parts: [[t.name, t.val]],
-    why: blood < t.val ? 'You never roll more dice than you have Blood.' : '',
-    after: (r) => ({ text: r.netSuccesses > 0 ? `You hold on for now. Five successes in all end it; you have ${r.netSuccesses}.` : 'The Beast takes over (V20 p.298).' })
+    hint: 'About 3 for the smell of blood, 4 for taunts or danger, 6 when pushed or tasting blood, 7 for a loved one in danger, 8 for public humiliation (V20 p.298).',
+    why: cap < t.val ? 'You never roll more dice than your Blood or your Humanity.' : '',
+    after: (r) => ({ text: r.netSuccesses > 0 ? `You hold on for ${plural(r.netSuccesses, 'turn')}. Five successes in all end it: count them as a long task.` : 'The Beast takes over (V20 p.298).' })
+  });
+}
+const humanity = () => api.traits().find(x => x.id === 'vampire_path_dots')?.val || 0;
+
+function fearRoll() {
+  const t = api.traits().find(x => /^vampire_adv_2_courage/.test(x.id));
+  if (!t) return;
+  api.setUpPool(Math.min(t.val, humanity()), null, 'Resist fear', {
+    parts: [[t.name, t.val]],
+    hint: 'About 3 for a lit cigarette, 5 for a torch, 6 for a bonfire, 7 when burned or in weak sunlight, 8 in direct sunlight, 9 in a burning building (V20 p.299).',
+    why: humanity() < t.val ? 'You never roll more dice than your Humanity.' : '',
+    after: (r) => ({ text: r.netSuccesses > 0 ? `You stand your ground for ${plural(r.netSuccesses, 'turn')}. Five successes in all end it: count them as a long task.` : 'You flee in blind panic (V20 p.299).' })
+  });
+}
+
+function wakeRoll() {
+  const per = api.traits().find(x => x.id === 'vampire_attr_per')?.val || 0;
+  const auspex = api.traits().find(x => /^auspex/i.test(x.name))?.val || 0;
+  api.setUpPool(per + auspex, 8, 'Notice something by day', {
+    parts: [['Perception', per], ...(auspex ? [['Auspex', auspex]] : [])], hint: 'Difficulty 8 (V20 p.262). If you notice, roll Humanity to wake.',
+    after: (r) => (r.netSuccesses < 1 ? { text: 'You sleep on.' } : { text: 'Something is wrong. Now wake up.', label: 'Set up Humanity', run: () => api.setUpPool(humanity(), 8, 'Wake by day', {
+      parts: [['Humanity', humanity()]], hint: 'Difficulty 8.',
+      after: (x) => ({ text: x.netSuccesses < 1 ? 'You slip back into sleep.' : `${x.netSuccesses >= 5 ? 'Awake for the scene' : `Awake for ${plural(x.netSuccesses, 'turn')}`}. By day you never roll more dice than your Humanity.` })
+    }) })
+  });
+}
+
+/** Changeling: Banality pushes in (C20 p.269). */
+function banalityRoll() {
+  const add = (n) => { const now = api.getPool('changeling_banality_sq'); api.setPool('changeling_banality_sq', Math.min(10, now + n), false, 'Banality'); api.toast(now + n > 10 ? 'More than 10 points: your Banality rating goes up by 1 (C20 p.174).' : `Banality is now ${now + n}.`); };
+  api.setUp({ name: 'Banality trigger', traits: [{ id: 'changeling_glamour_dots', name: 'Glamour' }], mod: 0, difficulty: 8, specialty: false, wounds: false }, {
+    title: 'Banality trigger', hint: 'Difficulty 8 (C20 p.269). For breaking an oath, touching cold iron, your Antithesis and the like.',
+    after: (r) => {
+      if (r.netSuccesses > 0) return { text: 'You shrug it off.' };
+      const n = r.isBotch ? Math.max(1, r.dice.filter(d => d.val === 1).length) : 1;
+      return { text: r.isBotch ? 'A botch: one for each 1.' : 'It gets in.', label: `Add ${n} Banality`, run: () => add(n) };
+    }
   });
 }
 
 function rageRoll() {
   const st = api.capture();
   const rage = api.traits().find(x => x.id === 'werewolf_rage_dots')?.val || 0;
-  const diff = rageDifficulty(moon, st.inputs.werewolf_char_auspice, st.werewolfForm);
+  const calm = rankCalm(rankNumber(st.inputs.werewolf_rank_val));
+  const diff = Math.min(10, rageDifficulty(moon, st.inputs.werewolf_char_auspice, st.werewolfForm) + calm.harder);
   api.setUpPool(Math.max(rage, amount('rage')), diff, 'Rage', {
     hint: `Difficulty ${diff} for tonight's moon. Change it if your Storyteller says so.`,
-    why: `${MOONS[moon].label}${diff < MOONS[moon].difficulty ? ', one easier under your own moon or in Crinos' : ''}.`,
-    after: (r) => (r.netSuccesses >= 4
-      ? { text: r.netSuccesses >= 6 ? 'Six or more: a berserk frenzy (W20 p.261).' : 'Four or more: you frenzy.', ...(r.netSuccesses < 6 ? { label: 'Spend 1 Willpower to stay in control', run: () => spend('wp') } : {}) }
+    why: `${MOONS[moon].label}${diff < MOONS[moon].difficulty ? ', one easier under your own moon or in Crinos' : ''}${calm.harder ? `, ${calm.harder} harder to frenzy at your Rank` : ''}.`,
+    after: (r) => (r.netSuccesses >= calm.needs
+      ? { text: r.netSuccesses >= 6 ? 'Six or more: a berserk frenzy (W20 p.261).' : `${{ 4: 'Four', 5: 'Five' }[calm.needs]} or more: you frenzy.`, ...(r.netSuccesses < 6 ? { label: 'Spend 1 Willpower to stay in control', run: () => spend('wp') } : {}) }
       : { text: 'You keep your head.' })
   });
 }
@@ -203,7 +328,12 @@ function backlashRoll() {
 }
 
 /** What the casting helper offers once the dice are down. */
-export const afterCasting = (kind, sphere) => (r) => {
+export const afterCasting = (kind, sphere, quint = 0) => (r) => [
+  r.netSuccesses > 0 ? { text: castingReach(r.netSuccesses) } : null,
+  quint > 0 ? { text: 'Paid for it yet?', label: `Spend ${quint} Quintessence`, run: () => spend('quint', quint) } : null,
+  paradoxOffer(kind, sphere, r)
+];
+const paradoxOffer = (kind, sphere, r) => {
   const n = castingParadox({ kind, sphere }, r);
   return n ? { text: r.isBotch ? 'A botched casting.' : 'Vulgar magick draws Paradox.', label: `Take ${n} Paradox`, run: () => setAmount('para', Math.min(20, amount('para') + n)) } : null;
 };
@@ -246,10 +376,30 @@ export function ownRolls() {
   if (sp === 'werewolf') {
     return { heading: 'Garou', list: [
       { name: 'Change form', text: 'Stamina + Primal-Urge', run: shiftRoll },
-      { name: 'Step sideways', text: 'Gnosis against the Gauntlet', run: sidewaysRoll }] };
+      { name: 'Step sideways', text: 'Gnosis against the Gauntlet', run: sidewaysRoll },
+      { name: 'Meditate for Gnosis', text: 'Wits + Enigmas', run: () => api.setUp({ name: 'Meditate for Gnosis', traits: [{ id: 'werewolf_attr_wit', name: 'Wits' }, { id: 'werewolf_abi_2_enigmas', name: 'Enigmas' }], mod: 0, difficulty: 8, specialty: false, wounds: true }, {
+        title: 'Meditate for Gnosis', hint: 'An hour in one place, once a day. Difficulty 8, 1 harder for each extra day in the same week (W20 p.146).',
+        after: (r) => (r.netSuccesses > 0 ? { text: 'One Gnosis for the hour.', label: 'Regain 1 Gnosis', run: () => setAmount('gnosis', Math.min(10, amount('gnosis') + 1)) } : { text: 'Nothing comes today.' })
+      }) }] };
+  }
+  if (sp === 'vampire') {
+    const hunt = (name, attr, abi) => {
+      const t = [`vampire_attr_${attr}`, abi].map(id => api.traits().find(x => x.id === id)).filter(Boolean);
+      return { name, text: t.map(x => x.name).join(' + '), run: () => api.setUp({ name, traits: t.map(x => ({ id: x.id, name: x.name })), mod: 0, difficulty: null, specialty: false, wounds: true }, {
+        title: name, hint: 'One roll per hour of hunting. The difficulty is the area: 4 in a slum, 5 in a poorer area, 6 downtown, 7 in a suburb, 8 where it is well patrolled (V20 p.259-260). Fame and Domain make it easier; Herd adds dice.',
+        after: (x) => (x.isBotch ? { text: 'A botch: the hunt goes wrong.' } : (x.netSuccesses < 1 ? { text: 'An hour with nothing to show for it.' } : { text: 'You catch someone. Add the Blood you drink with + on Blood.' }))
+      }) };
+    };
+    return { heading: 'Kindred', list: [{ name: 'Wake by day', text: 'Perception, then Humanity', run: wakeRoll }, hunt('Hunt the streets', 'wit', 'vampire_abi_0_streetwise'), hunt('Hunt by seduction', 'app', 'vampire_abi_0_subterfuge'), hunt('Hunt by chase', 'sta', 'vampire_abi_0_athletics')] };
   }
   if (sp === 'mage') return { heading: 'Magick', list: [{ name: 'Cast an effect', text: 'Arete. Opens the casting helper', run: () => api.openCasting() }] };
-  if (sp === 'changeling') return { heading: 'Arts', list: dots(/^changeling_adv_1_/) ? [{ name: 'Cast a cantrip', text: 'Art + Realm. Opens the cantrip helper', run: () => api.openHelper('cantripCasting') }] : [] };
+  if (sp === 'changeling') return { heading: 'Arts', list: [
+    ...(dots(/^changeling_adv_1_/) ? [{ name: 'Cast a cantrip', text: 'Art + Realm. Opens the cantrip helper', run: () => api.openHelper('cantripCasting') }] : []),
+    { name: 'Banality trigger', text: 'Glamour, difficulty 8', run: banalityRoll },
+    { name: 'Understand a Dreamer', text: 'Perception + Kenning', run: () => api.setUp({ name: 'Understand a Dreamer', traits: [{ id: 'changeling_attr_per', name: 'Perception' }, { id: 'changeling_abi_0_kenning', name: 'Kenning' }], mod: 0, difficulty: 8, specialty: false, wounds: true }, {
+      title: 'Understand a Dreamer', hint: 'The first step of Reverie. Difficulty 8 (C20 p.261).',
+      after: (r) => ({ text: r.netSuccesses < 1 ? 'You do not see what drives them yet.' : `Spend ${['a month', 'two weeks', 'a week', 'a day', 'a few hours'][Math.min(5, r.netSuccesses) - 1]} with them to learn what inspires them.` })
+    }) }] };
   if (sp === 'mortal') {
     return { heading: 'Your powers', list: [
       ...(dots(/^mortal_adv_0_/) ? [{ name: 'Use a Path or psychic power', text: 'Opens Numina tools', run: () => api.openHelper('numinaHelper') }] : []),
@@ -263,7 +413,7 @@ function chipsFor(sp) {
     return [['vampire_blood_sq1', [
       chip('Wake: 1 Blood', () => spend('blood'), 'Each night costs 1 Blood'),
       Object.assign(chip('Heal: 1 Blood', healWithBlood, 'Heals your lowest bashing or lethal wound'), { id: 'bloodHealBtn' }),
-      chip('Resist frenzy', frenzyRoll)]]];
+      chip('Resist frenzy', frenzyRoll), chip('Resist fear', fearRoll, 'Fire and sunlight')]]];
   }
   if (sp === 'werewolf') {
     const pick = el('select', { className: 'moon-pick' }, ...Object.entries(MOONS).map(([k, m]) => el('option', { value: k, textContent: m.label, selected: k === moon })));
@@ -287,7 +437,7 @@ function chipsFor(sp) {
     return [['mage_arete_dots', [chip('Cast', () => api.openCasting(), 'Set up a casting roll'), chip('My rotes', () => openCards('rotes', 'Rotes'))]],
       ['mage_para_sq1', [chip('Backlash roll', backlashRoll)]]];
   }
-  if (sp === 'changeling') return [['changeling_glamour_sq', [chip('Cast a cantrip', () => api.openHelper('cantripCasting'), 'Works out the dice, difficulty and Glamour')]]];
+  if (sp === 'changeling') return [['changeling_glamour_sq', [chip('Cast a cantrip', () => api.openHelper('cantripCasting'), 'Works out the dice, difficulty and Glamour')]], ['changeling_banality_sq', [chip('Banality trigger', banalityRoll)]]];
   return [];
 }
 
@@ -297,4 +447,29 @@ export function initActions(options) {
     const box = document.querySelector(`#splat-${sp} [data-id="${id}"]`)?.closest('.pool-box');
     if (box) box.append(el('div', { className: 'pool-acts no-print' }, ...kids));
   }));
+}
+
+/* ---------- the Powers tab in Play ---------- */
+
+const POWERS = { mortal: [['Numina', 'mortal_adv_0_']], vampire: [['Disciplines', 'vampire_adv_0_']], werewolf: [['Gifts', 'werewolf_adv_1_', 'werewolf_adv_2_']], mage: [['Spheres', 'mage_adv_0_']], changeling: [['Arts', 'changeling_adv_1_']], wraith: [['Arcanoi', 'wraith_adv_1_']] };
+
+/** The character's powers, each with the cards its player wrote. `cards` is that list. */
+export function powerGroups(cards) {
+  const sp = api.splat();
+  const pools = spendable();
+  return POWERS[sp].map(([heading, ...prefixes]) => {
+    const rated = api.traits().filter(t => t.val > 0 && prefixes.some(p => t.id.startsWith(p)));
+    const list = rated.flatMap(t => {
+      const size = sp === 'werewolf' ? `Level ${t.val}` : `${t.val} ${t.val === 1 ? 'dot' : 'dots'}`;
+      if (sp === 'mage') return [{ name: t.name, lines: [size, 'Opens the casting helper'], run: () => api.openCasting(t.val) }];
+      if (sp === 'changeling') return [{ name: t.name, lines: [size, 'Opens the cantrip helper'], run: () => { api.pickArt(t.id); api.openHelper('cantripCasting'); } }];
+      const open = () => openCards(t.name);
+      const mine = cards.filter(c => c.power === t.name.trim().toLowerCase());
+      if (!mine.length) return [{ name: t.name, lines: [size, 'Add what it rolls'], run: open }];
+      return mine.map(c => ({ name: c.name, lines: [`${t.name} ${t.val}`, [c.traits.map(x => x.name).join(' + '), c.cost && pools[c.pool] ? `${c.cost} ${pools[c.pool].label}` : ''].filter(Boolean).join(', ') || 'Your notes'], run: open }));
+    });
+    if (sp === 'mortal') list.unshift(...ownRolls().list.map(o => ({ name: o.name, lines: [o.text], run: o.run }))); // the Path, psychic and Faith helpers
+    if (sp === 'mage' && list.length) list.push({ name: 'My rotes', lines: ['Your own notes and rolls'], run: () => openCards('rotes', 'Rotes') });
+    return { heading, list };
+  }).filter(g => g.list.length);
 }

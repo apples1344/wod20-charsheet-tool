@@ -4,7 +4,7 @@
 
 const OPEN_KEY = 'wod_sheet_open_play_v1'; // '0': always open the full sheet
 const VIEW_KEY = 'wod_sheet_view_v1'; // how each character was last left: { id: 'play' | 'edit' }
-const TRAITS_KEY = 'wod_sheet_play_traits_v1';
+const TRAITS_KEY = 'wod_sheet_play_sheet_v2'; // whether the sheet is shown under the rolls, once the player has chosen
 const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* this visit only */ } };
 const byId = (id) => document.getElementById(id);
@@ -21,12 +21,13 @@ function tagSheet(root) {
   for (const el of root.children) {
     if (el.matches('.wod-header')) { area = el.textContent.trim(); mark(el, 'hide'); continue; }
     if (el.matches('.section-title')) { mark(el, 'traits'); continue; }
-    if (el.matches('.werewolf-shift-bar, .armor-block, .wraith-shadow-block, #mageCasting, #cantripCasting')) { mark(el, 'show'); continue; }
-    if (el.querySelector('.combat-table')) { mark(el, 'show'); continue; }
+    if (el.matches('.werewolf-shift-bar, .wraith-shadow-block, #mageCasting, #cantripCasting')) { mark(el, 'show'); continue; }
+    if (el.matches('.numina-helper, .armor-block')) { mark(el, 'traits'); continue; }
+    if (el.querySelector('.combat-table')) { mark(el, 'traits'); continue; }
     if (el.querySelector('.pool-box')) {
       mark(el, 'show');
       el.classList.add('play-pools');
-      el.querySelectorAll('.pool-box').forEach(b => mark(b, b.querySelector('[id$="_xp"], .xp-log-btn, .pool-helper') ? 'hide' : 'show'));
+      el.querySelectorAll('.pool-box').forEach(b => mark(b, b.querySelector('[id$="_xp"], .xp-log-btn, .pool-helper') ? 'hide' : (b.matches('.health-card') ? 'traits' : 'show')));
       continue;
     }
     if (el.matches('.row') && el.querySelector('.dots-container')) {
@@ -42,7 +43,8 @@ export function setPlayMode(on, remember = true) {
   document.body.classList.toggle('mode-play', on);
   const btn = byId('playModeBtn');
   btn.setAttribute('aria-pressed', String(on));
-  btn.querySelector('span').textContent = on ? 'Edit' : 'Play';
+  btn.querySelector('span').firstChild.textContent = on ? 'Edit' : 'Play';
+  btn.querySelector('.nav-more').textContent = on ? ' sheet' : ' at the table';
   btn.title = on ? 'Back to the full sheet' : 'Show only what you need at the table. Dots are locked.';
   byId('playBar').hidden = !on;
   if (remember) keepView(on ? 'play' : 'edit');
@@ -64,18 +66,18 @@ export function openView() {
   if (play !== playModeOn()) setPlayMode(play, false);
 }
 
-function setPlayTraits(on) {
+function setPlayTraits(on, remember = true) {
   document.body.classList.toggle('play-traits', on);
   const b = byId('playTraitsBtn');
   b.setAttribute('aria-expanded', String(on));
-  b.textContent = on ? 'Hide traits' : 'Show traits';
-  set(TRAITS_KEY, on ? '1' : '0');
+  b.textContent = on ? 'Hide sheet' : 'Show sheet';
+  if (remember) set(TRAITS_KEY, on ? '1' : '0');
 }
 
 /** Makes a block visible before something jumps to it. */
 export function revealInPlay(el) {
   if (!playModeOn() || !el || el.offsetParent) return;
-  if (el.closest('[data-play="traits"]') && !el.closest('[data-play="hide"]')) setPlayTraits(true);
+  if (el.closest('[data-play="traits"]') && !el.closest('[data-play="hide"]')) setPlayTraits(true, false);
   if (!el.offsetParent) setPlayMode(false, false);
 }
 
@@ -189,12 +191,14 @@ export function initPlay(options) {
     sheet.querySelectorAll('[data-extra]').forEach(b => delete b.dataset.extra);
     refreshPlay();
   });
-  byId('playModeBtn').addEventListener('click', () => { setPlayMode(!playModeOn()); scrollTo({ top: 0 }); });
+  const turn = () => { setPlayMode(!playModeOn()); scrollTo({ top: 0 }); };
+  byId('playModeBtn').addEventListener('click', () => { if (playModeOn()) turn(); else api.beforePlay(turn); });
   byId('playTraitsBtn').addEventListener('click', () => setPlayTraits(!document.body.classList.contains('play-traits')));
   // building tools make no sense on a locked sheet
   ['quickStartMenuBtn', 'showStartTipsBtn'].forEach(id => byId(id)?.addEventListener('click', () => { if (playModeOn()) setPlayMode(false); }, true));
   initFullText();
-  setPlayTraits(get(TRAITS_KEY) !== '0');
+  // a phone starts with the rolls alone; a wider screen has room for both
+  setPlayTraits(get(TRAITS_KEY) ? get(TRAITS_KEY) === '1' : !matchMedia('(max-width: 768px)').matches, false);
   const openBtn = byId('openPlayToggleBtn');
   const drawOpen = () => { const on = get(OPEN_KEY) !== '0'; openBtn.setAttribute('aria-pressed', String(on)); byId('openPlayToggleLabel').textContent = `Open finished characters in: ${on ? 'Play' : 'the full sheet'}`; };
   openBtn.addEventListener('click', () => { set(OPEN_KEY, get(OPEN_KEY) === '0' ? '1' : '0'); set(VIEW_KEY, '{}'); drawOpen(); });

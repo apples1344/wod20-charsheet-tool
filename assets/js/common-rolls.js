@@ -1,48 +1,164 @@
+import { findRolls } from './find-roll.js';
 // Common rolls: everyday actions with plain names, worked out from the sheet in Play Mode.
 // Names and groups are this site's own. The Storyteller can always ask for another pair or number.
 // The pure half (no DOM) comes first so it can be tested.
 
-// Checked against V20 p.258-266 and 279, W20 p.272-296, M20 p.403-404 and 448, C20 p.244-283 (Wraith was not checked).
-/** [name, Attribute, Ability id(s), only on these games] */
+// Checked against V20 p.257-266 and 274-278, W20 p.270-302, M20 p.402-405 and 445-453, C20 p.252-257 and 276-285.
+// Each game keeps its own book's version. Where a book has none, another's fills the gap and the advice says which.
+// Wraith was not checked, so it keeps only the plain ones and gets no advice on difficulty.
+const V = ['mortal', 'vampire'], W = ['werewolf'], M = ['mage'], C = ['changeling'], ALL = [...V, ...W, ...M, ...C], WR = ['wraith'];
+/**
+ * [name, Attribute, Ability id(s) or none, only on these games, advice, heading inside the tab, damage, extra dice].
+ * A name may come back for another game with other traits; it never appears twice on one sheet.
+ */
+const MOVING = 'Moving', MAKING = 'Making and knowing';
+const STRIKE = 'Bare hands', GRAPPLE = 'Grapple and trip', ARMED = 'Weapons', DEFEND = 'Defend';
 const ROLLS = {
   Fight: [
-    ['Punch', 'dex', ['brawl'], ['mortal', 'vampire', 'mage', 'changeling', 'wraith']],
-    ['Claw or punch', 'dex', ['brawl'], ['werewolf']],
-    ['Bite', 'dex', ['brawl'], ['werewolf']], // see commonNote: it depends on the form
-    ['Grab', 'str', ['brawl']],
-    ['Dodge', 'dex', ['athletics']],
-    ['Swing a weapon', 'dex', ['melee']],
-    ['Shoot', 'dex', ['firearms']],
-    ['Throw', 'dex', ['athletics']]
+    ['Punch', 'dex', ['brawl'], [...V, ...M, ...C], 'Difficulty 6.', STRIKE, 'Str B'],
+    ['Punch', 'dex', ['brawl'], W, 'Difficulty 6.', STRIKE, 'Str B'],
+    ['Punch', 'dex', ['brawl'], WR, '', STRIKE],
+    ['Claw', 'dex', ['brawl'], W, 'Difficulty 6.', STRIKE, 'Str+1 A'],
+    ['Bite', 'dex', ['brawl'], W, '', STRIKE, 'Str+1 A'], // advice and damage depend on the form
+    ['Bite', 'dex', ['brawl'], ['vampire'], 'Grab or tackle them first. Difficulty 6, with 1 extra die.', STRIKE, 'Str+1 A', 1],
+    ['Kick', 'dex', ['brawl'], ALL, 'Difficulty 7.', STRIKE, 'Str+1 B'],
+    ['Haymaker', 'dex', ['brawl'], [...M, ...C], 'Difficulty 7. A hit can knock them back or down.', STRIKE, 'Str+2 B'],
+    ['Haymaker', 'dex', ['brawl'], [...V, ...W], 'Difficulty 7. A hit can knock them back or down. Rule from M20.', STRIKE, 'Str+2 B'],
+    ['Martial arts strike', 'dex', ['martial_arts'], M, 'Difficulty 5 for an elbow, knee or snap kick. Harder moves are 6 or 7.', STRIKE, 'Str+1 B'],
+    ['Grab', 'str', ['brawl'], ALL, 'Difficulty 6. Roll damage to crush them, or just hold them.', GRAPPLE, 'Str B'],
+    ['Grab', 'str', ['brawl'], WR, '', GRAPPLE],
+    ['Tackle', 'str', ['brawl'], V, 'Difficulty 7. Then both roll Dexterity + Athletics at 7 or fall.', GRAPPLE, 'Str+1 B'],
+    ['Tackle', 'dex', ['brawl'], [...W, ...M, ...C], 'Difficulty 7, with a run-up. Then both roll Dexterity + Athletics or fall.', GRAPPLE, 'Str B'],
+    ['Trip', 'dex', ['brawl'], V, 'Difficulty 7. They roll Dexterity + Athletics at 8 or fall.', GRAPPLE, 'Str B'],
+    ['Trip', 'dex', ['brawl'], [...W, ...M, ...C], 'Difficulty 8. A hit puts them on the ground.', GRAPPLE],
+    ['Disarm', 'dex', ['melee'], ALL, '1 harder than your weapon. You need more successes than their Strength.', GRAPPLE],
+    ['Blind them', 'dex', ['subterfuge'], [...W, ...M, ...C], 'Difficulty 9. Sand, spray or fingers: one turn per success.', GRAPPLE],
+    ['Blind them', 'dex', ['subterfuge'], V, 'Difficulty 9. Sand, spray or fingers: one turn per success. Rule from M20.', GRAPPLE],
+    ['Swing a weapon', 'dex', ['melee'], ALL, 'Use your weapon’s own difficulty, usually 6.', ARMED],
+    ['Swing a weapon', 'dex', ['melee'], WR, '', ARMED],
+    ['Pistol whip', 'dex', ['melee'], [...W, ...M, ...C], 'Difficulty 7. They may be stunned.', ARMED, 'Str+2 L'],
+    ['Pistol whip', 'dex', ['melee'], V, 'Difficulty 7. They may be stunned. Rule from M20.', ARMED, 'Str+2 L'],
+    ['Throw', 'dex', ['athletics'], ALL, 'Usually difficulty 6, harder for awkward things or long throws.', ARMED],
+    ['Throw', 'dex', ['athletics'], WR, '', ARMED],
+    ['Shoot', 'dex', ['firearms'], ALL, 'Difficulty 6 in range, 8 at long range, 4 within 2 metres.', ARMED],
+    ['Shoot', 'dex', ['firearms'], WR, '', ARMED],
+    ['Fire a burst', 'dex', ['firearms'], [...V, ...C], '2 extra dice, 1 harder: usually 7. Uses 3 bullets.', ARMED, '', 2],
+    ['Fire a burst', 'dex', ['firearms'], [...W, ...M], '3 extra dice, 1 harder: usually 7. Uses 3 bullets.', ARMED, '', 3],
+    ['Dodge', 'dex', ['athletics'], [...V, ...M], 'Usually difficulty 6. Each success takes one from the attacker.', DEFEND],
+    ['Dodge', 'dex', ['athletics'], W, 'Difficulty 5 up close, 9 or 10 against guns at close range.', DEFEND],
+    ['Dodge', 'dex', ['athletics'], C, 'Difficulty 6, or 8 against bows and 9 against guns.', DEFEND],
+    ['Dodge', 'dex', ['athletics'], WR, '', DEFEND],
+    ['Block', 'dex', ['brawl'], [...V, ...C], 'Difficulty 6. For bashing attacks, unless you wear armor.', DEFEND],
+    ['Block', 'dex', ['brawl'], W, 'From 5 against a fist to 8 against a blade.', DEFEND],
+    ['Block', 'dex', ['brawl'], M, 'The difficulty varies: ask your Storyteller.', DEFEND],
+    ['Parry', 'dex', ['melee'], [...V, ...C], 'Difficulty 6. Needs a weapon in hand.', DEFEND],
+    ['Parry', 'dex', ['melee'], W, 'From 5 against a fist to 8 against a blade. Needs a weapon in hand.', DEFEND],
+    ['Parry', 'dex', ['melee'], M, 'The difficulty varies. Needs a weapon in hand.', DEFEND],
+    ['Ambush', 'dex', ['stealth'], W, 'Usually difficulty 6, against their Perception + Alertness. Win, and you attack first. Rule from V20.', DEFEND],
+    ['Ambush', 'dex', ['stealth'], [...V, ...M, ...C], 'Usually difficulty 6, against their Perception + Alertness. Win, and you attack first.', DEFEND]
   ],
   Notice: [
     ['Spot trouble', 'per', ['alertness']],
     ['Read someone', 'per', ['empathy']],
-    ['Catch a lie', 'per', ['subterfuge'], ['mortal', 'vampire', 'werewolf', 'mage', 'wraith']],
-    ['Catch a lie', 'per', ['empathy'], ['changeling']],
+    ['Catch a lie', 'per', ['subterfuge'], V, 'Usually difficulty 7, against their Manipulation + Subterfuge.'],
+    ['Catch a lie', 'per', ['subterfuge'], [...W, ...M, ...WR]],
+    ['Catch a lie', 'per', ['empathy'], C],
     ['Search a place', 'per', ['investigation']],
-    ['Track', 'per', ['primal-urge', 'survival']],
+    ['Track', 'per', ['primal-urge', 'survival'], W, 'Survival fits better in Homid form.'],
+    ['Track', 'per', ['survival'], C, 'In a city, roll Perception + Investigation.'],
+    ['Track', 'per', ['survival'], [...V, ...M, ...WR]],
+    ['Read the room', 'per', ['etiquette'], C, 'Usually difficulty 6.'],
+    ['Read the room', 'per', ['etiquette'], [...V, ...W, ...M], 'Usually difficulty 6. Rule from C20.'],
     ['Sense the uncanny', 'per', ['awareness', 'primal-urge', 'kenning']]
   ],
   Talk: [
-    ['Lie', 'man', ['subterfuge']],
-    ['Charm', 'cha', ['empathy']],
-    ['Flirt', 'app', ['subterfuge']],
+    ['Lie', 'man', ['subterfuge'], V, 'Usually difficulty 7. Fast-talk uses the same dice, usually at 6.'],
+    ['Lie', 'man', ['subterfuge'], W, 'Fast-talk uses the same dice: the difficulty is their Wits + Streetwise.'],
+    ['Lie', 'man', ['subterfuge'], M, 'The difficulty is their Wits + Subterfuge.'],
+    ['Fast-talk', 'man', ['subterfuge'], C, 'The difficulty is their Willpower.'],
+    ['Lie', 'man', ['subterfuge'], WR],
+    ['Be believed', 'man', ['empathy'], C, 'The difficulty is their Intelligence + Subterfuge, lower if it is true.'],
+    ['Charm', 'cha', ['empathy'], V, 'Usually difficulty 6.'],
+    ['Charm', 'cha', ['empathy'], [...W, ...M, ...C, ...WR]],
+    ['Flirt', 'app', ['subterfuge'], [...V, ...W], 'An opening line: the difficulty is their Wits + 3.'],
+    ['Flirt', 'app', ['subterfuge'], C, 'An opening line: the difficulty is their Wits + 3. Rule from V20.'],
+    ['Flirt', 'app', ['subterfuge'], M, 'Any Social trait fits. The difficulty is their Wits + Subterfuge.'],
+    ['Flirt', 'app', ['subterfuge'], WR],
+    ['Banter', 'wit', ['subterfuge'], [...V, ...W], 'After the opening line: the difficulty is their Intelligence + 3.'],
+    ['Banter', 'wit', ['subterfuge'], C, 'After the opening line: the difficulty is their Intelligence + 3. Rule from V20.'],
     ['Persuade', 'cha', ['persuasion']],
-    ['Threaten', 'man', ['intimidation']],
-    ['Inspire', 'cha', ['leadership']],
+    ['Question gently', 'man', ['empathy'], V, 'Usually difficulty 6, against their Willpower.'],
+    ['Threaten', 'man', ['intimidation'], V, 'Usually difficulty 6, against their Willpower.'],
+    ['Threaten', 'man', ['intimidation'], [...W, ...C], 'For questioning someone, the difficulty is their Willpower.'],
+    ['Threaten', 'man', ['intimidation'], [...M, ...WR]],
+    ['Loom over someone', 'str', ['intimidation'], V, 'Usually difficulty 6, against their Willpower or Strength + Intimidation.'],
+    ['Stare down', 'cha', ['intimidation'], W, 'The difficulty is their Willpower. If your Rage is higher than this pool, roll Rage.'],
+    ['Stare down', 'cha', ['intimidation'], M, 'Usually difficulty 8, against their Willpower.'],
+    ['Stare down', 'cha', ['intimidation'], C, 'Both sides roll. Most successes wins.'],
+    ['Stare down', 'cha', ['intimidation'], V, 'Both sides roll. Most successes wins. Rule from C20.'],
+    ['Inspire', 'cha', ['leadership'], V, 'Usually difficulty 6, higher for a hostile crowd.'],
+    ['Inspire', 'cha', ['leadership'], [...W, ...M, ...C, ...WR]],
+    ['Give a speech', 'cha', ['expression'], M, 'Usually difficulty 7.'],
+    ['Perform', 'cha', ['performance'], V, 'Usually difficulty 7.'],
+    ['Taunt', 'man', ['expression'], W, 'Against other Garou; use Intimidation for anyone else. The difficulty is their Wits + 4.'],
+    ['Perform', 'cha', ['performance'], W],
+    ['Perform', 'man', ['art'], M],
+    ['Perform', 'cha', ['expression'], C],
+    ['Cutting remark', 'man', ['etiquette'], C, 'Usually difficulty 7.'],
+    ['Cutting remark', 'man', ['etiquette'], [...V, ...W, ...M], 'Usually difficulty 7. Rule from C20.'],
     ['Fit in', 'cha', ['etiquette']],
     ['Work the street', 'cha', ['streetwise']]
   ],
   Do: [
-    ['Sneak', 'dex', ['stealth']],
-    ['Climb', 'dex', ['athletics']],
-    ['Drive', 'dex', ['drive']],
-    ['Pick a lock', 'dex', ['larceny']],
-    ['Treat a wound', 'int', ['medicine']],
-    ['Look it up', 'int', ['research', 'academics']],
-    ['Use a computer', 'int', ['computer']],
-    ['Know the occult', 'int', ['occult']]
+    ['Sneak', 'dex', ['stealth'], V, 'Usually difficulty 6, against their Perception + Alertness. Also for following someone.', MOVING],
+    ['Sneak', 'dex', ['stealth'], [...W, ...C], 'The difficulty is their Perception + Alertness.', MOVING],
+    ['Sneak', 'dex', ['stealth'], M, 'The difficulty is their Perception + Awareness.', MOVING],
+    ['Sneak', 'dex', ['stealth'], WR, '', MOVING],
+    ['Climb', 'dex', ['athletics'], [...W, ...C], 'From 2 for an easy tree to 10 for a sheer wall. Usually rolled more than once.', MOVING],
+    ['Climb', 'dex', ['athletics'], [...V, ...M], 'Depends on the surface. Usually rolled more than once.', MOVING],
+    ['Climb', 'dex', ['athletics'], WR, '', MOVING],
+    ['Jump', 'str', ['athletics'], [...V, ...W], 'Usually difficulty 3. Without a run-up, roll Strength alone.', MOVING],
+    ['Jump', 'str', ['athletics'], C, 'Usually difficulty 3.', MOVING],
+    ['Jump', 'str', [], M, 'Usually difficulty 3.', MOVING],
+    ['Chase or flee', 'dex', ['athletics'], [...V, ...M, ...C], 'Both sides roll. A head start counts as successes.', MOVING],
+    ['Chase or flee', 'sta', ['athletics'], W, 'Usually difficulty 6. A head start counts as successes.', MOVING],
+    ['Run for hours', 'sta', ['athletics'], W, 'Difficulty 4 for each extra hour in Lupus form.', MOVING],
+    ['Swim', 'sta', ['athletics'], [...V, ...M], 'Depends on the water.', MOVING],
+    ['Swim', 'sta', ['athletics'], [...W, ...C], 'Depends on the water. Rule from V20.', MOVING],
+    ['Drive', 'dex', ['drive'], [...V, ...W, ...C], 'For a stunt or a chase. Wits + Drive works too.', MOVING],
+    ['Drive', 'dex', ['drive'], [...M, ...WR], '', MOVING],
+    ['Force a door', 'str', [], V, 'Difficulty 6 to 8, depending on the door. Strong ones take more than one roll.', MOVING],
+    ['Smash something', 'str', ['athletics'], M, '', MOVING],
+    ['Pick a lock', 'dex', ['larceny'], V, 'From 5 for a standard lock to 9 for the best.', MAKING],
+    ['Pick a lock', 'dex', ['larceny'], [...W, ...C, ...WR], '', MAKING],
+    ['Repair', 'dex', ['crafts'], V, 'From 4 for a tyre to 9 for a whole engine.', MAKING],
+    ['Repair', 'int', ['crafts'], W, 'From 4 for something simple to 9 for a strange fault. Roll once to find the problem, then to fix it.', MAKING],
+    ['Repair', 'dex', ['crafts'], C, 'From 4 for something simple to 9 for a strange fault. Technology works too.', MAKING],
+    ['Repair', 'int', ['technology'], M, '', MAKING],
+    ['Quick fix', 'wit', ['technology'], M, '', MAKING],
+    ['Quick fix', 'wit', ['technology'], [...V, ...W, ...C], 'When there is no time for a proper repair. Rule from M20.', MAKING],
+    ['Make something', 'dex', ['crafts'], M, '', MAKING],
+    ['Create art', 'per', ['expression'], V, 'Harder for harder forms. More successes, better work.', MAKING],
+    ['Create art', 'per', ['expression'], [...W, ...C], 'Harder for harder forms. More successes, better work. Rule from V20.', MAKING],
+    ['Fake papers', 'int', ['streetwise'], [...V, ...M, ...C], 'Then Dexterity + Streetwise for the copy, with no more dice than you got successes here. Rule from W20.', MAKING],
+    ['Fake papers', 'int', ['streetwise'], W, 'Then Dexterity + Streetwise for the copy, with no more dice than you got successes here.', MAKING],
+    ['Treat a wound', 'int', ['medicine'], null, '', MAKING],
+    ['Look it up', 'int', ['academics'], V, 'Occult or Science for those subjects. Harder for obscure facts.', MAKING],
+    ['Look it up', 'int', ['investigation'], C, 'Streetwise, Etiquette or Subterfuge fit when you ask people instead.', MAKING],
+    ['Look it up', 'int', ['research'], M, 'From 4 for common facts to 9 for secret ones.', MAKING],
+    ['Look it up', 'int', ['academics'], W, 'From 2 for common facts to 10 for obscure ones. Investigation or Computer work too.', MAKING],
+    ['Look it up', 'int', ['academics'], WR, '', MAKING],
+    ['Use a computer', 'int', ['computer'], null, '', MAKING],
+    ['Hack', 'wit', ['computer'], V, 'From 6 for a standard system to 9 for a hard one. Intelligence works too.', MAKING],
+    ['Hack', 'wit', ['computer'], M, 'Depends on the system. Intelligence works too.', MAKING],
+    ['Solve a riddle', 'int', ['enigmas'], W, 'A riddle contest starts at difficulty 6.', MAKING],
+    ['Hack', 'int', ['computer'], W, 'First Perception + Computer to size it up, then this, then Wits + Computer to get out.', MAKING],
+    ['Hack', 'wit', ['computer'], C, 'From 6 for a standard system to 9 for a hard one. Rule from V20.', MAKING],
+    ['Solve a riddle', 'int', ['enigmas'], M, '', MAKING],
+    ['Solve a riddle', 'int', ['enigmas'], C, 'A riddle contest starts at difficulty 6. Rule from W20.', MAKING],
+    ['Read a dream', 'per', ['enigmas'], C, 'Usually difficulty 7.', MAKING],
+    ['Read a dream or omen', 'per', ['enigmas'], W, 'From 3 for plain signs to 10 for a strange vision.', MAKING],
+    ['Know the occult', 'int', ['occult'], null, '', MAKING]
   ]
 };
 export const COMMON_GROUPS = Object.keys(ROLLS);
@@ -58,9 +174,9 @@ export function commonRolls(splat, has) {
   };
   return COMMON_GROUPS.flatMap(group => ROLLS[group]
     .filter(([, , , only]) => !only || only.includes(splat))
-    .map(([name, attr, keys]) => {
-      const a = ability(keys);
-      return a && has(`${splat}_attr_${attr}`) ? { group, name, attr: `${splat}_attr_${attr}`, ability: a.id, column: a.column } : null;
+    .map(([name, attr, keys, , advice, heading, damage, mod]) => {
+      const a = keys.length ? ability(keys) : { id: '', column: null };
+      return a && has(`${splat}_attr_${attr}`) ? { group, name, attr: `${splat}_attr_${attr}`, ability: a.id, column: a.column, advice: advice || '', heading: heading || '', damage: damage || '', mod: mod || 0 } : null;
     }).filter(Boolean));
 }
 
@@ -69,13 +185,23 @@ export function commonRolls(splat, has) {
  * `blocked` says why the roll cannot be made at all.
  */
 export function commonNote(roll, dots, ability, form = '') {
-  if (roll.name === 'Bite') {
-    if (form === 'homid') return { blocked: 'Not in Homid form' };
-    return { hint: form === 'glabro' ? 'A Glabro bite is usually difficulty 8, if your Storyteller allows it.' : 'A bite is usually difficulty 5.' };
+  if (form) {
+    const hands = ['homid', 'glabro', 'crinos'].includes(form);
+    if (['Punch', 'Kick', 'Grab', 'Blind them'].includes(roll.name) && !hands) return { blocked: 'Not in this form' };
+    if (roll.name === 'Pistol whip' && !['homid', 'glabro'].includes(form)) return { blocked: 'Not in this form' };
+    if (roll.name === 'Claw') {
+      if (form === 'homid') return { blocked: 'Not in Homid form' };
+      return { hint: roll.advice || '', damage: ['crinos', 'hispo'].includes(form) ? 'Str+1 A' : 'Str+1 B' };
+    }
+    if (roll.name === 'Bite') {
+      if (form === 'homid') return { blocked: 'Not in Homid form' };
+      return form === 'glabro' ? { hint: 'Difficulty 8, if your Storyteller allows it.', damage: 'Str-1 L' } : { hint: 'Difficulty 5.' };
+    }
   }
   if (dots === 0 && roll.column === 2) return { blocked: `Needs a dot in ${ability}` };
-  if (dots === 0 && roll.column === 1) return { short: 'no dots', hint: `No dots in ${ability}: a Skill roll is 1 harder, so add 1 to the difficulty.` };
-  return {};
+  const advice = roll.advice || '';
+  if (dots === 0 && roll.column === 1) return { short: 'no dots', hint: [advice, `No dots in ${ability}: a Skill roll is 1 harder, so add 1 to the difficulty.`].filter(Boolean).join(' ') };
+  return advice ? { hint: advice } : {};
 }
 
 /* ---------- the tabs in Play Mode ---------- */
@@ -85,39 +211,91 @@ let tab = '';
 const byId = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 
+const heading = (text) => el('h3', { className: 'roll-heading', textContent: text });
+const TABS = ['Fight', 'Notice', 'Talk', 'Do', 'Powers'];
+
+/** One card, with the star that keeps it under Mine. */
+function card(entry) {
+  const go = el('button', { type: 'button', className: 'saved-roll-go', disabled: Boolean(entry.off), onclick: entry.run }, el('strong', { textContent: entry.name }), ...entry.lines.filter(Boolean).map(t => el('span', { textContent: t })));
+  const box = el('div', { className: `saved-roll${entry.warn ? ' needs-choice' : ''}` }, go);
+  if (entry.change) {
+    const b = el('button', { type: 'button', className: 'attack-with', textContent: 'Change', onclick: entry.change });
+    b.setAttribute('aria-label', `Change what ${entry.name} rolls`);
+    box.append(b);
+  }
+  const on = api.pins().includes(entry.key);
+  const star = el('button', { type: 'button', className: 'pin-btn', textContent: on ? '\u2605' : '\u2606', title: on ? 'Take off Mine' : 'Keep under Mine', onclick: () => {
+    const now = api.pins();
+    api.setPins(on ? now.filter(k => k !== entry.key) : [...now, entry.key]);
+    drawCommonRolls();
+    document.querySelector(`#playBar [data-pin="${CSS.escape(entry.key)}"]`)?.focus({ preventScroll: true });
+  } });
+  star.dataset.pin = entry.key;
+  star.setAttribute('aria-pressed', String(on));
+  star.setAttribute('aria-label', `Keep ${entry.name} under Mine`);
+  box.append(star);
+  return box;
+}
+
+/** Everything one tab holds: [{ key, name, lines, heading, note, run }], in order. */
+function entriesOf(which) {
+  const make = (o) => ({ key: `${which}|${o.name}`, lines: [], heading: '', ...o });
+  if (which === 'Powers') return api.powers().flatMap(g => g.list.map(p => make({ ...p, heading: g.heading })));
+  const attacks = which === 'Fight' ? api.weapons() : [];
+  const note = attacks.length ? api.weaponsNote(attacks) : '';
+  const weapons = attacks.map((w, i) => {
+    const rolls = { magick: 'Arete', power: 'Pick the traits its book names', none: 'No attack roll', unknown: 'Choose what to roll' }[w.kind] || w.traits;
+    return make({ name: w.name, heading: 'From your Combat table', note: i ? '' : note, off: w.idle, warn: w.kind === 'unknown', change: w.kind !== 'unknown' ? w.change : null, run: w.run,
+      lines: [w.chosen || w.kind === 'unknown' ? rolls : `Suggested: ${rolls}`, [w.kind === 'weapon' ? `${w.dice} ${w.dice === 1 ? 'die' : 'dice'}` : '', w.damage ? (/^(str|\d)/i.test(w.damage) ? `damage ${w.damage}` : w.damage) : ''].filter(Boolean).join(', ')] });
+  });
+  const own = which === 'Do' ? api.own() : { list: [] };
+  const mine = own.list.map(o => make({ name: o.name, lines: [o.text], run: o.run, heading: own.heading }));
+  let moved = false;
+  const everyday = commonRolls(api.splat(), id => Boolean(api.find({ id }))).filter(r => r.group === which).map(r => {
+    const a = api.find({ id: r.attr }), b = r.ability ? api.find({ id: r.ability }) : null;
+    const about = commonNote(r, b ? b.val : null, b?.name, api.form());
+    const pool = a.val + (b?.val || 0) + r.mod;
+    const damage = about.damage || r.damage;
+    const first = r.heading === MOVING && !moved;
+    if (first) moved = true;
+    // sets the roll up, with the book's advice; the player picks the difficulty and presses Roll
+    const run = () => api.setUp({ name: r.name, traits: [a, ...(b ? [b] : [])].map((t, i) => ({ id: i ? r.ability : r.attr, name: t.name })), mod: r.mod, difficulty: null, specialty: false, wounds: true }, { slow: ['Talk', 'Do'].includes(which) && !['Drive', 'Sneak'].includes(r.name), title: r.name, hint: about.hint || '', ...(damage ? { after: api.hit(r.name, damage) } : {}) });
+    return make({ name: r.name, heading: r.heading, note: first ? api.body() : '', off: Boolean(about.blocked), run,
+      lines: [b ? `${a.name} + ${b.name}` : a.name, about.blocked || `${pool} ${pool === 1 ? 'die' : 'dice'}${about.short ? `, ${about.short}` : ''}${damage ? `, damage ${damage}` : ''}`] });
+  });
+  return [...weapons, ...mine, ...everyday];
+}
+
 export function drawCommonRolls() {
   if (!api) return;
-  const mine = api.mine() > 0;
-  const shown = tab || (mine ? 'Mine' : 'Fight');
-  byId('rollTabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.rollTab === shown)));
-  byId('myRolls').hidden = shown !== 'Mine';
-  byId('commonRolls').hidden = shown === 'Mine';
-  if (shown === 'Mine') return;
-  const weapons = shown === 'Fight' ? api.weapons().map(w => {
-    const go = el('button', { type: 'button', className: 'saved-roll-go' },
-      el('strong', { textContent: w.name }),
-      el('span', { textContent: { magick: 'Magick: roll Arete', power: 'Pick the traits its book names' }[w.kind] || `Dexterity${w.ability ? ` + ${w.ability.name}` : ''}` }),
-      el('span', { textContent: [w.kind === 'weapon' ? `${w.dice} ${w.dice === 1 ? 'die' : 'dice'}` : '', w.damage ? (/^(str|\d)/i.test(w.damage) ? `damage ${w.damage}` : w.damage) : ''].filter(Boolean).join(', ') }));
-    go.addEventListener('click', w.run);
-    return el('div', { className: 'saved-roll' }, go);
-  }) : [];
-  const own = shown === 'Do' ? api.own() : { list: [] };
-  const ownCards = own.list.map(o => {
-    const go = el('button', { type: 'button', className: 'saved-roll-go', onclick: o.run }, el('strong', { textContent: o.name }), el('span', { textContent: o.text }));
-    return el('div', { className: 'saved-roll' }, go);
-  });
-  const heading = (text) => el('h3', { className: 'roll-heading', textContent: text });
-  byId('commonRolls').replaceChildren(...(weapons.length ? [heading('From your Combat table'), ...weapons, heading('Common moves')] : []), ...(ownCards.length ? [heading(own.heading), ...ownCards, heading('Everyday actions')] : []), ...commonRolls(api.splat(), id => Boolean(api.find({ id }))).filter(r => r.group === shown).map(r => {
-    const a = api.find({ id: r.attr }), b = api.find({ id: r.ability });
-    const note = commonNote(r, b.val, b.name, api.form());
-    const pool = a.val + b.val;
-    const go = el('button', { type: 'button', className: 'saved-roll-go', disabled: Boolean(note.blocked) },
-      el('strong', { textContent: r.name }),
-      el('span', { textContent: `${a.name} + ${b.name}` }),
-      el('span', { textContent: note.blocked || `${pool} ${pool === 1 ? 'die' : 'dice'}${note.short ? `, ${note.short}` : ''}` }));
-    // sets the roll up; the player picks the difficulty and presses Roll
-    go.addEventListener('click', () => api.setUp({ name: r.name, traits: [{ id: r.attr, name: a.name }, { id: r.ability, name: b.name }], mod: 0, difficulty: null, specialty: false, wounds: true }, { title: r.name, hint: note.hint || '' }));
-    return el('div', { className: 'saved-roll' }, go);
+  const pins = api.pins();
+  const powers = api.powers().length > 0;
+  const shown = tab === 'Powers' && !powers ? 'Fight' : (tab || (api.mine() + pins.length > 0 ? 'Mine' : 'Fight'));
+  const query = byId('findRoll').value.trim();
+  byId('findRollClear').hidden = !query;
+  byId('rollTabs').querySelector('[data-roll-tab="Powers"]').hidden = !powers;
+  byId('rollTabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(!query && b.dataset.rollTab === shown)));
+  const host = byId('commonRolls');
+  const mine = !query && shown === 'Mine';
+  byId('myRolls').hidden = !mine;
+  host.hidden = false;
+  if (query) {
+    const found = findRolls(query, TABS.flatMap(entriesOf));
+    host.replaceChildren(...(found.length ? found.map(card) : [el('p', { className: 'combat-note', textContent: 'No ready roll for that. Tap two traits on the sheet to roll them together.' })]));
+    return;
+  }
+  if (mine) {
+    const all = TABS.flatMap(entriesOf);
+    const kept = pins.map(k => all.find(e => e.key === k)).filter(Boolean);
+    host.hidden = !kept.length;
+    host.replaceChildren(...kept.map(card));
+    return;
+  }
+  let under = '';
+  host.replaceChildren(...entriesOf(shown).flatMap(e => {
+    const head = e.heading && e.heading !== under ? [heading(e.heading)] : [];
+    under = e.heading || under;
+    return [...head, ...(e.note ? [el('p', { className: 'combat-note', textContent: e.note })] : []), card(e)];
   }));
 }
 
@@ -127,8 +305,14 @@ export function initCommonRolls(options) {
     const b = e.target.closest('[data-roll-tab]');
     if (!b) return;
     tab = b.dataset.rollTab;
+    byId('findRoll').value = '';
     drawCommonRolls();
   });
-  document.addEventListener('wod:splatchange', () => { tab = ''; drawCommonRolls(); });
+  const find = byId('findRoll');
+  const clear = () => { find.value = ''; drawCommonRolls(); find.focus(); };
+  find.addEventListener('input', drawCommonRolls);
+  find.addEventListener('keydown', (e) => { if (e.key === 'Escape' && find.value) { e.stopPropagation(); clear(); } });
+  byId('findRollClear').addEventListener('click', clear);
+  document.addEventListener('wod:splatchange', () => { tab = ''; byId('findRoll').value = ''; drawCommonRolls(); });
   drawCommonRolls();
 }

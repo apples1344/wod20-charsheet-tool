@@ -1,5 +1,76 @@
 # Changelog
 
+## 1.24.0
+
+- Play: find a roll by typing what you want to do, such as sneak, lie or climb. English and some Indonesian words work.
+- Play: a star on any card keeps it under Mine. Stars are saved with the character, in backups and in JSON files.
+
+## 1.23.0
+
+- Making a character shows one step at a time: Who, Attributes, Abilities, Powers, Blood, Freebies, Review. It is the real sheet, so nothing is copied or lost, and Show whole sheet is always there.
+- Choose from a list: Disciplines with your clan's three first, Backgrounds, Arts, Paths and Phenomena. Names and book pages only; you can still type your own.
+- Werewolf: the pages to find your first three Gifts, for your breed, auspice and tribe.
+- First page: I already have a character, for copying a paper sheet in without steps or reminders.
+- A click on an empty spot closes the Dice Roller or the Guide. The roll stays set up.
+- After an update, three short lines say what is new, once.
+
+## 1.22.0
+
+Making a character:
+
+- Quick Start and From scratch ask who you are first: Clan and Generation; Breed, Auspice and Tribe; Tradition; Seeming and Kith. Pick from a list or type your own.
+- Rage, Gnosis, Glamour, Willpower, Humanity, Quintessence and Pathos follow your choices while you make the character. Dots you bought on top stay.
+- Vampire: you roll one die for your starting Blood, here or with your own die. The site never rolls it for you.
+- Freebie Points: a list of everything you can still buy, with its price, and Undo.
+- Quick Start asks which type of human you play.
+- One warning before Play if something important is still 0. You can play anyway.
+
+Playing:
+
+- I got hit, beside Health: how much, what kind, then soak or mark it. Heal is next to it when you are hurt, and offers to spend the Blood it costs a vampire.
+- A Powers tab for Disciplines, Gifts, Spheres, Arts, Arcanoi and Numina.
+- On a phone, Play starts with the rolls and pools only. Show sheet opens the rest, and the site remembers it.
+- After a roll, the next thing to do stands out instead of the same roll again.
+
+Understanding the site:
+
+- The first page says what the site is. The buttons say Play at the table and Edit sheet.
+- One tip the first time you play, and one note that characters are saved in this browser only, with a button to download a copy.
+
+Fixed: Arthur Pendelton was one Attribute dot short.
+
+## 1.21.1
+
+- Fixed: a vampire's Bite could not be used. It was following the werewolf rule about forms.
+
+## 1.21.0
+
+- Dice roller: Situation. Tap cover, aiming, extra opponents, darkness and so on, and the difficulty or dice change for that roll. Each game uses its own book's numbers.
+- Dice roller: count successes over several rolls as a long task, and set up another try 1 harder after a failed Talk or Do roll (never after an attack).
+- Vampire: Resist fear, Wake by day, and advice on frenzy difficulties. Virtue rolls are also capped by Humanity.
+- Werewolf: Meditate for Gnosis. Rank makes frenzy harder, as in W20 p.144.
+- Mage: what changes a casting is a set of buttons, Quintessence can be spent on it, and the result says what your successes can buy.
+- Changeling: Banality trigger and Understand a Dreamer.
+- Play: how fast you move and what you can lift, for your form and wounds.
+- Damage and healing: falling and fire.
+- Ready rolls: where a book has no rule for something, one is lent from another book and says so.
+
+## 1.20.0
+
+- Attacks: you choose what each one rolls. Any Attribute and Ability, Arete, picking each time, or no attack roll. The choice is saved with the character and in share links.
+- The sheet still suggests a roll from the name and says that it is a suggestion. When it does not recognise a name it asks, instead of using Melee.
+- The suggestions are better: many more weapons, Indonesian names, thrown knives, pistol whips, and small spelling slips.
+- Play: many more ready rolls, taken from the dramatic feats in each core book, such as Jump, Chase or flee, Swim, Repair, Perform, Stare down, Hack and Solve a riddle. Pressing one shows the book's advice on the difficulty; the number is still yours to pick.
+- Play, Fight tab: kicks, tackles, trips, disarms, bursts, blocks, parries and ambushes for each game, with its own difficulty advice. Moves with a set damage offer the damage roll after a hit. Werewolf moves follow the form you are in.
+- Vampire: hunting for blood, three ways.
+- Changeling: Look it up uses Investigation, not Academics.
+
+## 1.19.3
+
+- On a PC, the Dice Roller and Guide open as a sidebar under the top bar, which now runs the full width.
+- Human: Numina tools has its own full-width card, so Backgrounds is no longer a tall empty box. Willpower, Health and Experience line up.
+- On a tablet, the Guide opens in the same corner as the Dice Roller.
+
 ## 1.19.2
 
 - Exported JSON files hold only the character: the Dark Pack notice is no longer written into them. It stays on every page and on printed sheets. Older files still load.

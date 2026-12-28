@@ -3274,7 +3274,7 @@ export const SAMPLE_CHARACTERS = {
     "dots": {
       "changeling_attr_str": 1,
       "changeling_attr_dex": 4,
-      "changeling_attr_sta": 2,
+      "changeling_attr_sta": 3,
       "changeling_attr_cha": 1,
       "changeling_attr_man": 4,
       "changeling_attr_app": 1,

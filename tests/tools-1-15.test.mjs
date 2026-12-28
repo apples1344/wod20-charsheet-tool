@@ -11,12 +11,13 @@ import { sanitizeImport } from '../assets/js/import-guard.js';
 import { SAMPLE_CHARACTERS } from '../assets/js/sampleCharacters.js';
 
 const abilities = ['Athletics', 'Brawl', 'Firearms', 'Melee', 'Martial Arts'].map(name => ({ id: name, name }));
-const guess = (name, range = '') => guessAbility({ name, range }, abilities).name;
+const guess = (name, range = '', clip = '') => guessAbility({ name, range, clip }, abilities)?.name;
 
 test('weapons find their Ability, and a named one wins', () => {
   assert.equal(guess('Crinos Claws'), 'Brawl');
   assert.equal(guess('Heavy Pistol', '35'), 'Firearms');
-  assert.equal(guess('Something odd', '20'), 'Firearms');
+  assert.equal(guess('Something odd', '20', '8'), 'Firearms');
+  assert.equal(guess('Something odd', '20'), undefined); // no idea: the player is asked
   assert.equal(guess('Letter Knife', 'Melee'), 'Melee');
   assert.equal(guess('Claws (Martial Arts)'), 'Martial Arts');
 });
@@ -132,12 +133,13 @@ test('Storyteller screen: order, turns, wounds and hostile data', () => {
 
 test('one next step at a time, and none on finished samples', () => {
   const blank = { splat: 'vampire', inputs: {}, dots: {}, health: {} };
-  assert.equal(nextStep(computeCreation(blank)).target, 'Attributes');
+  assert.equal(nextStep(computeCreation(blank)).target, 'identity');
+  assert.equal(nextStep(computeCreation(blank), { later: true }).target, 'Attributes');
   for (const k of ['vampire_brujah', 'mage_archmage']) assert.equal(nextStep(computeCreation(SAMPLE_CHARACTERS[k])), null, k);
 });
 
 test('the next step names the group that still needs dots', () => {
-  const at = (p, s, m) => ({ splat: 'vampire', inputs: {}, health: {}, dots: Object.fromEntries([['str', p[0]], ['dex', p[1]], ['sta', p[2]], ['cha', s[0]], ['man', s[1]], ['app', s[2]], ['per', m[0]], ['int', m[1]], ['wit', m[2]]].map(([k, v]) => [`vampire_attr_${k}`, v])) });
+  const at = (p, s, m) => ({ splat: 'vampire', inputs: { vampire_char_clan: 'Brujah', vampire_char_gen: '13th' }, health: {}, dots: Object.fromEntries([['str', p[0]], ['dex', p[1]], ['sta', p[2]], ['cha', s[0]], ['man', s[1]], ['app', s[2]], ['per', m[0]], ['int', m[1]], ['wit', m[2]]].map(([k, v]) => [`vampire_attr_${k}`, v])) });
   const notes = (st) => nextStep(computeCreation(st)).parts.map(x => `${x.name} ${x.note}`);
   assert.deepEqual(notes(at([3, 1, 1], [1, 1, 1], [1, 1, 1])), ['Physical 5 more', 'Social 5 more', 'Mental 3 more']);
   const last = at([4, 4, 1], [1, 4, 1], [1, 4, 3]);

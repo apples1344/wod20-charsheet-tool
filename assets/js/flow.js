@@ -66,6 +66,7 @@ export function startGuiding(id) { if (id) set(GUIDED_KEY, [...new Set([...guide
 export const stopGuiding = (id) => set(GUIDED_KEY, guided().filter(x => x !== id));
 
 /** True while the next-step line is still walking this character through creation. */
+export const guiding = () => Boolean(api) && guided().includes(api.slot());
 export const creating = () => Boolean(api) && guided().includes(api.slot()) && Boolean(api.next());
 
 let step = null;
@@ -74,10 +75,10 @@ export function drawNextStep() {
   if (!bar || !api) return;
   step = !api.playing() && !api.fresh() && guided().includes(api.slot())
     ? api.next() || { target: 'play', parts: [], lead: 'Your character is ready.', tail: 'You can still change anything with Edit.', text: 'Your character is ready.' } : null;
-  const show = Boolean(step);
+  const show = Boolean(step) && !api.stepping();
   bar.hidden = !show;
   document.body.classList.toggle('has-next-step', show);
-  if (show) byId('nextStepGo').textContent = step.target === 'play' ? 'Play' : 'Show me';
+  if (show) byId('nextStepGo').textContent = step.target === 'play' ? 'Play' : ({ identity: 'Choose', blood: 'Roll', freebies: 'Spend' }[step.target] || 'Show me');
   const text = byId('nextStepText');
   if (!show || text.dataset.said === step.text) return;
   text.dataset.said = step.text;

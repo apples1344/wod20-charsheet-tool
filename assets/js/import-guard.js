@@ -2,7 +2,7 @@
 // This does not judge game rules; it only rejects files that are malformed, oversized,
 // or carry fields the sheet would never write.
 import { V3_SPLATS, V3_WEREWOLF_FORMS } from './share-codec.js';
-import { cleanRolls } from './saved-rolls.js';
+import { cleanRolls, cleanPins } from './saved-rolls.js';
 import { cleanCards } from './power-cards.js';
 
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
@@ -87,11 +87,12 @@ export function sanitizeImport(parsed) {
     const states = good.map(([st]) => st);
     const rolls = good.map(([st, s]) => cleanRolls(s.rolls, st.splat));
     const cards = good.map(([st, s]) => cleanCards(s.cards, st.splat));
+    const pins = good.map(([, s]) => cleanPins(s.pins));
     if (!states.length) return { kind: 'invalid', reason: 'No valid character slots in backup' };
-    return { kind: 'roster', states, rolls, cards, skipped: parsed.roster.length - states.length };
+    return { kind: 'roster', states, rolls, cards, pins, skipped: parsed.roster.length - states.length };
   }
   const state = sanitizeState(parsed);
-  return state ? { kind: 'single', state, rolls: cleanRolls(parsed.savedRolls, state.splat), cards: cleanCards(parsed.powerCards, state.splat) } : { kind: 'invalid', reason: 'Unknown or missing game line' };
+  return state ? { kind: 'single', state, rolls: cleanRolls(parsed.savedRolls, state.splat), cards: cleanCards(parsed.powerCards, state.splat), pins: cleanPins(parsed.pinnedRolls) } : { kind: 'invalid', reason: 'Unknown or missing game line' };
 }
 
 /**

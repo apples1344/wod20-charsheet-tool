@@ -3,36 +3,119 @@
  * Page numbers only; the wording is ours.
  */
 
-const GUNS = /gun|pistol|rifle|revolver|smg|uzi|glock|colt|carbine|crossbow|taser|firearm|magnum|sniper|shot\b/i;
-const HANDS = /claw|bite|fang|talon|fist|punch|kick|unarmed|brawl|grapple|knuckle|horn/i;
-const THROWN = /throw|grenade|javelin|shuriken|\bbow\b|longbow|sling/i;
+// Words that say how an attack is made, in English and Indonesian. Whole words, plurals included.
+const words = (list) => new RegExp(`(?:^|[^a-z0-9])(${list.trim().split(/\s*,\s*/).join('|')})(?:e?s)?(?![a-z0-9])`, 'g');
+const WORDS = {
+  brawl: words(`claw, bite, fang, talon, tooth, teeth, fist, punch, jab, uppercut, kick, knee, elbow, headbutt, head butt, tackle, slap, slam, body slam, unarmed, bare hand,
+    grapple, grab, gauntlet, haymaker, low blow, curbstomp, clinch, choke, chokehold, knuckle, knuckleduster, horn, gore, maul, tail, boxing, wrestling, bodycheck,
+    cakar, cakaran, gigit, gigitan, taring, tinju, tinjuan, pukul, pukulan, bogem, tendang, tendangan, sikut, sikutan, lutut, sundulan, tampar, tamparan, bantingan, cekikan, tangan kosong`),
+  firearms: words(`gun, handgun, pistol, revolver, rifle, shotgun, smg, submachine gun, machine gun, machinegun, minigun, carbine, musket, blunderbuss, derringer, sniper, snub, snubnose,
+    crossbow, taser, firearm, magnum, sawed off, sawn off, pepper spray, pacification spray, tear gas, chain gun, assault rifle, flamethrower, rocket launcher, grenade launcher, bazooka, rpg, gunshot, shot, burst, drive by,
+    glock, colt, beretta, walther, ppk, luger, mauser, webley, remington, winchester, mossberg, benelli, uzi, uzis, mac 10, mac 11, mp5, mp7, mp40, p90, ump, tec 9, thompson, tommy gun,
+    desert eagle, deagle, sig, sig sauer, smith wesson, s w, ruger, heckler koch, hk, kalashnikov, famas, galil, fn fal, scar, steyr, barrett, dragunov, m1911, pindad,
+    ak ?\\d*, ar ?\\d+, m ?(?:4|9|14|16|60|82|249)(?:a\\d)?, ss ?[12], \\d+ ?mm, \\d{2} (?:cal|acp|special|magnum), \\d+ gauge,
+    senapan, senapan angin, senjata api, bedil, pistol rakitan, tembak, tembakan, senpi`),
+  athletics: words(`throw, throwing, thrown, hurl, hurled, toss, lob, grenade, flashbang, molotov, javelin, shuriken, throwing star, kunai, dart, boomerang, bola, bow, longbow, shortbow, arrow, sling, slingshot,
+    lempar, lemparan, melempar, dilempar, granat, bom molotov, panah, busur, ketapel, tombak lempar`),
+  melee: words(`sword, blade, katana, wakizashi, tanto, broadsword, longsword, shortsword, greatsword, scimitar, sabre, saber, rapier, gladius, claymore, cutlass, falchion, foil,
+    knife, knive, dagger, switchblade, stiletto, dirk, athame, scalpel, machete, cleaver, razor, box cutter, letter opener, shank, shiv, bayonet, sickle, scythe, kukri, karambit,
+    axe, ax, hatchet, tomahawk, hammer, warhammer, sledgehammer, mallet, mace, flail, morningstar, club, cudgel, baton, nightstick, truncheon, tonfa, bat, stick, cane, staff, quarterstaff, pole,
+    crowbar, tire iron, wrench, pipe, chain, whip, garrote, nunchaku, nunchuck, sai, stake, spear, lance, pike, halberd, polearm, trident, pitchfork, shovel, chainsaw, screwdriver, bottle, chair, flashlight, bike lock,
+    stun gun, cattle prod, sap, blackjack, war fan, katar, manriki, kusarigama, flogger, cat o nine tails, glaive, naginata, klaive, grand klaive, fetish blade,
+    pedang, golok, parang, celurit, clurit, keris, kris, badik, rencong, mandau, kujang, belati, pisau, silet, kapak, palu, tongkat, tombak, linggis, rantai, cambuk, pentungan, balok, arit, sabit, botol, kursi`)
+};
+// Phrases that mean something other than the words inside them.
+const PHRASES = [
+  [/\b(?:pistol|gun|rifle)[ -]*(?:whip|butt)\w*|\bbutt ?stroke|\bpopor\b/, 'melee'],
+  [/\bstun gun|\bbayonet/, 'melee'],
+  [/\bdrive[ -]by\b/, 'firearms'],
+  [/\b(?:thrown?|throwing|hurled|lempar|dilempar)\b/, 'athletics']
+];
+const COMBAT = ['brawl', 'melee', 'firearms', 'athletics', 'martial arts', 'archery'];
+const plainText = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '').replace(/[-_/&.,+]+/g, ' ').replace(/\s+/g, ' ').trim();
+const lastHit = (re, text) => [...text.matchAll(re)].reduce((at, m) => Math.max(at, m.index + m[0].length), -1);
 
-/** The Ability a weapon is used with. An Ability named in the weapon's own text always wins. */
-export function guessAbility({ name = '', range = '' }, abilities) {
-  const has = (n) => abilities.find(a => a.name.toLowerCase() === n);
-  const named = abilities.find(a => new RegExp(`\\b${a.name.replace(/[^a-z ]/gi, '.')}\\b`, 'i').test(name));
+/** One slip in a long word ("shotgn", "machette") still counts. */
+const SPELLED = { machete: 'melee', switchblade: 'melee', broadsword: 'melee', baseball: 'melee', crowbar: 'melee', shotgun: 'firearms', revolver: 'firearms', firearm: 'firearms', crossbow: 'firearms', knuckles: 'brawl', headbutt: 'brawl', grenade: 'athletics', molotov: 'athletics' };
+function oneOff(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return i > 1 && (a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i));
+}
+
+/** Which kind of fighting the text describes: 'brawl', 'melee', 'firearms', 'athletics' or ''. The last word decides: a claw hammer is a hammer. */
+function fightingWord(name) {
+  const whole = plainText(name);
+  const phrase = PHRASES.find(([re]) => re.test(whole));
+  if (phrase) return phrase[1];
+  // what stands outside brackets counts first: "Oath-Axe (chimerical)"
+  for (const text of [plainText(String(name).replace(/\([^)]*\)/g, ' ').split(',')[0]), whole]) {
+    const [kind, at] = Object.entries(WORDS).map(([k, re]) => [k, lastHit(re, text)]).sort((a, b) => b[1] - a[1])[0];
+    if (at >= 0) return kind;
+  }
+  for (const w of whole.split(' ')) {
+    const near = w.length > 5 && Object.keys(SPELLED).find(x => oneOff(w, x));
+    if (near) return SPELLED[near];
+  }
+  return '';
+}
+
+/** The Ability an attack most likely uses, or null when nothing on the line says. A suggestion only: the player's choice is what counts. */
+export function guessAbility({ name = '', range = '', rate = '', clip = '' }, abilities) {
+  const has = (n) => abilities.find(a => plainText(a.name) === n);
+  // an Ability written in the name: any of them in brackets, only the fighting ones elsewhere ("Law", "Drive" and "Art" are ordinary words)
+  const inside = [...String(name).matchAll(/\(([^)]*)\)/g)].map(m => plainText(m[1]));
+  const named = abilities.find(a => inside.some(t => t.replace(/ \d$/, '') === plainText(a.name)))
+    || abilities.find(a => COMBAT.includes(plainText(a.name)) && ` ${plainText(name)} `.includes(` ${plainText(a.name)} `));
   if (named) return named;
-  if (HANDS.test(name)) return has('brawl');
-  if (GUNS.test(name)) return has('firearms');
-  if (THROWN.test(name)) return has('athletics');
-  if (/^\s*\d/.test(range)) return has('firearms');
-  return has('melee') || has('brawl');
+  const far = /^\s*\d/.test(range);
+  let kind = fightingWord(name);
+  if (kind === 'melee' && far && !/\d/.test(`${rate}${clip}`)) kind = 'athletics'; // a knife with a range is thrown
+  if (!kind && /\d/.test(clip)) kind = 'firearms';
+  if (!kind && /^\s*(melee|reach)\b/i.test(range)) kind = 'melee';
+  if (!kind && /^\s*(thrown?|throwing)\b/i.test(range)) kind = 'athletics';
+  if (kind === 'brawl') { const arts = has('martial arts'), brawl = has('brawl'); return arts && (arts.val || 0) > (brawl?.val || 0) ? arts : brawl || null; }
+  return (kind && has(kind)) || null;
 }
 
 const SPHERE = /\b(?:correspondence|data|entropy|forces|life|matter|mind|prime|primal utility|spirit|dimensional science|time)\s+([1-5])\b/gi;
 
 /**
  * Not every line in the Combat table is swung or shot.
- * { kind: 'magick', sphere } is cast with Arete; 'power' has its own roll in the book, so nothing is guessed; the rest is a 'weapon'.
+ * { kind: 'magick', sphere } is cast with Arete; 'power' has its own roll in the book; 'weapon' has an Ability; 'unknown' is for the player to say.
  */
-export function attackKind({ name = '', range = '' }, splat, abilities) {
+export function attackKind(weapon, splat, abilities) {
+  const { name = '', range = '' } = weapon;
   if (splat === 'mage') {
     const levels = [...name.matchAll(SPHERE)].map(m => Number(m[1]));
     if (levels.length) return { kind: 'magick', sphere: Math.max(...levels) };
   }
-  const plain = HANDS.test(name) || GUNS.test(name) || THROWN.test(name) || abilities.some(a => new RegExp(`\\b${a.name.replace(/[^a-z ]/gi, '.')}\\b`, 'i').test(name));
-  if (!plain && (/\([A-Z][a-z]+ [1-5]\)/.test(name) || /sight|hearing|^\s*self/i.test(range))) return { kind: 'power' };
-  return { kind: 'weapon' };
+  const ability = guessAbility(weapon, abilities);
+  const rated = name.match(/\(([A-Z][A-Za-z' ]+) [1-5]\)/);
+  if (rated && !abilities.some(a => plainText(a.name) === plainText(rated[1]))) return { kind: 'power' };
+  if (ability) return { kind: 'weapon', ability };
+  return { kind: /sight|hearing|^\s*self/i.test(range) ? 'power' : 'unknown' };
+}
+
+/* ---------- what the player chose ---------- */
+
+export const NO_ROLL = '*none', PICK_EACH_TIME = '*pick', CAST = '*cast';
+
+/**
+ * What a line in the Combat table rolls. `choice` is what the player saved: 'dex+Firearms' or one of the marks above.
+ * Without one it is the sheet's suggestion, and `chosen` is false.
+ */
+export function resolveAttack(weapon, choice, splat, abilities) {
+  const hint = { attr: 'dex', ability: null, ...attackKind(weapon, splat, abilities), chosen: false };
+  if (choice === NO_ROLL) return { ...hint, kind: 'none', chosen: true };
+  if (choice === PICK_EACH_TIME) return { ...hint, kind: 'power', chosen: true };
+  if (choice === CAST && splat === 'mage') return { ...hint, kind: 'magick', chosen: true };
+  const m = /^(str|dex|sta|cha|man|app|per|int|wit)\+(.+)$/.exec(choice || '');
+  if (!m) return hint;
+  const ability = abilities.find(a => a.name.toLowerCase() === m[2].toLowerCase());
+  // the Ability was renamed or removed: ask again instead of guessing
+  return ability ? { kind: 'weapon', attr: m[1], ability, chosen: true } : { kind: 'unknown', attr: m[1], ability: null, chosen: false, lost: m[2] };
 }
 
 /** Reads "Str+1L", "Strength + 2 Agg", "5 (Stun)", "8". Null when there is nothing to roll. */

@@ -2,6 +2,7 @@ import { SAMPLE_CHARACTERS, SAMPLE_TIERS } from './sampleCharacters.js';
 import { preparePrintMirrors, clearPrintMirrors } from './print-prep.js';
 import { buildQuickStart, QUICK_ROLES, QUICK_STYLES } from './quickstart.js';
 import { DICE_RULES, WEREWOLF_FORMS, WOUND_LEVELS, HEALTH_PENALTIES, VAMPIRE_GENERATION } from './rules.js';
+import { missingIdentity } from './identity.js';
 import { computeCreation, nextStepText, nextStep, KNOWLEDGE_WITH_SKILL_ID } from './creation.js';
 import { SPLAT_GUIDES, DOT_SCALE_GUIDE_HTML } from './guide.js';
 import { resolveRoll, resolveInitiative } from './dice.js';
@@ -11,7 +12,7 @@ import { initHints, renderGlossaryHtml, showDotMeaning, hideTip } from './hints.
 import { initPlay, playModeOn, revealInPlay, refreshPlay, openView, setPlayMode } from './play.js';
 import { initCommonRolls, drawCommonRolls } from './common-rolls.js';
 import { initVitals, drawVitals } from './vitals.js';
-import { cleanRolls, resolveRollSpec, initSavedRolls, drawSavedRolls } from './saved-rolls.js';
+import { cleanPins, cleanRolls, resolveRollSpec, initSavedRolls, drawSavedRolls } from './saved-rolls.js';
 import { hydrateContainers } from './hydrate.js';
 import { sanitizeImport, MAX_IMPORT_BYTES, holdRemotePortrait } from './import-guard.js';
 import { linkOrder, getDefaultAdvRowCount, stateFromLink, DEFAULT_MF_ROWS, DEFAULT_COMBAT_ROWS } from './share-link.js';
@@ -21,13 +22,18 @@ import {
 } from './share-codec.js';
 
 import { mergeStates, shareSignature } from './tools.js';
-import { initExtras, refreshExtras, raiseOffer } from './extras.js';
-import { initActions, afterRoll, drawAttackButtons, spendable, spend, weaponRolls, ownRolls, poolList, setPoolByName } from './actions.js';
+import { situationsFor, situationTotal, pressSituation, withSituation, speeds, lifts } from './situation.js';
+import { initExtras, refreshExtras, raiseOffer, openDamage, canTakeDamage, pickArt } from './extras.js';
+import { initSteps, drawSteps, inSteps, afterWho, revealInSteps, goTo } from './steps.js';
+import { IDENTITY } from './identity.js';
+import { initNews } from './whats-new.js';
+import { initEasy, openIdentity, openBlood, openFreebies, beforePlay, drawKeptTip, saidLater } from './easy.js';
+import { initActions, afterRoll, drawAttackButtons, spendable, spend, weaponRolls, weaponsNote, hit, ownRolls, powerGroups, poolList, setPoolByName } from './actions.js';
 import { initPowerCards, openCards, cleanCards } from './power-cards.js';
-import { initFlow, startGuiding, drawNextStep, unfold, creating, stopGuiding } from './flow.js';
+import { initFlow, startGuiding, drawNextStep, unfold, creating, guiding, stopGuiding } from './flow.js';
 import { noteSave, pruneVersions } from './history.js';
 import { CREATION_LIMITS } from './rules.js';
-import { rulesKey, humanType } from './human.js';
+import { rulesKey, humanType, HUMAN_TYPES } from './human.js';
 import { explainResult, ROLLING_GUIDE_HTML } from './explain.js';
 import { initRollHelp, refreshRollHelp, drawPractice } from './explain-ui.js';
 
@@ -125,7 +131,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     },
     rollNow: (el, opts) => rollFromSheetElement(el, opts),
     addToPool: (el) => el.click(),
-    reveal: (el) => { revealInPlay(el); unfold(el); },
+    reveal: (el) => { revealInPlay(el); revealInSteps(el); unfold(el); },
     raiseOffer: (row) => { const d = row?.querySelector('.dots-container'); return d && !playModeOn() ? raiseOffer(d.dataset.id) : null; }
   });
   updateGuidePanel();
@@ -164,6 +170,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     store: storeActiveRolls,
     find: findRollTrait,
     capture: captureRollSpec,
+    pinned: () => activePins().length > 0,
     setUp: setUpRoll,
     toast: showToast
   });
@@ -185,13 +192,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     getPool: (id, paired) => (paired ? getPairedBoxTotal(id) : getDotVal(activeSheet(), id)),
     setPool: setPoolValue,
     setHealth: applyHealthBoxes,
+    pickArt,
     form: () => currentWerewolfForm,
     setForm: (f) => document.querySelector(`.shift-form-btn[data-form="${f}"]`)?.click(),
     openHelper: openHelperBox,
     setUp: setUpRoll,
     setUpPool: setUpFixedPool,
+    redrawAttacks: () => { drawCommonRolls(); drawAttackButtons(activeSheet()); },
     rollPool: rollFixedPool,
-    openCasting: (sphere) => { const c = document.getElementById('mageCasting'); if (sphere) { const s = document.getElementById('castSphere'); s.value = String(sphere); s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); } revealInPlay(c); unfold(c); c.open = true; c.scrollIntoView({ block: 'center' }); },
+    openCasting: (sphere) => { const c = document.getElementById('mageCasting'); if (sphere) { const s = document.getElementById('castSphere'); s.value = String(sphere); s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); } openHelperBox('mageCasting'); },
     toast: showToast
   });
   initFlow({
@@ -199,8 +208,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     fresh: isFreshVisit,
     playing: playModeOn,
     capture: captureCurrentState,
-    next: () => nextStep(computeCreation(captureCurrentState())),
+    next: () => nextStep(computeCreation(captureCurrentState()), { later: saidLater(activeSlotId) }),
     showStep,
+    stepping: inSteps,
     restore: (state) => {
       const portrait = document.getElementById(`${state.splat}_portrait_url`)?.value || '';
       const keep = `${state.splat}_portrait_url`;
@@ -225,11 +235,66 @@ document.addEventListener('DOMContentLoaded', async () => {
     relayout: () => { window.dispatchEvent(new Event('scroll')); autoResizeTextareas(document.getElementById('splat-' + currentSplat) || undefined); },
     slot: () => activeSlotId,
     finished: isFinished,
-    changed: () => { drawSavedRolls(); drawCommonRolls(); drawVitals(); drawTapTip(); drawAttackButtons(activeSheet()); drawNextStep(); updateStartCard(); }
+    beforePlay,
+    changed: () => { drawSavedRolls(); drawCommonRolls(); drawVitals(); drawTapTip(); drawKeptTip(); drawAttackButtons(activeSheet()); drawSteps(); drawNextStep(); updateStartCard(); }
   });
-  initCommonRolls({ splat: () => currentSplat, form: () => currentWerewolfForm, find: findRollTrait, mine: () => activeRolls().length, setUp: setUpRoll, weapons: () => weaponRolls(activeSheet()), own: ownRolls });
-  initVitals({ splat: () => currentSplat, root: activeSheet, wound: () => getActiveWoundPenalty(currentSplat), pools: poolList, setPool: setPoolByName });
+  initCommonRolls({ splat: () => currentSplat, form: () => (currentSplat === 'werewolf' ? currentWerewolfForm : ''), find: findRollTrait, mine: () => activeRolls().length, pins: activePins, setPins: (pins) => { storeOnSlot('pins', cleanPins(pins)); drawSavedRolls(); }, setUp: setUpRoll, weapons: () => weaponRolls(activeSheet()), weaponsNote, hit, own: ownRolls, powers: () => powerGroups(cleanCards(activeSlot()?.cards, currentSplat)), body: bodyNote });
+  initVitals({ splat: () => currentSplat, root: activeSheet, wound: () => getActiveWoundPenalty(currentSplat), pools: poolList, setPool: setPoolByName, damage: openDamage, canTakeDamage });
   document.getElementById('newRollBtn').addEventListener('click', () => toggleDicePanel(true, true));
+  initEasy({
+    splat: () => currentSplat,
+    slot: () => activeSlotId,
+    capture: captureCurrentState,
+    traits: sheetTraits,
+    hasData: hasActiveSheetData,
+    fresh: isFreshVisit,
+    guiding,
+    rolled: () => hasRolled,
+    bloodMax: (gen) => { const m = getVampireGenStats(gen).max; return typeof m === 'number' ? m : 10; },
+    applyState: (state) => {
+      isRestoring = true;
+      restoreState(state);
+      switchSplat(state.splat);
+      isRestoring = false;
+      isSheetDirty = true;
+      saveNow();
+      updateGuideTally();
+      refreshExtras();
+      refreshPlay();
+    },
+    setDots: (dots) => {
+      Object.entries(dots).forEach(([id, v]) => {
+        const box = [...activeSheet().querySelectorAll('.dots-container[data-id], .boxes-container[data-id]')].find(c => c.dataset.id === id);
+        if (box) writeDotValue(box, box.matches('.boxes-container') ? 'square-box' : 'dot', box.matches('.boxes-container'), null, v);
+      });
+      refreshPlay();
+    },
+    changed: () => { drawSteps(); drawNextStep(); refreshPlay(); },
+    afterWho,
+    showMerits: () => { if (inSteps()) goTo('freebies'); else jumpToSection('mechanics'); },
+    play: () => { stopGuiding(activeSlotId); setPlayMode(true); window.scrollTo({ top: 0 }); },
+    download: () => document.getElementById('saveJsonBtn').click(),
+    toast: showToast
+  });
+  initSteps({
+    splat: () => currentSplat,
+    slot: () => activeSlotId,
+    capture: captureCurrentState,
+    traits: sheetTraits,
+    guiding,
+    playing: playModeOn,
+    fresh: isFreshVisit,
+    hasList: () => Boolean(IDENTITY[currentSplat]),
+    identity: () => openIdentity(),
+    blood: () => openBlood(),
+    freebies: openFreebies,
+    changed: () => { drawNextStep(); refreshPlay(); },
+    relayout: () => { window.dispatchEvent(new Event('scroll')); autoResizeTextareas(document.getElementById('splat-' + currentSplat) || undefined); },
+    play: () => beforePlay(() => { stopGuiding(activeSlotId); setPlayMode(true); window.scrollTo({ top: 0 }); }),
+    download: () => document.getElementById('saveJsonBtn').click()
+  });
+  initNews({ fresh: isFreshVisit() });
+  bindClickAway();
   bindTapTip();
   handleLaunchShortcut();
 });
@@ -809,6 +874,7 @@ function jumpToSection(section) {
   const map = getSectionHeaderMap(active);
   const target = map[section];
   if (!target) return;
+  revealInSteps(target);
   unfold(target);
 
   setActiveQuickNavButton(section);
@@ -843,13 +909,14 @@ try { hasRolled = localStorage.getItem(ROLLED_KEY) === '1'; } catch (e) { /* sho
 
 /** "Tap a trait to roll it", until the first roll. */
 function drawTapTip() {
-  document.getElementById('tapTip').hidden = hasRolled || isFreshVisit() || creating() || !hasActiveSheetData();
+  document.getElementById('tapTip').hidden = hasRolled || inSteps() || isFreshVisit() || creating() || !hasActiveSheetData();
 }
 function learnedToRoll() {
   if (hasRolled) return;
   hasRolled = true;
   try { localStorage.setItem(ROLLED_KEY, '1'); } catch (e) { /* this visit only */ }
   drawTapTip();
+  drawKeptTip();
 }
 function bindTapTip() {
   if (diceRollHistory.length) learnedToRoll();
@@ -1145,7 +1212,7 @@ function addCombatRow(splat, hasPathos = (splat === 'wraith')) {
     cells += `<td><input type="text" id="${splat}_combat_${idx}_${c}"></td>`;
   }
   const tr = document.createElement('tr');
-  tr.innerHTML = `${cells}<td class="no-print td-action"><button type="button" class="btn-icon-remove removeCombatRowBtn" title="Remove Attack" aria-label="Remove Attack">&times;</button></td>`;
+  tr.innerHTML = `${cells}<td class="no-print td-action"><input type="text" class="combat-roll" id="${splat}_combat_${idx}_roll" data-late="4" hidden><button type="button" class="btn-icon-remove removeCombatRowBtn" title="Remove Attack" aria-label="Remove Attack">&times;</button></td>`;
   tbody.appendChild(tr);
   return tr;
 }
@@ -1155,10 +1222,10 @@ function reindexCombatRows(tbody) {
   if (!match) return;
   const splat = match[1];
   Array.from(tbody.querySelectorAll('tr')).forEach((tr, rowIdx) => {
-    const inputs = tr.querySelectorAll('input[type=text]');
-    inputs.forEach((inp, colIdx) => {
+    tr.querySelectorAll('input[type=text]:not(.combat-roll)').forEach((inp, colIdx) => {
       inp.id = `${splat}_combat_${rowIdx}_${colIdx}`;
     });
+    tr.querySelector('.combat-roll').id = `${splat}_combat_${rowIdx}_roll`;
   });
 }
 
@@ -2607,6 +2674,7 @@ function bindRosterControls() {
         }
         createNewRosterSlot(orig.splat, clonedState, `Duplicated: ${orig.name}`);
         storeOnSlot('cards', cleanCards(orig.cards, orig.splat));
+        storeOnSlot('pins', cleanPins(orig.pins));
         storeActiveRolls(cleanRolls(orig.rolls, orig.splat));
         drawSavedRolls();
         renderRosterUI();
@@ -3033,6 +3101,7 @@ function bindSaveControls() {
       refreshExtras();
     },
     applyHealth: applyHealthBoxes,
+    spend,
     healthDrawn: drawVitals,
     setUp: setUpRoll,
     traits: sheetTraits,
@@ -3040,6 +3109,7 @@ function bindSaveControls() {
     rollPool: rollFixedPool,
     refreshGuide: updateGuidePanel,
     wound: () => getActiveWoundPenalty(currentSplat),
+    setUpPool: setUpFixedPool,
     // `wounds: false` for soak and Arete, which wound penalties never touch
     setDice: (pool, difficulty, label, about) => { setFixedPool(pool, difficulty, label, about); showToast(`${label}: ${pool}d10, difficulty ${difficulty}`); },
     changed: () => { isSheetDirty = true; scheduleAutoSave(); },
@@ -3308,7 +3378,8 @@ function saveAsJson() {
   const payload = {
     ...state,
     ...(activeRolls().length ? { savedRolls: activeRolls() } : {}),
-    ...(activeSlot()?.cards?.length ? { powerCards: cleanCards(activeSlot().cards, currentSplat) } : {})
+    ...(activeSlot()?.cards?.length ? { powerCards: cleanCards(activeSlot().cards, currentSplat) } : {}),
+    ...(activePins().length ? { pinnedRolls: activePins() } : {})
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -3338,7 +3409,7 @@ function importJsonFile(file, fromRosterModal = false) {
       // Multi-character roster backup import
       if (result.kind === 'roster') {
         const store = loadGlobalStore();
-        const imported = result.states.map((st, i) => ({ ...createSlotRecord(st), rolls: result.rolls[i], cards: result.cards[i] }));
+        const imported = result.states.map((st, i) => ({ ...createSlotRecord(st), rolls: result.rolls[i], cards: result.cards[i], pins: result.pins[i] }));
         store.roster.push(...imported);
         saveGlobalStore(store);
         switchToRosterSlot(imported[0].id);
@@ -3362,6 +3433,7 @@ function importJsonFile(file, fromRosterModal = false) {
       isSheetDirty = false;
       saveNow();
       if (result.cards.length) storeOnSlot('cards', result.cards);
+      if (result.pins.length) storeOnSlot('pins', result.pins);
       if (result.rolls.length) { storeActiveRolls(result.rolls); drawSavedRolls(); }
       if (heldPortrait) offerHeldPortrait(parsed.splat, heldPortrait);
       if (fromRosterModal) renderRosterUI();
@@ -3750,18 +3822,91 @@ function toggleGuide() {
 
 let selectedDiceTraits = [];
 let rollContext = null; // where a helper's pool came from
+let situation = {}; // cover, aiming and so on for this one roll
+let longTask = null; // successes counted so far on something that takes several rolls
+const situationNow = () => situationTotal(currentSplat, situation);
+const baseDifficulty = () => document.getElementById('diceDiffInput').value;
+const difficultyNow = () => (baseDifficulty() === '' ? '' : withSituation(parseInt(baseDifficulty(), 10) || 6, situationNow().diff));
+const poolNow = () => (parseInt(document.getElementById('dicePoolInput').value, 10) || 0) + situationNow().dice;
+
+function setSituation(next) {
+  situation = next;
+  drawSituation();
+  updateEffectivePoolNote();
+}
+
+function drawSituation() {
+  const box = document.getElementById('situationBox');
+  const groups = situationsFor(currentSplat);
+  box.hidden = !groups;
+  if (!groups) return;
+  const make = (tag, props) => Object.assign(document.createElement(tag), props);
+  const focused = document.activeElement?.dataset?.situation;
+  document.getElementById('situationBody').replaceChildren(...Object.entries(groups).flatMap(([who, list]) => {
+    const row = make('div', { className: 'realm-picks' });
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', who);
+    list.forEach(s => {
+      const n = situation[s.key] || 0;
+      const by = s.diff ? `${Math.abs(s.diff)} ${s.diff > 0 ? 'harder' : 'easier'}` : `+${s.dice} ${s.dice === 1 ? 'die' : 'dice'}`;
+      const b = make('button', { type: 'button', className: 'btn btn-sm', textContent: `${s.label}${n > 1 ? `: ${n}` : ''}`, title: `${by}${s.max ? ' each, press again for more' : ''}${s.from ? `. Rule from ${s.from}` : ''}` });
+      b.append(make('small', { textContent: ` ${by}${s.max ? ' each' : ''}${s.from ? ` (${s.from})` : ''}` }));
+      b.dataset.situation = s.key;
+      b.setAttribute('aria-pressed', String(n > 0));
+      b.addEventListener('click', () => setSituation(pressSituation(currentSplat, situation, s.key)));
+      row.append(b);
+    });
+    return [make('p', { className: 'realm-label', textContent: who === 'You' ? 'You' : 'Your target' }), row];
+  }));
+  if (focused) document.querySelector(`[data-situation="${focused}"]`)?.focus({ preventScroll: true });
+}
+
+/** Adds up successes over several rolls. Nothing is counted until the player says so. */
+function drawLongTask(result) {
+  const host = document.getElementById('longTask');
+  const n = result && (!rollContext || rollContext.slow || rollContext.long || longTask !== null) && !rollContext?.noBotch ? Math.max(0, result.netSuccesses) : 0;
+  const button = (textContent, onclick, accent) => Object.assign(document.createElement('button'), { type: 'button', className: `btn btn-sm${accent ? ' btn-accent' : ''}`, textContent, onclick });
+  const words = (k) => `${k} ${k === 1 ? 'success' : 'successes'}`;
+  const parts = [];
+  if (longTask === null) {
+    if (n) parts.push(button('Count toward a long task', () => { longTask = n; drawLongTask(null); }));
+  } else {
+    parts.push(Object.assign(document.createElement('span'), { textContent: `Long task: ${words(longTask)} so far.${result?.isBotch ? ' A botch loses them all.' : ''}` }));
+    if (n) parts.push(button(`Add ${n}`, () => { longTask += n; drawLongTask(null); }, true));
+    if (result?.isBotch) parts.push(button('Back to 0', () => { longTask = 0; drawLongTask(null); }, true));
+    parts.push(button('Finish', () => { longTask = null; drawLongTask(null); }));
+  }
+  host.hidden = !parts.length;
+  host.replaceChildren(...parts);
+}
+
+/** The same roll once more, 1 harder. Set up only: the player still presses Roll. */
+function setUpRetry(last, difficulty) {
+  if (!applyRollSpec({ ...last.spec, difficulty }, { context: last.context })) return; // Willpower is asked for afresh
+  setSituation(last.situation || {});
+  clearResult();
+}
 
 /** The roll the dice panel is set to, for the explanation and the copy buttons. */
 function currentRoll() {
   const val = (id) => document.getElementById(id)?.value;
   const on = (id) => Boolean(document.getElementById(id)?.checked);
   return {
-    parts: selectedDiceTraits.map(t => [`${t.name}${t.formTag || ''}`, t.val]),
+    parts: [...selectedDiceTraits.map(t => [`${t.name}${t.formTag || ''}`, t.val]), ...(selectedDiceTraits.length && situationNow().dice ? [['Situation', situationNow().dice]] : [])],
     ...(rollContext || {}),
-    pool: val('dicePoolInput'), difficulty: val('diceDiffInput'),
+    pool: String(poolNow()), difficulty: String(difficultyNow()),
     specialty: on('diceSpecialtyToggle'), willpower: on('diceWillpowerToggle'),
     wound: getActiveWoundPenalty(currentSplat), applyWound: on('diceWoundToggle')
   };
+}
+
+/** How fast this character moves and what they lift, for the Do tab. */
+function bodyNote() {
+  if (currentSplat === 'wraith') return '';
+  const at = (k) => getEffectiveAttrVal(currentSplat, k, activeSheet());
+  const form = currentSplat === 'werewolf' ? currentWerewolfForm : '';
+  const speed = speeds(at('dex'), { form, hurt: Math.max(0, WOUND_LEVELS.indexOf(getActiveWoundPenalty(currentSplat))) });
+  return `${speed} Strength ${at('str')} lifts about ${lifts(at('str'))} kg without a roll; for more, roll Willpower at difficulty 9.`;
 }
 
 /* ---------- saved rolls and Roll again ---------- */
@@ -3774,6 +3919,8 @@ function activeSlot() {
 const activeRolls = () => cleanRolls(activeSlot()?.rolls, currentSplat);
 
 /** Keeps something beside the character that is not part of the sheet or its share link. */
+const activePins = () => cleanPins(activeSlot()?.pins);
+
 function storeOnSlot(key, value) {
   if (!loadGlobalStore().roster.some(s => s.id === activeSlotId)) saveNow();
   const store = loadGlobalStore();
@@ -3805,7 +3952,7 @@ function openHelperBox(id) {
   unfold(box);
   if (box.tagName === 'DETAILS') box.open = true;
   toggleDicePanel(false);
-  box.scrollIntoView({ block: 'center' });
+  box.scrollIntoView({ block: box.offsetHeight > innerHeight * 0.7 ? 'start' : 'center' });
   [...box.querySelectorAll('select, input, button')].find(x => x.offsetParent && !x.disabled)?.focus({ preventScroll: true });
 }
 
@@ -3969,9 +4116,11 @@ let lastRoll = null; // { initiative } or { spec, willpower, context }
 function rollAgain() {
   if (!lastRoll) return;
   if (lastRoll.initiative) { executeInitiativeRoll(); return; }
-  if (applyRollSpec(lastRoll.spec, lastRoll)) executeWodRoll();
+  const again = lastRoll.situation || {};
+  if (applyRollSpec(lastRoll.spec, lastRoll)) { setSituation(again); executeWodRoll(); }
 }
 document.addEventListener('wod:splatchange', () => {
+  longTask = null; drawLongTask(null); setSituation({});
   lastRoll = null; // another character's roll means nothing here
   const b = document.getElementById('rollAgainBtn');
   if (b) b.hidden = true;
@@ -3983,6 +4132,26 @@ const REFLEXIVE_IDS = ['_wp_dots', '_faith_dots', '_humanity_dots', '_path_dots'
 
 let diceRollHistory = [];
 let lastRollClipboardText = '';
+
+/* ---------- a click on an empty spot closes the Dice Roller or the Guide ---------- */
+
+const BUSY = 'a, button, input, select, textarea, label, summary, dialog, table, [role="button"], [contenteditable], .dice-panel, .guide-panel, .floating-dock, .app-bar, .trait-row, .trait-flex-row, .dots-container, .boxes-container, .health-box, .saved-roll, .play-bar .vital, .tap-tip, .next-step, .step-bar, .roll-menu, #toastContainer, .trait-tip, .update-banner, .mini-header';
+
+function bindClickAway() {
+  let from = null;
+  const empty = (t) => t instanceof Element && t.isConnected && !t.closest(BUSY);
+  document.addEventListener('pointerdown', (e) => { from = e.isPrimary && e.button === 0 && empty(e.target) ? [e.clientX, e.clientY, String(getSelection())] : null; }, true);
+  document.addEventListener('click', (e) => {
+    const start = from;
+    from = null;
+    const dice = document.getElementById('dicePanel'), guide = document.getElementById('guidePanel');
+    if (!start || !empty(e.target) || !(dice?.classList.contains('open') || guide?.classList.contains('open'))) return;
+    const picked = String(getSelection());
+    if (Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 8 || (picked && picked !== start[2])) return; // a drag, or text just selected
+    if (dice.classList.contains('open')) toggleDicePanel(false); // the roll stays set up
+    if (guide.classList.contains('open')) toggleGuide();
+  });
+}
 
 function toggleDicePanel(forceOpen, full = false) {
   const panel = document.getElementById('dicePanel');
@@ -4025,7 +4194,9 @@ function updateEffectivePoolNote() {
   hint.textContent = rollContext?.hint || '';
   hint.hidden = !rollContext?.hint;
 
-  const base = Math.max(0, parseInt(poolInput.value, 10) || 0);
+  const extra = situationNow();
+  document.getElementById('situationNote').textContent = extra.names.length ? `: ${[extra.diff ? `${Math.abs(extra.diff)} ${extra.diff > 0 ? 'harder' : 'easier'}` : '', extra.dice ? `${extra.dice} more ${extra.dice === 1 ? 'die' : 'dice'}` : ''].filter(Boolean).join(', ') || 'no change'}` : '';
+  const base = Math.max(0, poolNow());
   const wound = getActiveWoundPenalty(currentSplat);
   const applyWound = woundToggle && woundToggle.checked && wound.penalty < 0;
 
@@ -4040,7 +4211,7 @@ function updateEffectivePoolNote() {
   }
   const effective = Math.max(0, base + (applyWound ? wound.penalty : 0));
   const rollBtn = document.getElementById('rollDiceBtn');
-  if (rollBtn && !needsDiff) rollBtn.textContent = `Roll ${effective} ${effective === 1 ? 'die' : 'dice'}`;
+  if (rollBtn && !needsDiff) rollBtn.textContent = `Roll ${effective} ${effective === 1 ? 'die' : 'dice'}${extra.diff ? ` at ${difficultyNow()}` : ''}`;
   if (dockBadge) {
     dockBadge.textContent = `${effective} ${effective === 1 ? 'die' : 'dice'}`;
     dockBadge.classList.remove('incap');
@@ -4081,6 +4252,8 @@ function syncDiceWoundPenalty() {
 }
 
 function clearDiceSelection() {
+  situation = {};
+  drawSituation();
   selectedDiceTraits = [];
   rollContext = null;
   document.querySelectorAll('.trait-selected-roll').forEach(el => el.classList.remove('trait-selected-roll'));
@@ -4156,7 +4329,7 @@ function refreshSelectedDiceTraits() {
 function selectTraitForDice(traitObj) {
   rollContext = null;
   const answered = document.getElementById('diceResultBox').style.display !== 'none' && lastRoll;
-  if (answered) { selectedDiceTraits = []; askDifficulty(); } // the last roll is finished: this tap starts a new one
+  if (answered) { selectedDiceTraits = []; situation = {}; drawSituation(); askDifficulty(); } // the last roll is finished: this tap starts a new one
   clearResult();
   document.querySelectorAll('.trait-selected-roll').forEach(el => el.classList.remove('trait-selected-roll'));
 
@@ -4205,7 +4378,7 @@ function executeWodRoll() {
   tidyDiceInputs();
   if (document.getElementById('diceDiffInput').value === '') { showToast('Pick a difficulty first'); return; }
   learnedToRoll();
-  lastRoll = { spec: captureRollSpec(), willpower: document.getElementById('diceWillpowerToggle').checked, context: rollContext };
+  lastRoll = { spec: captureRollSpec(), willpower: document.getElementById('diceWillpowerToggle').checked, context: rollContext, situation };
   tidyDiceInputs();
   document.getElementById('rollAgainBtn').hidden = false;
   const specialty = document.getElementById('diceSpecialtyToggle').checked;
@@ -4213,8 +4386,8 @@ function executeWodRoll() {
   const woundToggle = document.getElementById('diceWoundToggle');
   const wound = getActiveWoundPenalty(currentSplat);
   const result = resolveRoll({
-    pool: document.getElementById('dicePoolInput').value,
-    difficulty: document.getElementById('diceDiffInput').value,
+    pool: String(poolNow()),
+    difficulty: String(difficultyNow()),
     specialty,
     willpower: spendWp,
     noBotch: Boolean(rollContext?.noBotch),
@@ -4222,7 +4395,11 @@ function executeWodRoll() {
     applyWound: Boolean(woundToggle && woundToggle.checked)
   });
   const { difficulty, effectivePool, dice, outcomeLabel, outcomeClass } = result;
-  afterRoll(result, { after: rollContext?.after, usesNightmare: rollsGlamour() });
+  const last = lastRoll;
+  // V20: trying again is harder, but not for attacks, ambushes or chases
+  const next = (parseInt(baseDifficulty(), 10) || 6) + 1;
+  afterRoll(result, { after: rollContext?.after, usesNightmare: rollsGlamour(), retry: next <= 10 && rollContext?.slow ? { difficulty: next, run: () => setUpRetry(last, next) } : null });
+  drawLongTask(result);
   const applyWound = result.wounded;
 
   const resultBox = document.getElementById('diceResultBox');
@@ -4260,6 +4437,7 @@ function executeWodRoll() {
   const mods = [];
   if (specialty) mods.push('Specialty');
   if (spendWp) mods.push('Willpower +1');
+  mods.push(...situationNow().names);
   if (applyWound && wound.penalty < 0) mods.push(wound.incapacitated ? 'Incapacitated' : `Wound ${wound.penalty}`);
 
   const diceStr = dice.map(d => d.val).join(', ');
@@ -4481,6 +4659,12 @@ function bindStartCard() {
       const host = document.getElementById('startSamples');
       host.hidden = !host.hidden;
       if (!host.hidden) host.querySelector('button')?.focus();
+    } else if (how === 'copy') {
+      hideCard();
+      saveNow();
+      window.scrollTo({ top: 0 });
+      document.getElementById(currentSplat + '_char_name')?.focus({ preventScroll: true });
+      showToast('Copy it in. It saves as you go, and nothing is counted.');
     } else if (how === 'scratch') {
       hideCard();
       saveNow();
@@ -4488,7 +4672,7 @@ function bindStartCard() {
       drawNextStep();
       refreshExtras();
       window.scrollTo({ top: 0 });
-      document.getElementById(currentSplat + '_char_name')?.focus({ preventScroll: true });
+      if (!openIdentity()) document.getElementById(currentSplat + '_char_name')?.focus({ preventScroll: true });
     }
   });
   updateStartCard();
@@ -4497,7 +4681,9 @@ function bindStartCard() {
 /** "Show me" on the next-step line. */
 function showStep(step) {
   if (step.target === 'play') { stopGuiding(activeSlotId); setPlayMode(true); window.scrollTo({ top: 0 }); return; }
-  if (step.target === 'freebies') { setGuideTab('creation'); if (!document.getElementById('guidePanel').classList.contains('open')) toggleGuide(); return; }
+  if (step.target === 'identity') { openIdentity(); return; }
+  if (step.target === 'blood') { openBlood(); return; }
+  if (step.target === 'freebies') { openFreebies(); return; }
   const root = activeSheet();
   const group = CREATION_LIMITS[rulesKey(captureCurrentState())]?.traits.find(t => t.label === step.target);
   const el = group
@@ -4524,6 +4710,10 @@ function openQuickStart() {
       ? `Makes a new ${lineName} character; your current one stays in the roster. Change the game line first if you want a different one.`
       : `Fills this blank ${lineName} sheet. Change the game line first if you want a different one.`;
   }
+  const human = document.getElementById('quickHuman');
+  human.hidden = currentSplat !== 'mortal';
+  const now = humanType(captureCurrentState())?.key || 'Ordinary';
+  human.querySelectorAll('input').forEach(i => { i.checked = i.value === now; });
   openModal(dlg);
 }
 
@@ -4549,6 +4739,15 @@ function bindQuickStart() {
     const text = document.createElement('span'); text.append(name, blurb);
     label.append(input, text);
     rolesEl.appendChild(label);
+  });
+  HUMAN_TYPES.forEach(t => {
+    const label = document.createElement('label');
+    label.className = 'quickstart-role';
+    const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'quickHuman', value: t.key });
+    const text = document.createElement('span');
+    text.append(Object.assign(document.createElement('b'), { textContent: t.label }), Object.assign(document.createElement('small'), { textContent: t.blurb }));
+    label.append(input, text);
+    document.getElementById('quickHumanTypes').append(label);
   });
   QUICK_STYLES.forEach(st => {
     const label = document.createElement('label');
@@ -4576,7 +4775,7 @@ function bindQuickStart() {
 
 function applyQuickStart(roleKey, style) {
   const sp = currentSplat;
-  const chosenType = humanType(captureCurrentState())?.key || '';
+  const chosenType = sp === 'mortal' ? document.querySelector('input[name="quickHuman"]:checked')?.value || '' : '';
   if (hasActiveSheetData()) createNewRosterSlot(sp, null, '');
   const container = document.getElementById('splat-' + sp);
   if (!container) return;
@@ -4613,7 +4812,9 @@ function applyQuickStart(roleKey, style) {
   drawNextStep();
   refreshExtras();
   window.scrollTo({ top: 0 });
-  showToast(`${q.role.label} filled in.${q.notes.length ? ' ' + q.notes.join(' ') : ''}`);
+  const notes = q.notes.filter(n => !/set (it|them) on the sheet/.test(n)); // the next window sets those
+  showToast(`${q.role.label} filled in.${notes.length ? ' ' + notes.join(' ') : ''}`);
+  if (missingIdentity(captureCurrentState()).length) openIdentity();
 }
 
 function bindPrintDialog() {
@@ -4699,8 +4900,8 @@ function bindDice3d() {
   if (link) {
     link.addEventListener('click', () => {
       const params = new URLSearchParams({
-        pool: String(Math.max(1, parseInt(document.getElementById('dicePoolInput').value, 10) || 1)),
-        diff: document.getElementById('diceDiffInput').value || '6'
+        pool: String(Math.max(1, poolNow())),
+        diff: String(difficultyNow() || 6)
       });
       if (document.getElementById('diceSpecialtyToggle').checked) params.set('spec', '1');
       if (document.getElementById('diceWillpowerToggle').checked) params.set('wp', '1');

@@ -130,7 +130,7 @@ async function sheetMarkup() {
 const dots = '<span class="dot"></span>'.repeat(10);
 const BLANK_ROW = {
   mf: () => '<tr><td><input type="text"></td><td><input type="text"></td><td><input type="text"></td></tr>',
-  combat: (sp) => `<tr>${'<td><input type="text"></td>'.repeat(sp === 'wraith' ? 8 : 7)}</tr>`,
+  combat: (sp) => `<tr>${'<td><input type="text"></td>'.repeat(sp === 'wraith' ? 8 : 7)}<td><input type="text" class="combat-roll" data-late="4"></td></tr>`,
   adv: () => `<div class="trait-flex-row"><input type="text"><div class="dots-container">${dots}</div></div>`,
   abi: () => `<div class="trait-flex-row"><input type="text"><input type="text"><div class="dots-container">${dots}</div></div>`
 };
@@ -144,7 +144,7 @@ const setRows = (doc) => (sp, counts) => {
     if (!body) return;
     body.innerHTML = BLANK_ROW[kind](sp).repeat(counts[n]);
     [...body.children].forEach((row, i) => {
-      row.querySelectorAll('input').forEach((inp, c) => { inp.id = `${sp}_${key}_${i}_${names ? names[c] : c}`; });
+      row.querySelectorAll('input').forEach((inp, c) => { inp.id = `${sp}_${key}_${i}_${inp.matches('.combat-roll') ? 'roll' : (names ? names[c] : c)}`; });
       row.querySelectorAll('.dots-container').forEach(d => { d.dataset.id = `${sp}_${key}_${i}_dots`; });
     });
   });

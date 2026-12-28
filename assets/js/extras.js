@@ -10,8 +10,10 @@ import {
   HUMAN_TYPES, humanType, PATHS, PHENOMENA, FAITH_LABELS, FAITH_START_MAX, faithDots, faithRoll, pathRoll, psychicRoll, psychicCap
 } from './human.js';
 import { howBox } from './explain-ui.js';
+import { CASTING_CHANGES, fallDamage } from './situation.js';
 import { afterCasting, afterCost } from './actions.js';
 import { purchases } from './buy.js';
+import { keepPoolsInStep } from './easy.js';
 import { creating } from './flow.js';
 import { computeCreation } from './creation.js';
 
@@ -164,8 +166,18 @@ function bindCasting() {
   const kind = byId('castKind');
   Object.entries(CASTING_KINDS).forEach(([v, k]) => kind.append(el('option', { value: v, textContent: k.label })));
   const out = byId('castResult');
+  const picks = byId('castChanges');
+  CASTING_CHANGES.forEach(([label, by]) => {
+    const b = button(label, () => { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); show(); });
+    b.append(el('small', { textContent: ` ${Math.abs(by)} ${by > 0 ? 'harder' : 'easier'}` }));
+    b.dataset.by = by;
+    b.setAttribute('aria-pressed', 'false');
+    picks.append(b);
+  });
+  const changes = () => [...picks.querySelectorAll('[aria-pressed="true"]')].reduce((t, b) => t + Number(b.dataset.by), 0);
+  const quint = () => Math.min(3, Math.max(0, parseInt(byId('castQuint').value, 10) || 0));
   const read = () => castingRoll({
-    sphere: byId('castSphere').value, kind: kind.value, modifier: byId('castMod').value,
+    sphere: byId('castSphere').value, kind: kind.value, modifier: (parseInt(byId('castMod').value, 10) || 0) + changes() - quint(),
     arete: api.capture().dots?.mage_arete_dots
   });
   const about = (r) => ({
@@ -184,7 +196,7 @@ function bindCasting() {
   root.addEventListener('toggle', show);
   byId('castRollBtn').addEventListener('click', () => {
     const r = read();
-    api.setDice(r.pool, r.difficulty, 'Magick (Arete)', { wounds: false, ...about(r), after: afterCasting(kind.value, byId('castSphere').value) });
+    api.setDice(r.pool, r.difficulty, 'Magick (Arete)', { wounds: false, long: true, ...about(r), after: afterCasting(kind.value, byId('castSphere').value, quint()) });
   });
 }
 
@@ -261,7 +273,7 @@ const dotsBox = (id) => document.querySelector(`#splat-mortal .dots-container[da
 function humanParts() {
   const col = (n) => n?.closest('.col');
   return {
-    numina: { nodes: [col(byId('mortal_adv_0_tbody'))], hideFor: ['Ordinary', 'True Faith'], used: (st) => Object.entries(st.inputs).some(([k, v]) => /^mortal_adv_0_/.test(k) && v.trim()) || Object.entries(st.dots).some(([k, v]) => /^mortal_adv_0_/.test(k) && v > 0) },
+    numina: { nodes: [col(byId('mortal_adv_0_tbody')), byId('numinaHelper')], hideFor: ['Ordinary', 'True Faith'], used: (st) => Object.entries(st.inputs).some(([k, v]) => /^mortal_adv_0_/.test(k) && v.trim()) || Object.entries(st.dots).some(([k, v]) => /^mortal_adv_0_/.test(k) && v > 0) },
     rituals: { nodes: [byId('numinaExtra')], hideFor: ['Ordinary', 'True Faith', 'Psychic', ''], used: (st) => ['mortal_cast_attr', 'mortal_affinity', 'mortal_rituals'].some(k => (st.inputs[k] || '').trim()) },
     virtues: { nodes: [col(dotsBox('mortal_adv_2_courage'))], hideFor: ['Sorcerer', 'Psychic'], used: (st) => Object.entries(st.dots).some(([k, v]) => /^mortal_adv_2_/.test(k) && v > 1) },
     humanity: { nodes: [dotsBox('mortal_humanity_dots')?.closest('.pool-box')], hideFor: ['Sorcerer', 'Psychic'], used: (st) => st.dots.mortal_humanity_dots > 0 },
@@ -467,6 +479,107 @@ function extraLevelsField(st) {
   return [el('div', { className: 'cast-grid' }, field(troll ? 'Oaths sworn (extra Bruised)' : 'Extra Bruised levels', s)), ...(text ? [el('p', { className: 'damage-note', textContent: text })] : [])];
 }
 
+/** Falling and fire: the same in V20 p.296-297, W20 p.258, M20 p.439 and C20 p.292-293. */
+function hazards(sp, ui, refresh) {
+  const far = el('input', { type: 'number', min: 0, max: 999, value: ui.fell || '' });
+  far.setAttribute('aria-label', 'Metres fallen');
+  far.addEventListener('input', () => { ui.fell = far.value; });
+  const go = button('Roll the fall', () => {
+    const f = fallDamage(far.value);
+    if (!f.dice) { api.toast('Under 3 metres does no damage'); return; }
+    api.setUpPool(f.dice, 6, `Fall: ${far.value} metres`, { noBotch: true, hint: `One die for every 3 metres, 10 at most. ${f.type === 'lethal' ? 'Lethal from 30 metres.' : 'Bashing.'}`,
+      after: (r) => (r.netSuccesses > 0 ? { text: `${r.netSuccesses} ${f.type}. You can still soak.`, label: 'Put it in Damage taken', run: () => { Object.assign(ui, { amount: r.netSuccesses, type: f.type, special: false }); refresh(); } } : { text: 'You land without harm.' }) });
+  });
+  const box = el('details', { className: 'hazards', open: Boolean(ui.hazards) }, el('summary', { textContent: 'Falling or fire' }),
+    el('div', { className: 'cast-grid' }, field('Metres fallen', far)), go,
+    note('Fire: 1 aggravated level a turn from a torch, 2 from a bonfire, 3 from an inferno. It needs no roll, and it lasts until you get out.'));
+  box.addEventListener('toggle', () => { ui.hazards = box.open; });
+  return box;
+}
+
+/** Marking and rolling soak, for the helper on the sheet and the window in Play. */
+function damageMoves(sp, ui, refresh) {
+  const st = api.capture();
+  const ids = healthIds(st, sp === 'changeling' && ui.special);
+  const setTrack = (boxes) => api.applyHealth(Object.fromEntries(ids.map((id, i) => [id, boxes[i]])));
+  const mark = (soaked) => {
+    const n = damageAfterSoak(sp, ui.type, ui.amount, soaked);
+    const r = markDamage(sp, ids.map(id => api.capture().health[id] || 'empty'), ui.type, n);
+    setTrack(r.boxes);
+    ui.soaked = 0;
+    api.toast(`${n ? `${n} ${DAMAGE_TYPES[ui.type].toLowerCase()} marked` : 'Nothing gets through'}${r.status && n ? `. ${r.status}` : ''}`);
+    refresh();
+  };
+  const soak = soakPool(st, ui.type, ui.special);
+  const about = { parts: (soak.pool ? soak.parts : []).map(t => [t.replace(/ \d+$/, ''), Number(t.match(/\d+$/)[0])]), why: 'Each success removes one level of damage.' };
+  const rollSoak = () => api.rollPool(soak.pool, soak.difficulty, 'Soak', { ...about, noBotch: true, after: (res) => {
+    const got = Math.max(0, res.netSuccesses);
+    const left = damageAfterSoak(sp, ui.type, ui.amount, got);
+    return left ? { text: `You soak ${got}.`, label: `Mark ${left} ${DAMAGE_TYPES[ui.type].toLowerCase()}`, run: () => mark(got) } : { text: 'You soak all of it.' };
+  } });
+  const track = ids.map(id => st.health[id] || 'empty');
+  const heal = nextHealing(sp, track, { chimerical: sp === 'changeling' && ui.special, human: healsLikeHuman(st) });
+  return { st, ids, track, soak, about, mark, rollSoak, heal, healOne: () => { setTrack(heal.boxes); refresh(); } };
+}
+
+export const canTakeDamage = () => Boolean(soakPool(api.capture(), 'bashing'));
+const KINDS = { bashing: 'Fists, clubs, falls', lethal: 'Blades, bullets', aggravated: 'Fire and the worst wounds' };
+let hitDialog = null;
+
+/** "I got hit" and "Heal" in Play: how much, what kind, soak, mark. */
+export function openDamage(healing = false) {
+  const sp = api.splat(), ui = { amount: 1, soaked: 0, type: 'bashing', special: false };
+  if (!hitDialog) {
+    hitDialog = el('dialog', { className: 'modal-overlay no-print easy-dialog easy-hit' });
+    hitDialog.addEventListener('click', (e) => { if (e.target === hitDialog) hitDialog.close(); });
+    document.body.append(hitDialog);
+  }
+  const close = () => hitDialog.close();
+  const draw = (focus) => {
+    const m = damageMoves(sp, ui, () => { refreshExtras(); if (healing) draw('heal'); });
+    hitDialog.setAttribute('aria-label', healing ? 'Heal' : 'I got hit');
+    const special = SOAK_SPECIAL[sp];
+    const tick = special && el('input', { type: 'checkbox', checked: ui.special, onchange: () => { ui.special = tick.checked; if (sp === 'werewolf' && tick.checked) ui.type = 'aggravated'; draw('special'); } });
+    if (tick) tick.dataset.at = 'special';
+    const kids = [el('h3', { textContent: healing ? 'Heal' : 'I got hit' })];
+    if (healing) {
+      if (sp === 'changeling') kids.push(el('label', { className: 'damage-special' }, tick, ' Chimerical health'));
+      kids.push(el('p', { textContent: m.heal ? `Next to heal: ${m.heal.level} (${m.heal.type}). Takes ${m.heal.time} (${m.heal.page}).` : 'Nothing left to heal.' }));
+      const b = button('Heal this level', m.healOne, 'btn btn-accent');
+      b.dataset.at = 'heal';
+      // vampires pay Blood for it: offered, never taken
+      const blood = m.heal && sp === 'vampire' ? Number(/(\d+) blood/i.exec(m.heal.time)?.[1]) || 0 : 0;
+      const pay = blood ? button(`Spend ${blood} Blood and heal`, () => { if (api.spend('blood', blood)) m.healOne(); }, 'btn btn-accent') : null;
+      if (pay) { pay.dataset.at = 'heal'; delete b.dataset.at; b.className = 'btn'; b.textContent = 'Heal without spending'; }
+      kids.push(el('div', { className: 'card-foot' }, ...(pay ? [pay] : []), ...(m.heal ? [b] : []), button('Close', close, 'btn')));
+    } else {
+      const amount = el('b', { textContent: ui.amount });
+      amount.setAttribute('aria-live', 'polite');
+      const step = (by, sign, label) => { const b = button(sign, () => { ui.amount = Math.min(30, Math.max(1, ui.amount + by)); draw(label); }, 'mini-step'); b.setAttribute('aria-label', label); b.dataset.at = label; return b; };
+      kids.push(el('div', { className: 'hit-amount' }, el('span', { textContent: 'Levels of damage' }), step(-1, '\u2212', 'One less'), amount, step(1, '+', 'One more')));
+      kids.push(el('div', { className: 'hit-kinds', role: 'group' }, ...Object.entries(DAMAGE_TYPES).map(([k, label]) => {
+        const b = button('', () => { ui.type = k; draw(k); }, 'btn');
+        b.append(el('strong', { textContent: label }), el('small', { textContent: KINDS[k] }));
+        b.dataset.at = k;
+        b.setAttribute('aria-pressed', String(ui.type === k));
+        return b;
+      })));
+      if (special) kids.push(el('label', { className: 'damage-special' }, tick, ` ${special}`));
+      if (m.soak.note) kids.push(el('p', { className: 'helper-note', textContent: m.soak.note }));
+      if (!m.soak.pool) kids.push(el('p', { textContent: 'You cannot soak this.' }));
+      const all = button(`Mark all ${ui.amount}`, () => { close(); m.mark(0); }, m.soak.pool ? 'btn' : 'btn btn-accent');
+      kids.push(el('div', { className: 'card-foot' }, ...(m.soak.pool ? [button(`Soak with ${m.soak.pool} ${m.soak.pool === 1 ? 'die' : 'dice'}`, () => { close(); m.rollSoak(); }, 'btn btn-accent')] : []), all, button('Cancel', close, 'btn')));
+    }
+    hitDialog.replaceChildren(el('div', { className: 'modal-content card-box easy-box' }, ...kids));
+    (hitDialog.querySelector(`[data-at="${focus}"]`) || hitDialog.querySelector('.btn-accent, .btn'))?.focus({ preventScroll: true });
+  };
+  draw();
+  if (!hitDialog.open) hitDialog.showModal();
+}
+
+/** Chooses this Art in the cantrip helper. */
+export function pickArt(id) { cantrip.art = id; drawCantrip(api.capture()); }
+
 function drawDamage(st) {
   const sp = st.splat;
   const card = document.querySelector(`#splat-${sp} .health-card`);
@@ -479,11 +592,7 @@ function drawDamage(st) {
   const amount = el('input', { type: 'number', min: 0, max: 30, value: ui.amount });
   const soaked = el('input', { type: 'number', min: 0, max: 30, value: ui.soaked });
   const type = pick(Object.entries(DAMAGE_TYPES), ui.type);
-  const chimerical = sp === 'changeling' && ui.special;
-  const ids = healthIds(st, chimerical);
-  const track = ids.map(id => st.health[id] || 'empty');
-  const soak = soakPool(st, ui.type, ui.special);
-  const setTrack = (boxes) => api.applyHealth(Object.fromEntries(ids.map((id, i) => [id, boxes[i]])));
+  const { soak, about, mark, rollSoak, heal, healOne } = damageMoves(sp, ui, refresh);
 
   amount.addEventListener('input', () => { ui.amount = amount.value; });
   soaked.addEventListener('input', () => { ui.soaked = soaked.value; });
@@ -498,29 +607,15 @@ function drawDamage(st) {
   }
   kids.push(el('p', { className: 'cast-result', textContent: soak.pool ? `Soak: ${soak.parts.join(' + ')} = ${soak.pool} ${soak.pool === 1 ? 'die' : 'dice'}, difficulty ${soak.difficulty}.` : 'No soak roll against this.' }));
   if (soak.note) kids.push(el('p', { className: 'damage-note', textContent: soak.note }));
-  const mark = (soaked) => {
-    const n = damageAfterSoak(sp, ui.type, ui.amount, soaked);
-    const r = markDamage(sp, ids.map(id => api.capture().health[id] || 'empty'), ui.type, n);
-    setTrack(r.boxes);
-    ui.soaked = 0;
-    api.toast(`${n ? `${n} ${DAMAGE_TYPES[ui.type].toLowerCase()} marked` : 'Nothing gets through'}${r.status && n ? `. ${r.status}` : ''}`);
-    refresh();
-  };
   if (soak.pool) {
-    const about = { parts: soak.parts.map(t => [t.replace(/ \d+$/, ''), Number(t.match(/\d+$/)[0])]), why: 'Each success removes one level of damage.' };
-    kids.push(button('Roll soak', () => api.rollPool(soak.pool, soak.difficulty, 'Soak', { ...about, noBotch: true, after: (res) => {
-      const got = Math.max(0, res.netSuccesses);
-      const left = damageAfterSoak(sp, ui.type, ui.amount, got);
-      return left ? { text: `You soak ${got}.`, label: `Mark ${left} ${DAMAGE_TYPES[ui.type].toLowerCase()}`, run: () => mark(got) } : { text: 'You soak all of it.' };
-    } }), 'btn btn-sm btn-accent'), howBox(`soak-${sp}`, { ...soak, ...about, noWounds: true }));
+    kids.push(button('Roll soak', rollSoak, 'btn btn-sm btn-accent'), howBox(`soak-${sp}`, { ...soak, ...about, noWounds: true }));
   }
   kids.push(button(soak.pool ? 'Mark without rolling' : 'Mark damage', () => mark(soak.pool ? ui.soaked : 0)));
-  const heal = nextHealing(sp, track, { chimerical, human: healsLikeHuman(st) });
   if (heal) {
     kids.push(el('p', { className: 'damage-note', textContent: `Next to heal: ${heal.level} (${heal.type}). Takes ${heal.time} (${heal.page}).` }),
-      button('Heal this level', () => { setTrack(heal.boxes); refresh(); }));
+      button('Heal this level', healOne));
   }
-  kids.push(...extraLevelsField(st));
+  kids.push(...extraLevelsField(st), hazards(sp, ui, refresh));
   kids.push(note(`Damage first, then soak, then mark what is left. Rules: ${soak.pages}.`));
   const focus = box.contains(document.activeElement) ? [...box.querySelectorAll('input, select, button')].indexOf(document.activeElement) : -1;
   box.replaceChildren(...kids);
@@ -559,6 +654,7 @@ function nameFields(root = document) {
 
 export function refreshExtras() {
   if (!api) return;
+  keepPoolsInStep();
   drawPoolHelper(api.splat());
   const st = api.capture();
   if (st.splat === 'mortal') { drawHumanType(st); drawNumina(st); drawFaith(st); }
