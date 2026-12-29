@@ -88,7 +88,10 @@ export function followText(prev, next) {
   return out;
 }
 export function fillBirthright(st, rng) {
+  // an animal that was chosen stays
+  const now = text(st, 'birthright_box'), animal = now.match(/Shapechanging \(([^)]+)\)/)?.[1];
   Object.assign(st.inputs, followText(null, st));
+  if (animal && animal !== 'choose your animal') put(st, 'birthright_box', text(st, 'birthright_box').replace('(choose your animal)', `(${animal})`));
   if (!sensible(text(st, 'birthright_box'))) put(st, 'birthright_box', 'Birthrights and Frailty: see your kith in the book.');
   put(st, 'birthright_box', text(st, 'birthright_box').replace('(choose your animal)', () => `(${one(ANIMALS, rng)})`));
   if (!sensible(text(st, 'antithesis'))) put(st, 'antithesis', one(ANTITHESES, rng));

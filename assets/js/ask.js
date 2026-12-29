@@ -154,7 +154,7 @@ let thoughts = ''; // the character whose player asked for example concepts
 export function askPerson(st) {
   const sp = st.splat, role = api.role(), out = [];
   const idea = { vampire: 'char_concept', mortal: 'char_concept', werewolf: 'char_concept', mage: 'char_concept', wraith: 'char_life' }[sp];
-  if (idea) out.push(typed({ key: idea, label: sp === 'wraith' ? 'Who you were' : 'In a few words', placeholder: `Like \u201c${example(sp)}\u201d`, idea: true, wide: true, sub: thoughts === api.slot() ? chips(ideasFor(role).slice(0, 4).map(v => [v]), v => v === text(st, idea), v => setText(idea, v), 'thought') : null }));
+  if (idea) out.push(typed({ key: idea, label: sp === 'wraith' ? 'Who you were' : 'Concept, in one to three words', placeholder: `Like \u201c${example(sp)}\u201d`, idea: true, wide: true, sub: thoughts === api.slot() ? chips(ideasFor(role).map(v => [v]), v => v === text(st, idea), v => setText(idea, v), 'thought') : null }));
   out.push(typed({ key: 'char_name', label: 'Name', least: 2, idea: true }));
   if (sp === 'wraith') out.push(typed({ key: 'char_death', label: 'How you died', idea: true }));
   const names = TYPE_AHEAD[sp] || {};

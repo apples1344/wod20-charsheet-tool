@@ -180,16 +180,23 @@ export const LEGACIES = {
 };
 export const GOOD_LEGACIES = Object.keys(LEGACIES).slice(0, 14), DARK_LEGACIES = Object.keys(LEGACIES).slice(14);
 
+/** A concept is a title of one to three words, as the books' own lists have it (V20 p.80, M20 p.250, W20 p.110 and 380). */
 const IDEAS = {
-  bruiser: ['bouncer who hates bullies', 'retired boxer with bad knees', 'dock worker who pays his debts', 'bodyguard who lost a client'], face: ['radio host with a secret', 'car dealer everybody trusts', 'con artist who went straight', 'wedding singer who hears all the gossip'],
-  sneak: ['cat burglar with rules', 'night courier who asks nothing', 'runaway who learned to hide', 'locksmith with a second job'], scholar: ['librarian who found the wrong book', 'burned-out history teacher', 'museum guard who reads everything', 'student who asked one question too many'],
-  investigator: ['private eye who works nights', 'local reporter nobody believes', 'insurance investigator with a cold case', 'ex-cop looking for her partner'], survivor: ['park ranger who saw something', 'hitchhiker who got away once', 'fisherman the storm gave back', 'drifter with a good dog'],
-  soldier: ['medic home from a bad tour', 'army driver who can’t sleep', 'security guard with old scars', 'reservist with a promise to keep'], mystic: ['fortune teller who got one right', 'altar boy who heard an answer', 'nurse who knows who will die', 'beekeeper who listens to the hive'],
-  artist: ['street painter of missing people', 'pianist with a shaking hand', 'tattoo artist who remembers every client', 'actor between roles'], leader: ['union organizer with enemies', 'youth coach who never gives up', 'restaurant owner feeding the block', 'student leader who went too far'],
-  healer: ['night nurse who saw too much', 'country vet with steady hands', 'paramedic who can’t save them all', 'pharmacist who asks no questions'], tech: ['phone repairer who reads too much', 'sound engineer who heard a voice', 'lift mechanic who works alone', 'hacker with a conscience']
+  bruiser: same('Nightclub Bouncer, Retired Boxer, Dock Worker, Cage Fighter, Outlaw Biker, Disgraced Bodyguard, Small-Time Thug, Masked Vigilante'),
+  face: same('Radio Host, Smooth Con Artist, Used Car Salesman, Celebrity Publicist, High-Stakes Gambler, Club Promoter, Fallen Socialite, Defense Lawyer'),
+  sneak: same('Cat Burglar, Night Courier, Teenage Runaway, Crooked Locksmith, Art Smuggler, Subway Pickpocket, Retired Spy, Getaway Driver'),
+  scholar: same('Rare Book Librarian, Substitute Teacher, Museum Curator, Graduate Student, Disgraced Professor, Local Historian, Folklore Scholar, Field Archaeologist'),
+  investigator: same('Retired Cop, Private Eye, Tabloid Reporter, Insurance Investigator, Homicide Detective, True-Crime Blogger, Crime Scene Photographer, County Sheriff'),
+  survivor: same('Park Ranger, Storm Chaser, Deep-Sea Fisherman, Lone Drifter, Backwoods Trapper, Doomsday Prepper, Stranded Sailor, Cross-Country Hitchhiker'),
+  soldier: same('War Veteran, Discharged Marine, Night Security Guard, Army Reservist, Retired Soldier, Army Sniper, Freelance Mercenary, Prison Guard'),
+  mystic: same('Street Fortune Teller, Defrocked Priest, Tarot Reader, Hospice Chaplain, Carnival Medium, Street Prophet, Backwoods Witch, Storefront Psychic'),
+  artist: same('Tattoo Artist, Street Painter, Struggling Actor, Concert Pianist, Punk Guitarist, Failed Novelist, Wedding Singer, Ballet Dancer'),
+  leader: same('Union Organizer, Youth Coach, Restaurant Owner, Labor Activist, Small-Town Mayor, Gang Boss, Startup CEO, Ship Captain'),
+  healer: same('Late-Shift Nurse, Country Vet, Burned-Out Paramedic, Back-Alley Surgeon, Family Doctor, Rural Midwife, Night Pharmacist, Crisis Counselor'),
+  tech: same('Freelance Hacker, Elevator Mechanic, Sound Engineer, Phone Repairman, Basement Inventor, Lab Technician, Game Developer, Robotics Engineer')
 };
-const DEATHS = ['Pulled a stranger out of the river', 'A fire nobody explained', 'Hit by a car on the way home', 'Heart gave out at work'];
-export const ideasFor = (role) => IDEAS[role] || Object.values(IDEAS).map(l => l[0]);
+const DEATHS = same('House Fire, River Drowning, Hit-and-Run, Heart Attack, Mugging Gone Wrong, Plane Crash');
+export const ideasFor = (role) => IDEAS[role] || Object.values(IDEAS).map(l => l[0]).slice(0, 8);
 export const deathIdeas = () => DEATHS;
 const FIRST_NAMES = same('Maya, Tomas, Ines, Bram, Sari, Declan, Noor, Viktor, Lucia, Omar, Hana, Felix, Dewi, Callum, Rosa, Idris, Greta, Mateo, Ayu, Silas, Nadia, Kofi, Elsa, Rafi, Marta, Joon, Tessa, Bagas, Vera, Emil');
 const LAST_NAMES = same('Halloran, Santoso, Okafor, Vance, Lindqvist, Moreau, Pratama, Reyes, Kessler, Whitlock, Nakano, Bellamy, Duarte, Farrow, Hidayat, Novak, Mercer, Osei, Castellan, Thorne, Wijaya, Harker, Sokolov, Adeyemi, Quill, Marsh, Delgado, Voss, Lestari, Crane');
@@ -242,21 +249,76 @@ export const FETTER_IDEAS = ['My old house', 'My brother', 'My wedding ring', 'T
 
 /**
  * The rule for a specialty on this site: one or two words, and anybody at the table can say yes or no to
- * "does it count here?". Not a mood, not another word for the trait itself. Two examples for every trait.
+ * "does it count here?". Not a mood, not another word for the trait itself. Five examples for every trait.
  */
 export const SPECIALTIES = {
-  Strength: ['Lifting', 'Grappling'], Dexterity: ['Balance', 'Fast Draw'], Stamina: ['Pain', 'Long Runs'], Charisma: ['Speeches', 'First Meetings'], Manipulation: ['Bargains', 'Flattery'], Appearance: ['Photographs', 'Formal Wear'],
-  Perception: ['Hearing', 'Eyesight'], Intelligence: ['Memory', 'Codes'], Wits: ['Ambushes', 'Comebacks'],
-  Alertness: ['Ambushes', 'Night Watch'], Art: ['Painting', 'Photography'], Athletics: ['Climbing', 'Swimming'], Awareness: ['Auras', 'Ghosts'], Brawl: ['Kicks', 'Headlocks'], Empathy: ['Lies', 'Children'], Expression: ['Poetry', 'Letters'],
-  Intimidation: ['Staring', 'Threats'], Kenning: ['Glamour', 'Treasures'], Leadership: ['Giving Orders', 'Pep Talks'], Persuasion: ['Deals', 'Apologies'], 'Primal-Urge': ['Shifting', 'Hunting'], Streetwise: ['Drugs', 'Gangs'], Subterfuge: ['Disguise', 'Excuses'],
-  'Animal Ken': ['Dogs', 'Horses'], Crafts: ['Carpentry', 'Sewing'], Drive: ['Motorcycles', 'Car Chases'], Etiquette: ['Dinner Parties', 'Funerals'], Firearms: ['Pistols', 'Rifles'], Larceny: ['Lockpicking', 'Pickpocketing'], 'Martial Arts': ['Throws', 'Karate'],
-  Meditation: ['Breathing', 'Trance'], Melee: ['Knives', 'Swords'], Performance: ['Singing', 'Dancing'], Research: ['Libraries', 'Online'], Stealth: ['Crowds', 'Darkness'], Survival: ['Forests', 'Deserts'], Technology: ['Alarms', 'Radios'],
-  Academics: ['History', 'Latin'], Bureaucracy: ['Permits', 'Archives'], Computer: ['Hacking', 'Networks'], Cosmology: ['Near Umbra', 'Spirit Realms'], Enigmas: ['Riddles', 'Mazes'], Esoterica: ['Tarot', 'Astrology'], Finance: ['Banking', 'Tax Fraud'], Gremayre: ['Fae Nobles', 'Chimera'],
-  Investigation: ['Crime Scenes', 'Fingerprints'], Law: ['Contracts', 'Murder Trials'], Medicine: ['Surgery', 'Poisons'], Occult: ['Ghosts', 'Vampires'], Politics: ['City Hall', 'Elections'], Rituals: ['Moot Rites', 'Death Rites'], Science: ['Chemistry', 'Biology'],
-  // other traits a player can add
-  'Lucid Dreaming': ['Nightmares', 'Waking Up'], Seduction: ['Bars', 'Letters'], Hypertech: ['Robots', 'Lasers'], Biotech: ['Implants', 'Cloning'], 'Belief Systems': ['Buddhism', 'Cults'], Pharmacopeia: ['Herbs', 'Venoms'],
-  // powers that need one at 4 dots
-  Correspondence: ['Teleporting', 'Spying'], Entropy: ['Luck', 'Decay'], Forces: ['Fire', 'Lightning'], Life: ['Healing', 'Animals'], Matter: ['Metal', 'Glass'], Mind: ['Telepathy', 'Dreams'], Prime: ['Tass', 'Wards'], Spirit: ['Summoning', 'Ghosts'], Time: ['Visions', 'Speeding Up']
+  'Strength': ['Lifting', 'Grappling', 'Climbing Grip', 'Breaking Doors', 'Throwing'],
+  'Dexterity': ['Balance', 'Fast Draw', 'Card Tricks', 'Dodging', 'Steady Hands'],
+  'Stamina': ['Pain', 'Long Runs', 'Cold', 'Drinking', 'Staying Awake'],
+  'Charisma': ['Speeches', 'First Meetings', 'Storytelling', 'Strangers', 'Calming People'],
+  'Manipulation': ['Bargains', 'Flattery', 'Blackmail', 'Guilt Trips', 'Interrogation'],
+  'Appearance': ['Photographs', 'Formal Wear', 'Smile', 'Seduction', 'On Stage'],
+  'Perception': ['Hearing', 'Eyesight', 'Smells', 'Tracks', 'Small Details'],
+  'Intelligence': ['Memory', 'Codes', 'Tactics', 'Languages', 'Diagnosis'],
+  'Wits': ['Ambushes', 'Comebacks', 'Emergencies', 'Escapes', 'Bluffing'],
+  'Alertness': ['Ambushes', 'Night Watch', 'Crowds', 'Traps', 'Strange Noises'],
+  'Art': ['Painting', 'Photography', 'Sculpture', 'Dance', 'Theater'],
+  'Athletics': ['Climbing', 'Swimming', 'Sprinting', 'Jumping', 'Throwing'],
+  'Awareness': ['Auras', 'Ghosts', 'Spirits', 'Omens', 'Haunted Places'],
+  'Brawl': ['Kicks', 'Headlocks', 'Throws', 'Bar Fights', 'Dirty Tricks'],
+  'Empathy': ['Lies', 'Children', 'Grief', 'Motives', 'Fear'],
+  'Expression': ['Poetry', 'Letters', 'Speeches', 'Songwriting', 'News Articles'],
+  'Intimidation': ['Staring', 'Threats', 'Loud Voice', 'Weapons Drawn', 'Interrogation'],
+  'Kenning': ['Glamour', 'Treasures', 'Chimera', 'Dreamers', 'Hidden Trods'],
+  'Leadership': ['Giving Orders', 'Pep Talks', 'Small Teams', 'Emergencies', 'Strangers'],
+  'Persuasion': ['Deals', 'Apologies', 'Favors', 'Giving Advice', 'Sermons'],
+  'Primal-Urge': ['Shifting', 'Hunting', 'Tracking', 'Pack Signals', 'Smelling Fear'],
+  'Streetwise': ['Drugs', 'Gangs', 'Black Market', 'Fences', 'Safe Houses'],
+  'Subterfuge': ['Disguise', 'Excuses', 'Poker Face', 'Half-Truths', 'Fast Talk'],
+  'Animal Ken': ['Dogs', 'Horses', 'Birds', 'Wolves', 'Attack Training'],
+  'Crafts': ['Carpentry', 'Sewing', 'Blacksmithing', 'Car Repair', 'Cooking'],
+  'Drive': ['Motorcycles', 'Car Chases', 'Trucks', 'Bad Roads', 'Boats'],
+  'Etiquette': ['Dinner Parties', 'Funerals', 'Courts', 'Business Meetings', 'Gangsters'],
+  'Firearms': ['Pistols', 'Rifles', 'Shotguns', 'Quick Draw', 'Sniping'],
+  'Larceny': ['Lockpicking', 'Pickpocketing', 'Safes', 'Alarms', 'Car Theft'],
+  'Martial Arts': ['Throws', 'Karate', 'Judo', 'Kicks', 'Boxing'],
+  'Meditation': ['Breathing', 'Trance', 'Pain', 'Noisy Places', 'Before Sleep'],
+  'Melee': ['Knives', 'Swords', 'Clubs', 'Axes', 'Improvised Weapons'],
+  'Performance': ['Singing', 'Dancing', 'Acting', 'Guitar', 'Comedy'],
+  'Research': ['Libraries', 'Online', 'Old Newspapers', 'Interviews', 'Court Records'],
+  'Stealth': ['Crowds', 'Darkness', 'Shadowing', 'Silent Steps', 'Forests'],
+  'Survival': ['Forests', 'Deserts', 'Winter', 'Foraging', 'City Streets'],
+  'Technology': ['Alarms', 'Radios', 'Cameras', 'Drones', 'Wiring'],
+  'Academics': ['History', 'Latin', 'Literature', 'Religion', 'Philosophy'],
+  'Bureaucracy': ['Permits', 'Archives', 'Loopholes', 'Forgery', 'Stygian Law'],
+  'Computer': ['Hacking', 'Networks', 'Programming', 'Data Recovery', 'Games'],
+  'Cosmology': ['Near Umbra', 'Spirit Realms', 'Horizon Realms', 'Dreamlands', 'Paradox Realms'],
+  'Enigmas': ['Riddles', 'Mazes', 'Ciphers', 'Omens', 'Puzzle Locks'],
+  'Esoterica': ['Tarot', 'Astrology', 'Numerology', 'Yoga', 'Demonology'],
+  'Finance': ['Banking', 'Tax Fraud', 'Stock Market', 'Bookkeeping', 'Money Laundering'],
+  'Gremayre': ['Fae Nobles', 'Chimera', 'Oaths', 'Arcadia', 'Freeholds'],
+  'Investigation': ['Crime Scenes', 'Fingerprints', 'Interviews', 'Missing People', 'Autopsies'],
+  'Law': ['Contracts', 'Murder Trials', 'Police Procedure', 'Immigration', 'Loopholes'],
+  'Medicine': ['Surgery', 'Poisons', 'First Aid', 'Diseases', 'Childbirth'],
+  'Occult': ['Ghosts', 'Vampires', 'Werewolves', 'Witchcraft', 'Cults'],
+  'Politics': ['City Hall', 'Elections', 'Lobbying', 'Scandals', 'Vampire Courts'],
+  'Rituals': ['Moot Rites', 'Death Rites', 'Caern Rites', 'Seasonal Rites', 'Fetishes'],
+  'Science': ['Chemistry', 'Biology', 'Physics', 'Forensics', 'Explosives'],
+  'Lucid Dreaming': ['Nightmares', 'Waking Up', 'Flying', 'Shared Dreams', 'Remembering'],
+  'Seduction': ['Bars', 'Letters', 'Dancing', 'Blackmail', 'Strangers'],
+  'Hypertech': ['Robots', 'Lasers', 'Power Armor', 'Teleporters', 'Repairs'],
+  'Biotech': ['Implants', 'Cloning', 'Viruses', 'Organ Growth', 'Gene Therapy'],
+  'Belief Systems': ['Buddhism', 'Cults', 'Christianity', 'Islam', 'Folk Magic'],
+  'Pharmacopeia': ['Herbs', 'Venoms', 'Painkillers', 'Sedatives', 'Antidotes'],
+  'Correspondence': ['Teleporting', 'Spying', 'Wards', 'Finding People', 'Portals'],
+  'Entropy': ['Luck', 'Decay', 'Fate', 'Curses', 'Weak Points'],
+  'Forces': ['Fire', 'Lightning', 'Weather', 'Light', 'Telekinesis'],
+  'Life': ['Healing', 'Animals', 'Shapeshifting', 'Plants', 'Own Body'],
+  'Matter': ['Metal', 'Glass', 'Wood', 'Transmutation', 'Machines'],
+  'Mind': ['Telepathy', 'Dreams', 'Emotions', 'Illusions', 'Mind Shields'],
+  'Prime': ['Tass', 'Wards', 'Nodes', 'Enchanting', 'Dispelling'],
+  'Spirit': ['Summoning', 'Ghosts', 'Bargains', 'Umbral Travel', 'Fetishes'],
+  'Time': ['Visions', 'Speeding Up', 'Slowing Down', 'Hindsight', 'Perfect Timing']
 };
 const bareName = (s) => String(s || '').toLowerCase().replace(/\(.*$/, '').replace(/[^a-z]/g, '');
 const BY_NAME = Object.fromEntries(Object.entries(SPECIALTIES).map(([k, v]) => [bareName(k), v]));

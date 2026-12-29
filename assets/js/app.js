@@ -1,4 +1,4 @@
-import { SAMPLE_CHARACTERS, SAMPLE_TIERS } from './sampleCharacters.js';
+import { SAMPLE_CHARACTERS, SAMPLE_TIERS, SAMPLE_NOTES } from './sampleCharacters.js';
 import { preparePrintMirrors, clearPrintMirrors } from './print-prep.js';
 import { buildQuickStart, QUICK_ROLES, QUICK_STYLES } from './quickstart.js';
 import { DICE_RULES, WEREWOLF_FORMS, WOUND_LEVELS, HEALTH_PENALTIES, VAMPIRE_GENERATION } from './rules.js';
@@ -1348,6 +1348,10 @@ function loadSampleCharacter(key) {
   isSheetDirty = false;
 
   saveNow();
+  storeOnSlot('pins', cleanPins(sample.pinnedRolls));
+  storeOnSlot('cards', cleanCards(sample.powerCards, sample.splat));
+  storeActiveRolls(cleanRolls(sample.savedRolls, sample.splat));
+  drawSavedRolls();
   tagSampleSlot(key);
   setPlayMode(false); // a ready-made character opens on its full sheet; Play is the player's choice
   const charName = (sample.inputs && sample.inputs[sample.splat + '_char_name']) || key;
@@ -2514,14 +2518,15 @@ function renderRosterUI() {
         </div>
         <div class="roster-slot-actions">
           ${!isActive ? `<button type="button" class="btn btn-sm btn-accent roster-open-btn" data-id="${escapeHtmlForDice(slot.id)}">Open</button>` : ''}
-          <details class="roster-more"${isConfirmDel ? ' open' : ''}><summary class="btn btn-sm">More</summary><div>
+          <button type="button" class="btn btn-sm roster-more-btn" aria-expanded="${isConfirmDel}">More</button>
+        </div>
+        <div class="roster-more-row"${isConfirmDel ? '' : ' hidden'}>
           <button type="button" class="btn btn-sm roster-rename-btn" data-id="${escapeHtmlForDice(slot.id)}" title="Rename">Rename</button>
           <button type="button" class="btn btn-sm roster-dup-btn" data-id="${escapeHtmlForDice(slot.id)}" title="Make a copy">Copy</button>
           <button type="button" class="btn btn-sm roster-npc-btn" data-id="${escapeHtmlForDice(slot.id)}" title="Duplicate as an NPC (tagged NPC)">As NPC</button>
           <button type="button" class="btn btn-sm roster-tags-btn" data-id="${escapeHtmlForDice(slot.id)}" title="Edit tags">Tags</button>
           ${isCustom ? `<button type="button" class="btn btn-sm roster-move-btn" data-id="${escapeHtmlForDice(slot.id)}" data-dir="-1" aria-label="Move up"${pos === 0 ? ' disabled' : ''}>▲</button><button type="button" class="btn btn-sm roster-move-btn" data-id="${escapeHtmlForDice(slot.id)}" data-dir="1" aria-label="Move down"${pos === sorted.length - 1 ? ' disabled' : ''}>▼</button>` : ''}
           <button type="button" class="btn btn-sm btn-danger roster-del-btn" data-id="${escapeHtmlForDice(slot.id)}" title="Delete">${isConfirmDel ? 'Really delete?' : 'Delete'}</button>
-          </div></details>
         </div>
       </div>
     `;
@@ -2684,6 +2689,14 @@ function bindRosterControls() {
       if (openBtn) {
         switchToRosterSlot(openBtn.dataset.id);
         closeRosterModal();
+        return;
+      }
+
+      const moreBtn = e.target.closest('.roster-more-btn');
+      if (moreBtn) {
+        const row = moreBtn.closest('.roster-slot-card').querySelector('.roster-more-row');
+        row.hidden = !row.hidden;
+        moreBtn.setAttribute('aria-expanded', String(!row.hidden));
         return;
       }
 
@@ -4751,7 +4764,7 @@ function drawStartSamples() {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'start-option';
-    b.append(Object.assign(document.createElement('strong'), { textContent: name }), Object.assign(document.createElement('span'), { textContent: tier }));
+    b.append(Object.assign(document.createElement('strong'), { textContent: SAMPLE_NOTES[o.value]?.[0] || name }), Object.assign(document.createElement('span'), { textContent: [...(SAMPLE_NOTES[o.value]?.slice(1) || []), tier].join(' \u00b7 ') }));
     b.addEventListener('click', () => { startChosen = true; startCardForced = false; loadSampleCharacter(o.value); updateStartCard(); window.scrollTo({ top: 0 }); });
     return b;
   }));

@@ -8,7 +8,7 @@ import { fit, findRolls } from '../assets/js/find-roll.js';
 import { commonRolls } from '../assets/js/common-rolls.js';
 import { cleanPins } from '../assets/js/saved-rolls.js';
 import { sanitizeImport } from '../assets/js/import-guard.js';
-import { SAMPLE_CHARACTERS as S } from '../assets/js/sampleCharacters.js';
+import { SAMPLE_CHARACTERS as S } from './old-samples.mjs';
 
 const v = (clan) => ({ splat: 'vampire', dots: {}, inputs: { vampire_char_clan: clan, vampire_adv_0_0_name: '', vampire_adv_1_0_name: 'Allies (Bandmates)' } });
 test('every clan offers its own three Disciplines first; Caitiff and unknown clans get one list', () => {

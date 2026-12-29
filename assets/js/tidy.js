@@ -6,8 +6,6 @@ const TAB_KEY = 'wod_sheet_tab_v1'; // 'all' is remembered for good, the others 
 const TITLES = { 'combat & merits': 'mechanics', 'backgrounds & gear': 'gear', 'description & history': 'bio' };
 /** Blocks nobody has to fill in: [field, name on the Add line]. */
 const SPARE = [['p2_custom', 'Other traits'], ['armor_class', 'Armor'], ['exp_bgs', 'Background notes'], ['locations', 'Places'], ['desc', 'Description'], ['visuals', 'Notes'], ['portrait_url', 'Portrait']];
-/** Lines at the top of the sheet that can stay empty. */
-const HEAD = ['player', 'chronicle', 'sire', 'affiliation', 'occupation', 'drive', 'packname', 'packtotem', 'sect', 'house', 'motley', 'shadow', 'regret'];
 const NOTHING = /^(|none|n\/a|0|-|\u2014)$/i;
 
 const byId = (id) => document.getElementById(id);
@@ -24,12 +22,11 @@ function tagParts(root) {
     if (k.matches('.wod-header')) part = TITLES[k.textContent.trim().toLowerCase()] || 'traits';
     k.dataset.part = part;
   }
-  for (const p of ['head', 'mechanics', 'gear', 'bio']) {
-    const last = p === 'head' ? root.querySelector(':scope > .row') : [...root.children].filter(k => k.dataset.part === p && !k.matches('.pdf-share-container')).pop();
+  for (const p of ['mechanics', 'gear', 'bio']) {
+    const last = [...root.children].filter(k => k.dataset.part === p && !k.matches('.pdf-share-container')).pop();
     if (!last) continue;
     const row = el('div', { className: 'add-parts no-print' });
-    row.dataset.part = p === 'head' ? 'traits' : p;
-    row.dataset.list = p;
+    row.dataset.part = p;
     row.dataset.play = 'hide';
     row.dataset.step = 'none';
     last.after(row);
@@ -68,17 +65,9 @@ function drawSpare(root, sp) {
     block.classList.toggle('empty-away', away);
     if (away) (waiting[[...root.children].find(k => k.contains(block))?.dataset.part] ||= []).push([key, label, block]);
   }
-  for (const key of HEAD) {
-    const field = byId(`${sp}_char_${key}`), block = field?.closest('.text-row');
-    if (!block) continue;
-    block.dataset.spare = `char_${key}`;
-    const away = !field.value.trim() && !opened.has(`${api.slot()}|char_${key}`) && field !== document.activeElement;
-    block.classList.toggle('empty-away', away);
-    if (away) (waiting.head ||= []).push([`char_${key}`, block.querySelector('.text-label').firstChild.textContent.replace(/:\s*$/, ''), block]);
-  }
   root.querySelectorAll(':scope > .row:has(> [data-spare])').forEach(r => r.classList.toggle('empty-away', [...r.children].every(c => c.classList.contains('empty-away'))));
   root.querySelectorAll(':scope > .add-parts').forEach(row => {
-    const list = waiting[row.dataset.list] || [], said = list.map(([k]) => k).join();
+    const list = waiting[row.dataset.part] || [], said = list.map(([k]) => k).join();
     row.classList.toggle('empty-away', !list.length);
     if (row.dataset.said === said) return;
     row.dataset.said = said;
@@ -88,7 +77,7 @@ function drawSpare(root, sp) {
       api.relayout();
       const f = block.querySelector('textarea, input:not([hidden])');
       f?.focus({ preventScroll: true });
-      if (key.startsWith('char_')) f?.focus({ preventScroll: true }); else block.scrollIntoView({ block: 'center' });
+      block.scrollIntoView({ block: 'center' });
     } })));
   });
 }

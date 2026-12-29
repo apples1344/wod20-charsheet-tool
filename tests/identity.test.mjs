@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { IDENTITY, missingIdentity, startingDots, follow, payGeneration, emptyPools } from '../assets/js/identity.js';
 import { freebieOffers } from '../assets/js/buy.js';
 import { computeCreation, nextStep } from '../assets/js/creation.js';
-import { SAMPLE_CHARACTERS } from '../assets/js/sampleCharacters.js';
+import { SAMPLE_CHARACTERS } from './old-samples.mjs';
 
 const garou = (inputs, dots = {}) => ({ splat: 'werewolf', health: {}, inputs: Object.fromEntries(Object.entries(inputs).map(([k, v]) => [`werewolf_char_${k}`, v])), dots: { werewolf_rage_dots: 0, werewolf_rage_sq: 0, werewolf_gnosis_dots: 0, werewolf_gnosis_sq: 0, werewolf_wp_dots: 0, werewolf_wp_sq: 0, ...dots } });
 const merge = (s, d) => ({ ...s, dots: { ...s.dots, ...d } });

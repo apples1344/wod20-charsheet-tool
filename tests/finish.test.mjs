@@ -128,3 +128,31 @@ test('odd sheets that once could not be finished', () => {
     assert.deepEqual(run('mortal', 'True Faith', st => { Object.keys(st.dots).filter(k => /_abi_0_/.test(k)).forEach(k => { st.dots[k] = 5; }); }), []);
   }
 });
+
+test('a change of mind after everything is spent can still be put right', () => {
+  const bad = {}, lists = { vampire: ['char_clan'], werewolf: ['char_breed', 'char_auspice', 'char_tribe'], mage: ['char_affiliation'], changeling: ['char_seeming', 'char_kith'], mortal: ['char_type'] };
+  const humans = KINDS.filter(k => k[0] === 'mortal').map(k => k[1]);
+  for (const [sp, type] of KINDS.filter(k => lists[k[0]])) for (let i = 0; i < Math.min(RUNS, Number(process.env.RUNS) || 3); i += 1) {
+    const first = finishAll({ ...blank(sp), inputs: { ...blank(sp).inputs, ...(type ? { mortal_char_type: type } : {}) } }, { traits: traitsOf, rng }).state;
+    const key = pick(lists[sp]), options = sp === 'mortal' ? humans : IDENTITY[sp].find(f => f.key === key).options.map(o => o[0]);
+    const was = first.inputs[`${sp}_${key}`], now = pick(options);
+    first.inputs[`${sp}_${key}`] = now;
+    if (sp === 'mage') { const ids = Object.keys(first.dots).filter(k => k.startsWith('mage_adv_0_')); ids.forEach(k => { first.dots[k] = 0; }); ids.sort(() => rng() - 0.5).slice(0, 6).forEach(k => { first.dots[k] = 1; }); }
+    const { state } = finishAll(first, { traits: traitsOf, rng });
+    if (sp === 'vampire') state.dots.vampire_blood_sq1 = 5;
+    const open = guidedSteps(computeCreation(state), { state, name: 'x', affordable: false }).filter(s => !s.done && s.key !== 'freebies');
+    if (open.length) (bad[`${sp} ${key}`] ||= []).push(`${was} > ${now}: ${open.map(o => `${o.key}: ${o.need}`).join(' | ')}`);
+  }
+  assert.deepEqual(Object.fromEntries(Object.entries(bad).map(([k, v]) => [k, [v.length, ...new Set(v)].slice(0, 9)])), {});
+});
+
+test('blood paths that break the order of the book are put right', () => {
+  for (const [d, dots, paths] of [['Thaumaturgy', 2, 'Weather Control 2, The Path of Technomancy 2'], ['Thaumaturgy', 1, 'Path of Blood 1, The Lure of Flames 1'], ['Thaumaturgy', 3, 'Path of Blood 3, The Lure of Flames 5'], ['Necromancy', 2, 'The Sepulchre Path 2, The Ash Path 1'], ['Necromancy', 3, 'The Sepulchre Path 3, The Ash Path 1, The Bone Path 2']]) {
+    const st = blank('vampire');
+    Object.assign(st.inputs, { vampire_char_clan: d === 'Necromancy' ? 'Giovanni' : 'Tremere', vampire_adv_0_0_name: d, vampire_paths: paths });
+    st.dots.vampire_adv_0_0_dots = dots;
+    const { state } = finishAll(st, { traits: traitsOf, rng });
+    assert.deepEqual((courseGaps(state, computeCreation(state)).disciplines || []), [], paths);
+    assert.ok(state.inputs.vampire_paths.startsWith(paths.split(/ \d/)[0]), state.inputs.vampire_paths);
+  }
+});

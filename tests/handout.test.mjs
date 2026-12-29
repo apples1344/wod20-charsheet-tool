@@ -107,7 +107,7 @@ test('hunters are offered their own book, and shared names say which book', () =
   assert.ok(!choices({ splat: 'mortal', inputs: { mortal_char_type: 'Psychic' } }, 'adv_0').some(g => g.heading === 'For hunters'));
 });
 test('every specialty is one or two words and not the trait again', () => {
-  for (const [t, list] of Object.entries(SPECIALTIES)) { assert.equal(list.length, 2, t); list.forEach(s => assert.ok(goodSpecialty(t, s), `${t}: ${s}`)); }
+  for (const [t, list] of Object.entries(SPECIALTIES)) { assert.ok(new Set(list).size >= 4, t); list.forEach(s => assert.ok(goodSpecialty(t, s), `${t}: ${s}`)); }
   for (const [who, st] of Object.entries(SAMPLE_CHARACTERS)) for (const [k, v] of Object.entries(st.inputs)) if (/_(attr|abi_\d)_.*_spec$/.test(k) && v) assert.ok(goodSpecialty(k.replace(/^.*_(attr|abi_\d)_|_spec$/g, ''), v), `${who} ${k}: ${v}`);
 });
 test('no sample breaks a rule', () => {

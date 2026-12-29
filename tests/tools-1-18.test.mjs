@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { cantripRoll, formSteps, sidewaysResult, extraBruised, healthIds, markDamage, nextHealing } from '../assets/js/tools.js';
 import { fromSheet, cleanFight, hurt, woundOf } from '../assets/js/fight.js';
 import { WEREWOLF_FORMS } from '../assets/js/rules.js';
-import { SAMPLE_CHARACTERS as S } from '../assets/js/sampleCharacters.js';
+import { SAMPLE_CHARACTERS as S } from './old-samples.mjs';
 
 test('cantrip: Art + lowest primary Realm; the book example (C20 p.232)', () => {
   const r = cantripRoll({ art: 3, realms: { fae: 4, actor: 1 }, missing: 1, wyrd: true });

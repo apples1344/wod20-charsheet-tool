@@ -8,7 +8,7 @@ import { fromSheet, cleanFight, byInitiative, advance, hurt, heal, woundOf, quic
 import { nextStep, computeCreation } from '../assets/js/creation.js';
 import { resolveRoll } from '../assets/js/dice.js';
 import { sanitizeImport } from '../assets/js/import-guard.js';
-import { SAMPLE_CHARACTERS } from '../assets/js/sampleCharacters.js';
+import { SAMPLE_CHARACTERS } from './old-samples.mjs';
 
 const abilities = ['Athletics', 'Brawl', 'Firearms', 'Melee', 'Martial Arts'].map(name => ({ id: name, name }));
 const guess = (name, range = '', clip = '') => guessAbility({ name, range, clip }, abilities)?.name;

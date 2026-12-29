@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { computeCreation, assignPriorities } from '../assets/js/creation.js';
-import { SAMPLE_CHARACTERS as S } from '../assets/js/sampleCharacters.js';
+import { SAMPLE_CHARACTERS as S } from './old-samples.mjs';
 
 test('priorities follow the player: biggest category gets the top slot', () => {
   assert.deepEqual(assignPriorities([1, 7, 3], [7, 5, 3]), [3, 7, 5]);
@@ -45,7 +45,7 @@ test('wraith passions and fetters are told apart by row name', () => {
 });
 
 // ---------- XP beyond creation ----------
-import { SAMPLE_CHARACTERS, SAMPLE_TIERS } from '../assets/js/sampleCharacters.js';
+import { SAMPLE_CHARACTERS, SAMPLE_TIERS } from './old-samples.mjs';
 
 const attrsAt = (sp, vals) => {
   const keys = ['str', 'dex', 'sta', 'cha', 'man', 'app', 'per', 'int', 'wit'];

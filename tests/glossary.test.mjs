@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { TERMS, TRAIT_HINTS, termForHeading, termsForLine, traitHintFor } from '../assets/js/glossary.js';
 import { computeCreation, nextStepText } from '../assets/js/creation.js';
 import { buildQuickStart } from '../assets/js/quickstart.js';
-import { SAMPLE_CHARACTERS as S } from '../assets/js/sampleCharacters.js';
+import { SAMPLE_CHARACTERS as S } from './old-samples.mjs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 

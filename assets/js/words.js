@@ -101,9 +101,9 @@ export const TYPE_AHEAD = {
 /* ---------- what each step asks ---------- */
 
 const FIRST = {
-  mortal: ['Who are you?', 'night nurse who saw too much'], vampire: ['Who were you before you died?', 'debt collector with a soft heart'],
-  werewolf: ['Who were you before you changed?', 'runaway farm girl'], mage: ['Who were you before you woke up?', 'physics teacher who hears music in numbers'],
-  changeling: ['Who do people think you are?', 'bored bus driver who tells great stories'], wraith: ['Who were you when you were alive?', 'pianist who never finished her last piece']
+  mortal: ['Who are you?', 'Late-Shift Nurse'], vampire: ['Who were you before you died?', 'Debt Collector'],
+  werewolf: ['Who were you before you changed?', 'Runaway Farm Girl'], mage: ['Who were you before you woke up?', 'Physics Teacher'],
+  changeling: ['Who do people think you are?', 'Bored Bus Driver'], wraith: ['Who were you when you were alive?', 'Concert Pianist']
 };
 const ASK = {
   who: { mortal: 'What kind of human are you?', vampire: 'Whose blood do you carry?', werewolf: 'What were you born into?', mage: 'Who taught you?', changeling: 'What are you underneath?' },

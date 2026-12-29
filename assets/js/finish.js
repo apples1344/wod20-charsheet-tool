@@ -6,13 +6,13 @@
 import { fillStep, needMentor, dropOdd } from './fill.js';
 import { QUICK_ROLES } from './quickstart.js';
 import { computeCreation } from './creation.js';
-import { course, courseGaps, warnings, tribeRules, pathParts, scattered, ritualList, ritualDots, sphereCap, isBatini, startingRenown } from './course.js';
-import { agreements, bloodPath } from './paths.js';
+import { course, courseGaps, warnings, tribeRules, pathParts, scattered, ritualList, ritualDots, sphereCap, isBatini, startingRenown, affinityOf } from './course.js';
+import { agreements, bloodPath, magicOf, readPaths, writePaths, pathProblems, BLOOD_PATHS } from './paths.js';
 import { follow } from './identity.js';
 import { groupOf } from './starting.js';
 import { rowsOn, CLAN_DISCIPLINES, clanOf } from './lists.js';
 import { clearOdd, followText, planRituals, giveAbilities, fixAffinity, fillBloodPaths, fixVirtues } from './people.js';
-import { humanType, psychicCap, faithDots } from './human.js';
+import { humanType, psychicCap, faithDots, PATHS, PHENOMENA } from './human.js';
 import { addonOf, familyCap, FOMOR_COMMON } from './addons.js';
 
 const copy = (st) => ({ ...st, inputs: { ...st.inputs }, dots: { ...st.dots } });
@@ -26,6 +26,17 @@ function putRight(st) {
   if (sp === 'vampire') {
     const own = CLAN_DISCIPLINES[clanOf(st)], c = computeCreation(st), over = c.traits.find(t => t.label === 'Disciplines')?.over || 0;
     if (own) { const others = rowsOn(st, 'adv_0').filter(r => r.dots && !own.some(d => norm(r.name).startsWith(norm(d))) && !bloodPath(r.name) && !yes.has(`clan:${norm(r.name)}`)); if (others.reduce((s, r) => s + r.dots, 0) > over) others.forEach(clear); }
+  }
+  if (sp === 'vampire') { // later blood paths stay under the first one, as far as the book asks
+    let list = readPaths(st.inputs.vampire_paths);
+    for (const d of Object.keys(BLOOD_PATHS)) {
+      const top = Math.min(5, rowsOn(st, 'adv_0').find(r => r.dots && magicOf(r.name) === d)?.dots || 0), wrong = new Set(pathProblems(list, d, top).map(p => p.key).filter(k => !yes.has(k)));
+      if (!top || !wrong.size) continue;
+      const rest = list.filter(p => p.of === d).slice(1), few = d === 'Thaumaturgy' ? (top < 2 ? 0 : 99) : (top < 3 ? 0 : 1);
+      rest.forEach((p, i) => { p.dots = i >= few ? 0 : (d === 'Thaumaturgy' ? Math.min(p.dots, top - 1) : p.dots); });
+      list = list.filter(p => p.dots > 0);
+      st.inputs.vampire_paths = writePaths(list);
+    }
   }
   const power = { mortal: 'adv_0', vampire: 'adv_0', changeling: 'adv_1', wraith: 'adv_1' }[sp]; // the same power on two lines: the higher one stays
   if (power) { const had = new Set(); rowsOn(st, power).filter(r => r.dots).sort((a, b) => b.dots - a.dots).forEach(r => { const k = norm(sp === 'mortal' ? pathParts(r.name).path : r.name); if (had.has(k)) clear(r); else had.add(k); }); }
@@ -48,6 +59,15 @@ function putRight(st) {
     const top = sphereCap(st);
     Object.keys(st.dots).filter(k => k.startsWith('mage_adv_0_') && val(st, k) > top && !yes.has(`sphere:${norm(k.replace('mage_adv_0_', ''))}`)).forEach(k => { st.dots[k] = top; });
     if (isBatini(st) && !yes.has('batini')) st.dots.mage_adv_0_entropy = 0;
+  }
+  if (sp === 'mage' && !yes.has('affinity')) { // one dot moves to the group's own Sphere
+    const aff = affinityOf(st), id = (n) => `mage_adv_0_${n}`, most = Object.keys(st.dots).filter(k => k.startsWith('mage_adv_0_') && val(st, k)).sort((a, b) => val(st, b) - val(st, a))[0];
+    if (Array.isArray(aff) && aff.length && most && !aff.some(n => val(st, id(n)))) { st.dots[most] -= 1; st.dots[id(aff.find(n => n !== 'entropy') || aff[0])] = 1; }
+  }
+  const kind = humanType(st)?.key;
+  if (['Psychic', 'Sorcerer'].includes(kind) && !yes.has('mixed')) { // the powers of the other kind go
+    const other = new Set((kind === 'Psychic' ? PATHS : PHENOMENA).map(([n]) => norm(n)));
+    rowsOn(st, 'adv_0').filter(r => other.has(norm(pathParts(r.name).path))).forEach(clear);
   }
   needMentor(st, yes);
   if (addonOf(st)) {
@@ -95,6 +115,9 @@ export function fillOrMend(state, step, options) {
   return gaps(again.state) < gaps(f.state) || (!f.added && JSON.stringify(again.state.dots) !== JSON.stringify(state.dots)) ? { ...again, added: again.added || 1 } : f;
 }
 
+/** 'attributes' or 'abilities' when a starting dot is still free there. */
+const guidedGap = (st) => { const c = computeCreation(st); return ['attributes', 'abilities'].find(k => c[k].groups.some(g => g.left > 0)); };
+
 /** Everything still missing, in the order of the steps. `traits(st)` lists the traits of the sheet. Returns { state, role }. */
 export function finishAll(state, { role = '', traits, rng = Math.random, freebies = true } = {}) {
   let st = copy(state), key = role;
@@ -122,6 +145,8 @@ export function finishAll(state, { role = '', traits, rng = Math.random, freebie
   if (freebies && computeCreation(st).freebies.left > 0) {
     run('freebies');
   }
+  // a dot bought in one group can make it the bigger one, and leave a starting dot free in another
+  for (let i = 0; i < 2; i += 1) { const gap = guidedGap(st); if (!gap) break; run(gap); }
   if (st.splat === 'vampire') fillBloodPaths(st);
   return { state: st, role: key };
 }

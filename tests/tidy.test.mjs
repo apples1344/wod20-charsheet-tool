@@ -42,3 +42,14 @@ test('"Do this step for me" also gets past a broken rule, and never hangs', asyn
     assert.ok(!(courseGaps(out, computeCreation(out)).powers || []).some(t => /needs|above/.test(t)), JSON.stringify(courseGaps(out, computeCreation(out)).powers));
   }
 });
+test('concept ideas are titles of one to three words, and the site knows every job in them', async () => {
+  const { ideasFor, deathIdeas } = await import('../assets/js/starters.js'), { jobOf } = await import('../assets/js/suggest.js'), { QUICK_ROLES } = await import('../assets/js/quickstart.js');
+  const { example } = await import('../assets/js/words.js');
+  const title = (s) => assert.ok(/^\p{Lu}/u.test(s) && s.split(' ').length <= 3 && s.length <= 26, s);
+  const all = QUICK_ROLES.flatMap(r => ideasFor(r.key).map(s => [s, r.key]));
+  all.forEach(([s, role]) => { title(s); assert.equal(jobOf({ splat: 'mortal', inputs: { mortal_char_concept: s }, dots: {} })?.role, role, s); });
+  assert.equal(new Set(all.map(([s]) => s)).size, all.length);
+  assert.ok(ideasFor('').length >= 6);
+  deathIdeas().forEach(title);
+  ['mortal', 'vampire', 'werewolf', 'mage', 'changeling', 'wraith'].forEach(sp => title(example(sp)));
+});

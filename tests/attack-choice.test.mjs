@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { attackKind, guessAbility, resolveAttack, NO_ROLL, PICK_EACH_TIME, CAST } from '../assets/js/combat.js';
-import { SAMPLE_CHARACTERS as S } from '../assets/js/sampleCharacters.js';
+import { SAMPLE_CHARACTERS as S } from './old-samples.mjs';
 
 const list = ['Alertness', 'Athletics', 'Brawl', 'Drive', 'Firearms', 'Melee', 'Law', 'Art', 'Science', 'Stealth', 'Subterfuge', 'Survival', 'Crafts'].map(name => ({ id: name, name, val: 1 }));
 const guess = (name, range = '', clip = '') => guessAbility({ name, range, clip }, list)?.name || '';

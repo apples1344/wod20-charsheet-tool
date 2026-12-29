@@ -468,6 +468,7 @@ export function powerGroups(cards) {
       return mine.map(c => ({ name: c.name, lines: [`${t.name} ${t.val}`, [c.traits.map(x => x.name).join(' + '), c.cost && pools[c.pool] ? `${c.cost} ${pools[c.pool].label}` : ''].filter(Boolean).join(', ') || 'Your notes'], run: open }));
     });
     if (sp === 'mortal') list.unshift(...ownRolls().list.map(o => ({ name: o.name, lines: [o.text], run: o.run }))); // the Path, psychic and Faith helpers
+    if (sp === 'mage') list.push(...cards.filter(c => powerKey(c.power) === 'rotes').map(c => ({ name: c.name, lines: [['Rote', c.page].filter(Boolean).join(', '), [c.traits.map(x => x.name).join(' + '), c.cost && pools[c.pool] ? `${c.cost} ${pools[c.pool].label}` : ''].filter(Boolean).join(', ') || 'Your notes'], run: () => openCards('rotes', 'Rotes') })));
     if (sp === 'mage' && list.length) list.push({ name: 'My rotes', lines: ['Your own notes and rolls'], run: () => openCards('rotes', 'Rotes') });
     return { heading, list };
   }).filter(g => g.list.length);
