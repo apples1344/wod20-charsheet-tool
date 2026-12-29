@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.33.0
+
+Less on the screen, nothing taken away. Every tool shows up where it is used.
+
+- **Start page:** Make a character, Try a ready-made one, or Just roll dice. Returning players see their own characters first.
+- **Creation:** only creation tools while you create. On phones one line says which step you are in, and one Back / Next bar stays at the bottom. "Suits you" marks sit on the traits themselves. Clans, Traditions and types are slim lists. Blood is part of Disciplines and Renown part of Gifts. A sorcerer's questions open one at a time.
+- **After creation** the full sheet opens in Edit. Play starts when you press Play. Ready-made characters open in Edit too.
+- **Edit:** real tabs (Traits, Combat, Gear, Bio, All). Empty lines and sections wait behind "Add:". One "+ Add" opens the list. The human type is one line with Change. On phones each attack is a small card, so nothing has to be swiped.
+- **Play:** casting, cantrips, Numina tools, Forms, frenzy, waking and Rage rolls are here now. Long lists show the six best first, then "Show all". Mine has "+ Add a roll".
+- **Session** in Play: refill pools, clear damage, add XP, leave a note. Nothing changes by itself.
+- **Top bar:** one bar. The button with the character's name opens My characters.
+- Removed: "New on this site".
+- Fixed: "Do this step for me" could do nothing, for ever, when a line had no real name or a rule was broken (a consor without a Mentor, a Sphere above Arete, a fomor's Hazardous Heave, a werewolf whose auspice is no real word). It now puts that right first.
+- Fixed: the Freebies step could loop on "Finish those for me" when only the Blood roll was left. It now offers the roll.
+- Fixed: messages no longer pile up. Long Background names are no longer cut off.
+
 ## 1.32.0
 
 Humans touched by another game. Eight new types on the Human sheet, each with the creation numbers, costs and limits of its own book, in the steps, in Quick Start, in Play and on paper.
