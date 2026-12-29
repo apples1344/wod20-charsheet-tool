@@ -107,7 +107,7 @@ test('each game goes in its own order, and a power never comes before what limit
   assert.deepEqual(keys('mortal', { mortal_char_type: 'Sorcerer' }), ['backgrounds', 'powers']);
   assert.deepEqual(keys('mortal', { mortal_char_type: 'Ordinary' }), ['backgrounds', 'virtues']);
   assert.deepEqual(keys('vampire'), ['disciplines', 'backgrounds', 'virtues']);
-  assert.deepEqual(keys('werewolf'), ['backgrounds', 'powers', 'renown']);
+  assert.deepEqual(keys('werewolf'), ['backgrounds', 'powers']);
   assert.deepEqual(keys('mage'), ['backgrounds', 'focus', 'powers']);
   assert.equal(course(blank('mage')).at(-1).stepper.id, 'mage_arete_dots');
   for (const [sp, whos] of Object.entries(WHO)) for (const who of whos) for (const s of course(blank(sp, who))) assert.ok(s.rule.length > 20 && s.rule.length < 330 && !/undefined|NaN/.test(s.rule), s.rule);

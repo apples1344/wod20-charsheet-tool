@@ -49,7 +49,7 @@ function typed({ key, label, placeholder = '', least = 3, idea, optional = false
   n.addEventListener('blur', check);
   check();
   const line = el('label', { className: 'ask-line' }, el('span', { textContent: optional ? `${label} (optional)` : label }), n);
-  return el('div', { className: `ask-field${wide ? ' ask-wide' : ''}` }, line, idea ? button('Suggest', () => setText(key, ideaFor(api.capture(), key, api.role())), 'btn-sm ask-idea', `idea-${key}`) : null, odd, sub || null);
+  return el('div', { className: `ask-field${wide ? ' ask-wide' : ''}` }, line, idea ? button('Suggest', () => { if (/char_(concept|life)$/.test(key)) thoughts = api.slot(); setText(key, ideaFor(api.capture(), key, api.role())); }, 'btn-sm ask-idea', `idea-${key}`) : null, odd, sub || null);
 }
 
 /** One choice from a list, with its line underneath, and a way to write something else. */
@@ -97,12 +97,40 @@ function takeSuit(x) {
     if (sorcerer) { planRituals(st, { add: false }); if (!affinityChoices(st).some(p => p === st.inputs.mortal_affinity) && rowsOn(st, x.part).length < 2) fixAffinity(st); }
   });
 }
+/** The ideas of this visit to a step. They hold still while dots change, so nothing moves under the finger. */
+let ideas = { key: '', list: [] };
+function ideasOf(st, step, groups = []) {
+  const key = `${api.slot()}|${step}|${api.role()}|${ideas.visit || 0}`;
+  if (ideas.key === key) return ideas.list;
+  const o = { role: api.role(), traits: api.traits() };
+  ideas = { ...ideas, key, list: (step === 'attributes' ? suitAttributes(st, o) : (step === 'abilities' ? suitAbilities(st, o) : (groups.includes('Spheres') ? suitSpheres(st, o) : []))).filter(x => x.id), open: null };
+  if (ideas.open === null) ideas.open = ideas.list[0]?.id || '';
+  return ideas.list;
+}
+export const newVisit = () => { ideas.visit = (ideas.visit || 0) + 1; openQ = null; };
+/** Puts "suits you" beside the traits, and the reason under the one that is open. */
+export function markSuits(st, step, groups = []) {
+  const root = byId(`splat-${st.splat}`), list = suitsOn() && (step === 'attributes' || step === 'abilities' || groups.includes('Spheres')) ? ideasOf(st, step, groups) : [];
+  const said = `${st.splat}|${list.map(x => x.id).join()}|${list.length ? ideas.open : ''}`;
+  if (markSuits.said === said && document.querySelectorAll('.sheet-wrapper .suit-mark').length === list.length) return;
+  markSuits.said = said;
+  document.querySelectorAll('.sheet-wrapper :is(.suit-mark, .suit-why)').forEach(n => n.remove());
+  for (const x of list) {
+    const row = root.querySelector(`.dots-container[data-id="${x.id}"]`)?.closest('.trait-row, .trait-flex-row'), label = row?.querySelector('.trait-label, .trait-name-input');
+    if (!label) continue;
+    const on = ideas.open === x.id, b = act(el('button', { type: 'button', className: 'suit-mark no-print', textContent: 'suits you', onclick: (e) => { e.stopPropagation(); ideas.open = on ? '' : x.id; markSuits(api.capture(), step, groups); document.querySelector(`[data-act="why-${x.id}"]`)?.focus({ preventScroll: true }); } }), `why-${x.id}`);
+    b.setAttribute('aria-expanded', String(on));
+    label.after(b);
+    if (on) row.after(el('p', { className: 'suit-why no-print', textContent: `${x.why.replace(/^./, c => c.toUpperCase())}.`.replace(/\.\.$/, '.') }));
+  }
+}
 /** The ideas for one step: its key, the trait groups it holds. */
 export function askSuits(st, step, groups = []) {
   const o = { role: api.role(), traits: api.traits() }, has = (g) => groups.includes(g), part = Object.keys(listsOn(st)).find(p => groups.includes(listsOn(st)[p][0]));
-  if (step === 'attributes') return suitBox(suitAttributes(st, o), takeSuit);
-  if (step === 'abilities') return suitBox(suitAbilities(st, o), takeSuit);
-  if (has('Spheres')) return suitBox(suitSpheres(st, o), takeSuit);
+  if (step === 'attributes' || step === 'abilities' || has('Spheres')) { // marked on the traits themselves
+    if (!suitsOn()) return suitBox([{}], null);
+    return ideasOf(st, step, groups).length ? el('p', { className: 'suit-legend' }, el('span', { className: 'suit-mark', textContent: 'suits you' }), ' marks a few ideas. Tap one to see why. ', act(el('button', { type: 'button', className: 'link-btn', textContent: 'Hide', title: 'Hide these ideas in every step', onclick: () => showSuits(false) }), 'suits')) : null;
+  }
   if (has('Backgrounds')) return suitBox(suitBackgrounds(st, o), takeSuit);
   const powers = part ? suitPowers(st, part, o) : [];
   return suitBox([...powers, ...(powers.length ? [] : suitRealms(st, o))], takeSuit, ['Powers', 'Bestowments'].some(has) ? { tag: 'Take it' } : {});
@@ -121,11 +149,12 @@ export function askMerits(st) {
 /* ---------- who ---------- */
 
 const lines = (o) => Object.entries(o);
+let thoughts = ''; // the character whose player asked for example concepts
 /** Name, concept and the rest of the first page. */
 export function askPerson(st) {
   const sp = st.splat, role = api.role(), out = [];
   const idea = { vampire: 'char_concept', mortal: 'char_concept', werewolf: 'char_concept', mage: 'char_concept', wraith: 'char_life' }[sp];
-  if (idea) out.push(typed({ key: idea, label: sp === 'wraith' ? 'Who you were' : 'In a few words', placeholder: `Like \u201c${example(sp)}\u201d`, idea: true, wide: true, sub: chips(ideasFor(role).slice(0, 4).map(v => [v]), v => v === text(st, idea), v => setText(idea, v), 'thought') }));
+  if (idea) out.push(typed({ key: idea, label: sp === 'wraith' ? 'Who you were' : 'In a few words', placeholder: `Like \u201c${example(sp)}\u201d`, idea: true, wide: true, sub: thoughts === api.slot() ? chips(ideasFor(role).slice(0, 4).map(v => [v]), v => v === text(st, idea), v => setText(idea, v), 'thought') : null }));
   out.push(typed({ key: 'char_name', label: 'Name', least: 2, idea: true }));
   if (sp === 'wraith') out.push(typed({ key: 'char_death', label: 'How you died', idea: true }));
   const names = TYPE_AHEAD[sp] || {};
@@ -258,30 +287,46 @@ export function askKin(st) {
   return out;
 }
 
+/** A sorcerer's questions, one open at a time. An answer to a single choice moves on to the next one still open. */
+let openQ = null;
+const fold = (n, title, answer, done, note, ...kids) => ({ n, title, answer, done, note, kids });
+function foldList(list) {
+  const at = openQ ?? list.find(q => !q.done)?.n ?? 0;
+  return list.map(q => {
+    const d = el('details', { className: 'choice-fold ask-fold', open: q.n === at }, act(el('summary', {}, el('b', { textContent: `${q.n}. ${q.title}` }), el('span', { textContent: q.answer || 'Choose' })), `ask-${q.n}`), q.note ? el('p', { className: 'helper-note', textContent: q.note }) : null, ...q.kids);
+    d.firstChild.addEventListener('click', (e) => { e.preventDefault(); openQ = d.open ? 0 : q.n; api.redraw(); document.querySelector(`[data-act="ask-${q.n}"]`)?.focus({ preventScroll: true }); });
+    return d;
+  });
+}
+const onward = (run) => (v) => { openQ = null; run(v); };
+
 export function askPaths(st, listButton) {
   const who = fellowshipOf(text(st, 'char_affiliation')), out = [];
   const words = askNames(st);
   if (words) out.push(words);
   const attrs = (who ? who[2] : CAST_ATTRIBUTES).map(a => [a, `${a} ${st.dots[`mortal_attr_${a.slice(0, 3).toLowerCase()}`] || 0}`]).sort((a, b) => Number(b[1].slice(-1)) - Number(a[1].slice(-1)));
-  out.push(question('1. What do you cast with?', 'You roll this for all your magic, so take a high one.', chips(attrs, v => v === text(st, 'cast_attr'), v => setText('cast_attr', v), 'cast')));
-  const usual = practices(text(st, 'practice')).all, work = (v) => setText('practice', withUsual(text(api.capture(), 'practice'), v.replace(/[;:]/g, ' ').trim()));
+  const qs = [], cast = text(st, 'cast_attr');
+  qs.push(fold(1, 'What do you cast with?', cast, Boolean(cast), 'You roll this for all your magic, so take a high one.', chips(attrs, v => v === cast, onward(v => setText('cast_attr', v)), 'cast')));
+  const usual = practices(text(st, 'practice')).all, work = onward((v) => setText('practice', withUsual(text(api.capture(), 'practice'), v.replace(/[;:]/g, ' ').trim())));
   const ways = Object.keys(PRACTICE_ABILITIES).map(p => [p, `${PRACTICES[p] || ''} (${PRACTICE_ABILITIES[p][0]})`.trim()]);
-  out.push(question('2. How do you work it?', 'Your practice: what your magic looks like. It suggests which Abilities fit. One answer is enough for all your Paths.', usual ? null : suitBox(suitPractices(st, { role: api.role() }).map(x => ({ ...x, page: PRACTICE_ABILITIES[x.name][0] })), x => work(x.name), { note: 'Only ideas. Any other is fine.', tag: '' }), choose({
-    key: 'practice', label: 'Practice', value: usual, options: ways,
-    pick: work
+  qs.push(fold(2, 'How do you work it?', usual, Boolean(usual), 'Your practice: what your magic looks like. It suggests which Abilities fit. One answer is enough for all your Paths.', usual ? null : suitBox(suitPractices(st, { role: api.role() }).map(x => ({ ...x, page: PRACTICE_ABILITIES[x.name][0] })), x => work(x.name), { note: 'Only ideas. Any other is fine.', tag: '' }), choose({
+    key: 'practice', label: 'Practice', value: usual, options: ways, pick: work
   })));
-  const rows = rowsOn(st, 'adv_0').filter(r => r.dots);
-  out.push(question('3. Which magic do you know?', 'Every Path is worked with one of your Abilities and can\u2019t go above it.', suitBox(suitPowers(st, 'adv_0', { role: api.role() }), takeSuit), askRows(st, 'adv_0'), listButton));
-  if (!rows.length) return out;
-  const easy = affinityChoices(st);
-  if (easy.length) out.push(question('4. Which one comes easiest to you?', 'Your Affinity Path. It also helps you resist the magic of others.', chips(easy.map(p => [p, callIt(st, p)]), v => plain(v) === plain(text(st, 'affinity')), v => setText('affinity', v), 'easy')));
-  out.push(question('5. Which rituals do you know?', 'One for each dot. A ritual is slower than a spell and can do more.', ...askRituals(st, rows)));
-  if (rows.some(r => plain(pathParts(r.name).path) === 'hellfire')) {
-    const have = effectsIn(text(st, 'effects')).map(([n]) => n), left = computeCreation(st).freebies.left;
-    out.push(question('6. More than fire? (optional)', 'Special Effects of Hellfire. Each is bought once, for Freebies now or the same XP later. What they do: M20 Sorcerer p.34.',
-      el('div', { className: 'role-chips' }, ...EFFECTS.map(e => { const on = have.includes(e[0]), b = button(`${e[0]}: ${effectCost(e)}`, () => setText('effects', EFFECTS.map(([n]) => n).filter(n => (n === e[0] ? !on : have.includes(n))).join(', ')), 'btn-sm', `effect-${plain(e[0])}`); b.setAttribute('aria-pressed', String(on)); b.disabled = !on && left < effectCost(e); return b; })),
-      el('p', { className: 'helper-note', textContent: `${Math.max(0, left)} Freebies left.` })));
+  const rows = rowsOn(st, 'adv_0').filter(r => r.dots), left_ = computeCreation(st).traits.find(t => t.label === 'Numina')?.left || 0;
+  qs.push(fold(3, 'Which magic do you know?', rows.length ? `${rows.map(r => `${callIt(st, pathParts(r.name).path)} ${r.dots}`).join(', ')}${left_ ? `, ${left_} to place` : ''}` : '', rows.length > 0 && !left_ && rows.every(r => pathParts(r.name).ability), 'Every Path is worked with one of your Abilities and can\u2019t go above it.', suitBox(suitPowers(st, 'adv_0', { role: api.role() }), takeSuit), askRows(st, 'adv_0'), listButton));
+  if (rows.length) {
+    const easy = affinityChoices(st), mine = text(st, 'affinity');
+    if (easy.length) qs.push(fold(4, 'Which one comes easiest to you?', mine && callIt(st, mine), Boolean(mine), 'Your Affinity Path. It also helps you resist the magic of others.', chips(easy.map(p => [p, callIt(st, p)]), v => plain(v) === plain(mine), onward(v => setText('affinity', v)), 'easy')));
+    const have = ritualList(st).length, due = ritualDots(st);
+    qs.push(fold(5, 'Which rituals do you know?', `${have} of ${due}`, have >= due, 'One for each dot. A ritual is slower than a spell and can do more.', ...askRituals(st, rows)));
+    if (rows.some(r => plain(pathParts(r.name).path) === 'hellfire')) {
+      const got = effectsIn(text(st, 'effects')).map(([n]) => n), left = computeCreation(st).freebies.left;
+      qs.push(fold(6, 'More than fire?', got.join(', ') || 'optional', true, 'Special Effects of Hellfire. Each is bought once, for Freebies now or the same XP later. What they do: M20 Sorcerer p.34.',
+        el('div', { className: 'role-chips' }, ...EFFECTS.map(e => { const on = got.includes(e[0]), b = button(`${e[0]}: ${effectCost(e)}`, () => setText('effects', EFFECTS.map(([n]) => n).filter(n => (n === e[0] ? !on : got.includes(n))).join(', ')), 'btn-sm', `effect-${plain(e[0])}`); b.setAttribute('aria-pressed', String(on)); b.disabled = !on && left < effectCost(e); return b; })),
+        el('p', { className: 'helper-note', textContent: `${Math.max(0, left)} Freebies left.` })));
+    }
   }
+  out.push(...foldList(qs));
   return out;
 }
 let extraSlot = false;
@@ -412,7 +457,7 @@ export function askGifts(st) {
     const box = el('details', { className: 'choice-fold', open: giftOpen ? giftOpen === s.kind : s.kind === next }, act(el('summary', {}, el('b', { textContent: `From your ${s.kind.toLowerCase()}${s.who ? `: ${s.who}` : ''}` }), el('span', { textContent: s.mine?.name || (s.names.length ? 'Choose one' : `choose your ${s.kind.toLowerCase()} first`) })), `gifts-${s.kind}`),
       el('div', { className: 'choice-grid' }, ...order.map(n => {
         const taken = have.some(r => r.name === n && r !== s.mine);
-        const b = act(el('button', { type: 'button', className: 'choice-card', disabled: taken, onclick: () => { giftOpen = null; write(st2 => { if (s.mine) st2.inputs[s.mine.id.replace(/_dots$/, '_name')] = n; else setRow(st2, 'adv_1', n, 1); }); document.querySelector('#stepPanel .choice-fold[open] > summary, #stepNext')?.focus({ preventScroll: true }); } }, el('strong', { textContent: n }), el('span', { textContent: wordsFor('Gifts', n) }), good[n] ? el('span', { className: 'suit-line', textContent: `Suits you: ${good[n]}` }) : null, el('small', { textContent: taken ? 'you have this one' : giftPage(n) })), `gift-${s.kind}-${plain(n)}`);
+        const b = act(el('button', { type: 'button', className: 'choice-card', disabled: taken, onclick: () => { giftOpen = null; write(st2 => { if (s.mine) st2.inputs[s.mine.id.replace(/_dots$/, '_name')] = n; else setRow(st2, 'adv_1', n, 1); }); document.querySelector('#stepPanel .choice-fold[open] > summary, #stepNext')?.focus({ preventScroll: true }); } }, el('strong', { textContent: n }), el('span', { textContent: wordsFor('Gifts', n) }), good[n] ? el('span', { className: 'suit-line', textContent: ` Suits you: ${good[n]} ` }) : null, el('small', { textContent: taken ? 'you have this one' : giftPage(n) })), `gift-${s.kind}-${plain(n)}`);
         b.setAttribute('aria-pressed', String(s.mine?.name === n));
         return b;
       })));

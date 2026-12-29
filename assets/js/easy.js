@@ -312,8 +312,8 @@ export function openFreebies() {
       ...(done || !news.length ? [] : [el('div', { className: 'easy-new' }, ...news)]),
       ...(done ? [] : [el('p', { className: 'helper-note' }, news.length ? '' : 'For a new power or Background, write its name on the sheet first. ', 'Merits and Flaws count too: ', el('button', { type: 'button', className: 'link-btn', textContent: 'open them', onclick: () => { d.close(); api.showMerits(); } }), '.')]),
       el('div', { className: 'card-foot' },
-        done ? button('Play', () => { d.close(); api.play(); }, true) : null,
-        button(done ? 'Keep editing' : 'Close', () => d.close(), false),
+        done ? button('See the full sheet', () => { d.close(); api.done(); }, true) : null,
+        button(done ? 'Not yet' : 'Close', () => d.close(), false),
         bought.length ? button('Undo last', () => { change(bought.pop()); draw(); }) : null)));
     const again = focus && d.querySelector(`[data-buy="${focus}"]`);
     (again || d.querySelector('summary, .btn-accent, .btn'))?.focus({ preventScroll: true });
@@ -366,7 +366,7 @@ export function openList(part, buying = false, role = '') {
     const groups = [{ heading: 'Suits you', items: first }, ...offered.map(g => ({ ...g, items: g.items.filter(i => !first.some(x => x.name === i.name)) }))].map(g => ({ ...g, items: g.items.filter(i => wants(i.name)) })).filter(g => g.items.length);
     const listed = new Set(choices(st, part).flatMap(g => g.items.map(i => rowFor(st, part, i.name)?.id)));
     const typed = on.filter(r => !listed.has(r.id) && wants(r.name));
-    const search = el('input', { type: 'text', value: query, placeholder: `Find or type a ${one}`, autocomplete: 'off' });
+    const search = el('input', { type: 'text', value: query, placeholder: `Find one, or type your own`, autocomplete: 'off' });
     search.setAttribute('aria-label', `Find or type a ${one}`);
     search.addEventListener('input', () => { query = search.value; draw('*search'); });
     const exact = groups.some(g => g.items.some(i => i.name.toLowerCase() === query.trim().toLowerCase()));
@@ -425,15 +425,12 @@ export function openGifts() {
   if (!d.open) d.showModal();
 }
 
-/** "Choose from a list" under each block a list can fill. */
-function addListLinks() {
-  for (const [sp, parts] of Object.entries(LISTS)) for (const part of Object.keys(parts)) place(`${sp}_${part}_tbody`, 'Choose from a list', () => openList(part));
-  place('werewolf_adv_1_tbody', 'Choose your first Gifts', openGifts);
-}
-function place(id, text, run) {
-  const body = byId(id);
-  if (!body) return;
-  (body.closest('table') || body).after(el('button', { type: 'button', className: 'link-btn list-link no-print', textContent: text, onclick: run }));
+/** + Add on the sheet: the list for that block, the first Gifts, or false when there is none. */
+export function openListFor(kind) {
+  const st = api.capture();
+  if (listsOn(st)[kind]) { openList(kind); return true; }
+  if (st.splat === 'werewolf' && kind === 'adv_1' && !rowsOn(st, kind).some(r => r.name)) { openGifts(); return true; }
+  return false;
 }
 
 /* ---------- one warning before play ---------- */
@@ -494,7 +491,6 @@ export function initEasy(options) {
   api = options;
   byId('keptTipClose').addEventListener('click', seen);
   byId('keptTipSave').addEventListener('click', () => { api.download(); seen(); });
-  addListLinks();
   keepPoolsInStep(); // from here on, changes are compared with this
   drawKeptTip();
 }

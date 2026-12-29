@@ -218,26 +218,19 @@ const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.crea
 const heading = (text) => el('h3', { className: 'roll-heading', textContent: text });
 const TABS = ['Fight', 'Notice', 'Talk', 'Do', 'Powers'];
 
-/** One card, with the star that keeps it under Mine. */
+const SHORT = 6; // cards a tab starts with
+const wide = new Set(); // tabs whose player asked for all of them
+/** The attacks and the game's own rolls first, then whatever has the most dice, in the order of the full list. */
+function shortList(all) {
+  const dice = (e) => (e.off ? -1 : parseInt(e.lines.join(' ').match(/(\d+) (?:die|dice)/)?.[1], 10) || 0), first = all.filter(e => e.own), rest = all.filter(e => !e.own).sort((a, b) => dice(b) - dice(a));
+  const keep = new Set([...first.slice(0, Math.max(SHORT - 2, first.some(e => e.weapon) ? first.length : 0)), ...rest].slice(0, Math.max(SHORT, first.filter(e => e.weapon).length)));
+  return all.filter(e => keep.has(e));
+}
+
+/** One card. What can be done with it (keep it, change it) waits in the roller it opens. */
 function card(entry) {
-  const go = el('button', { type: 'button', className: 'saved-roll-go', disabled: Boolean(entry.off), onclick: entry.run }, el('strong', { textContent: entry.name }), ...entry.lines.filter(Boolean).map(t => el('span', { textContent: t })));
+  const go = el('button', { type: 'button', className: 'saved-roll-go', disabled: Boolean(entry.off), onclick: () => { entry.run(); api.cardActs(entry); } }, el('strong', { textContent: entry.name }), ...entry.lines.filter(Boolean).map(t => el('span', { textContent: t })));
   const box = el('div', { className: `saved-roll${entry.warn ? ' needs-choice' : ''}` }, go);
-  if (entry.change) {
-    const b = el('button', { type: 'button', className: 'attack-with', textContent: 'Change', onclick: entry.change });
-    b.setAttribute('aria-label', `Change what ${entry.name} rolls`);
-    box.append(b);
-  }
-  const on = api.pins().includes(entry.key);
-  const star = el('button', { type: 'button', className: 'pin-btn', textContent: on ? '\u2605' : '\u2606', title: on ? 'Take off Mine' : 'Keep under Mine', onclick: () => {
-    const now = api.pins();
-    api.setPins(on ? now.filter(k => k !== entry.key) : [...now, entry.key]);
-    drawCommonRolls();
-    document.querySelector(`#playBar [data-pin="${CSS.escape(entry.key)}"]`)?.focus({ preventScroll: true });
-  } });
-  star.dataset.pin = entry.key;
-  star.setAttribute('aria-pressed', String(on));
-  star.setAttribute('aria-label', `Keep ${entry.name} under Mine`);
-  box.append(star);
   return box;
 }
 
@@ -249,11 +242,11 @@ function entriesOf(which) {
   const note = attacks.length ? api.weaponsNote(attacks) : '';
   const weapons = attacks.map((w, i) => {
     const rolls = { magick: 'Arete', power: 'Pick the traits its book names', none: 'No attack roll', unknown: 'Choose what to roll' }[w.kind] || w.traits;
-    return make({ name: w.name, heading: 'From your Combat table', note: i ? '' : note, off: w.idle, warn: w.kind === 'unknown', change: w.kind !== 'unknown' ? w.change : null, run: w.run,
+    return make({ own: true, weapon: true, name: w.name, heading: 'From your Combat table', note: i ? '' : note, off: w.idle, warn: w.kind === 'unknown', change: w.kind !== 'unknown' ? w.change : null, run: w.run,
       lines: [w.chosen || w.kind === 'unknown' ? rolls : `Suggested: ${rolls}`, [w.kind === 'weapon' ? `${w.dice} ${w.dice === 1 ? 'die' : 'dice'}` : '', w.damage ? (/^(str|\d)/i.test(w.damage) ? `damage ${w.damage}` : w.damage) : ''].filter(Boolean).join(', ')] });
   });
   const own = which === 'Do' ? api.own() : { list: [] };
-  const mine = own.list.map(o => make({ name: o.name, lines: [o.text], run: o.run, heading: own.heading }));
+  const mine = own.list.map(o => make({ own: true, name: o.name, lines: [o.text], run: o.run, heading: own.heading }));
   let moved = false;
   const everyday = commonRolls(api.splat(), id => Boolean(api.find({ id }))).filter(r => r.group === which).map(r => {
     const a = api.find({ id: r.attr }), b = r.ability ? api.find({ id: r.ability }) : null;
@@ -298,12 +291,16 @@ export function drawCommonRolls() {
     return;
   }
   let under = '';
-  host.replaceChildren(...entriesOf(shown).flatMap(e => {
+  const every = entriesOf(shown), few = shown !== 'Powers' && every.length > SHORT + 2 && !wide.has(shown), list = few ? shortList(every) : every;
+  const more = few || wide.has(shown) ? [el('button', { type: 'button', className: 'btn show-all', textContent: few ? `Show all ${every.length}` : 'Show fewer', onclick: () => { if (few) wide.add(shown); else wide.delete(shown); drawCommonRolls(); byId('commonRolls').querySelector('.show-all')?.focus({ preventScroll: true }); } })] : [];
+  host.replaceChildren(...list.flatMap(e => {
     const head = e.heading && e.heading !== under ? [heading(e.heading)] : [];
     under = e.heading || under;
     return [...head, ...(e.note ? [el('p', { className: 'combat-note', textContent: e.note })] : []), card(e)];
-  }));
+  }), ...more);
 }
+/** [[tab, entries]] for the window that picks what goes under Mine. */
+export const allEntries = () => TABS.map(t => [t, entriesOf(t)]);
 
 export function initCommonRolls(options) {
   api = options;

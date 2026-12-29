@@ -3,12 +3,14 @@
  * It never lowers or renames anything, and leaves names, clans, Gifts, Merits and Flaws to the player. No DOM.
  * The types are this project's own (quickstart.js).
  */
+import { agreements } from './paths.js';
+import { sensible } from './sense.js';
 import { QUICK_ROLES } from './quickstart.js';
 import { computeCreation } from './creation.js';
 import { groupOf } from './starting.js';
 import { freebieOffers } from './buy.js';
 import { follow } from './identity.js';
-import { noLooks, kithDots, affinityOf, isBatini, sphereCap, backgroundNote, MAGIC_ABILITIES, startingRenown, ruleLimit } from './course.js';
+import { noLooks, kithDots, affinityOf, isBatini, sphereCap, backgroundNote, MAGIC_ABILITIES, startingRenown, ruleLimit, courseGaps } from './course.js';
 import { CLAN_DISCIPLINES, clanOf, choices, rowsOn, rowFor, setRow } from './lists.js';
 import { BACKGROUNDS, leanings, suitPowers, suitBackgrounds } from './suggest.js';
 import { addonOf, familyCap, familyOf, kinTribe, typeOf } from './addons.js';
@@ -188,7 +190,7 @@ function powers(st, role, traits, rng, groups) {
       const cap = sphereCap(st), aff = affinityOf(st), able = inGroup.filter(t => !(isBatini(st) && /entropy/i.test(t.name))), idOf = (n) => `mage_adv_0_${n}`;
       if (Array.isArray(aff) && !aff.some(n => val(st, idOf(n)))) { st.dots[idOf(pick(aff.map(n => [n, 1]), rng))] = 1; left -= 1; } // the first dot is the Affinity
       const few = new Set(able.filter(t => val(st, t.id)).map(t => t.id));
-      while (few.size * cap < Math.max(6, left)) few.add(pick(able.filter(t => !few.has(t.id)).map(t => [t.id, 1]), rng));
+      while (few.size < able.length && few.size * cap < Math.max(6, left)) few.add(pick(able.filter(t => !few.has(t.id)).map(t => [t.id, 1]), rng));
       const rest = spread(st, able.map(t => ({ id: t.id, max: cap, weight: few.has(t.id) ? 1 : 0 })), left, 1, rng);
       if (rest > 0) spread(st, able.map(t => ({ id: t.id, max: cap, weight: 1 })), rest, 0, rng);
     } else if (label === 'Arete') {
@@ -229,6 +231,33 @@ function freebies(st, role, traits, rng) {
   st.dots = out.dots;
 }
 
+/** A Merit or Flaw with points and no name, or a name and no points, goes: nobody can say what it is. */
+export function dropOdd(st) {
+  for (const [key, list] of Object.entries(courseGaps(st, computeCreation(st)))) {
+    if (key !== 'freebies' && key !== 'abilities') continue;
+    if (key === 'freebies' && !list.some(t => /Merit or Flaw|no cost/.test(t))) continue;
+    for (const k of Object.keys(st.inputs)) {
+      const m = k.match(/^(.*_(merit|flaw)_\d+)_(name|cost)$/);
+      if (key === 'freebies' && m && !(sensible(st.inputs[`${m[1]}_name`]) && parseInt(st.inputs[`${m[1]}_cost`], 10) >= 1)) { st.inputs[`${m[1]}_name`] = ''; st.inputs[`${m[1]}_cost`] = ''; }
+    }
+    if (key === 'abilities') Object.keys(st.dots).filter(k => k.startsWith(`${st.splat}_custom_abi_`) && val(st, k) > 0 && !sensible(st.inputs[k.replace(/_dots$/, '_name')])).forEach(k => { st.dots[k] = 0; st.inputs[k.replace(/_dots$/, '_name')] = ''; });
+  }
+}
+
+/** A consor always has the mage they work with: one dot moves over from the highest Background (Gods & Monsters p.187). */
+export function needMentor(st, yes = agreements(st)) {
+  if (st.splat !== 'mortal' || st.inputs.mortal_char_type !== 'Consor' || yes.has('mentor')) return;
+  const rows = rowsOn(st, 'adv_1').filter(r => r.dots), name = (r) => r.id.replace(/_dots$/, '_name');
+  if (!rows.length || rows.some(r => /^mentor/i.test(r.name))) return;
+  const top = [...rows].sort((a, b) => b.dots - a.dots)[0];
+  if (top.dots === 1) { st.inputs[name(top)] = 'Mentor'; return; }
+  let i = 0;
+  while (val(st, `mortal_adv_1_${i}_dots`) || (st.inputs[`mortal_adv_1_${i}_name`] || '').trim()) i += 1;
+  st.dots[top.id] = top.dots - 1;
+  st.dots[`mortal_adv_1_${i}_dots`] = 1;
+  st.inputs[`mortal_adv_1_${i}_name`] = 'Mentor';
+}
+
 /**
  * traits: [{ id, name, val }] as they stand on the sheet. Returns { state, role, notes, added }.
  * The state given is not changed.
@@ -244,10 +273,13 @@ export function fillStep(state, step, { role: roleKey = '', traits, rng = Math.r
   else if (step === 'abilities') abilities(st, role, traits, rng);
   else if (step === 'freebies') { freebies(st, role, traits, rng); if (st.inputs.mortal_char_type === 'Sorcerer') planRituals(st); } // a Path dot brings a ritual
   else { if (step === 'virtues') fixVirtues(st); notes = powers(st, role, traits, rng, groups); }
+  if (['abilities', 'freebies'].includes(step)) dropOdd(st); // lines without a real name hold a step open for ever
+  if (step === 'backgrounds') needMentor(st);
+  if (st.splat === 'vampire' && step === 'disciplines') fillWeakness(st, rng); // it is asked on the same page
   if (st.splat === 'vampire') fillBloodPaths(st, { start: step === 'disciplines' || step === 'freebies' });
   const added = Object.keys(st.dots).reduce((s, id) => s + Math.max(0, val(st, id) - val(state, id)), 0);
   const wrote = Object.keys(st.inputs).filter(k => (st.inputs[k] || '') !== (state.inputs[k] || '')).length;
-  return { state: st, role, notes, added: added + wrote };
+  return { state: st, role, notes, added: added + wrote || Number(Object.keys(state.dots).some(id => val(state, id) > val(st, id))) };
 }
 
 /** Takes back what one fill added, except where the player has changed it since. */

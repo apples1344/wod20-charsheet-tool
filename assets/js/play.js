@@ -16,22 +16,20 @@ export const playModeOn = () => document.body.classList.contains('mode-play');
 /** Marks every block 'show', 'traits' (behind Show traits) or 'hide' while playing. */
 function tagSheet(root) {
   const mark = (el, v) => { if (el) el.dataset.play = v; };
-  let area = '';
   for (const el of root.children) {
-    if (el.matches('.wod-header')) { area = el.textContent.trim(); mark(el, 'hide'); continue; }
+    if (el.matches('.wod-header')) { mark(el, 'hide'); continue; }
     if (el.matches('.section-title')) { mark(el, 'traits'); continue; }
-    if (el.matches('.werewolf-shift-bar, .wraith-shadow-block, #mageCasting, #cantripCasting, #kinainCasting')) { mark(el, 'show'); continue; }
-    if (el.matches('.numina-helper, .armor-block')) { mark(el, 'traits'); continue; }
+    if (el.matches('.werewolf-shift-bar, .wraith-shadow-block, #mageCasting, #cantripCasting, #kinainCasting, .numina-helper')) { mark(el, el.matches('.wraith-shadow-block') ? 'traits' : 'show'); continue; }
+    if (el.matches('.armor-block')) { mark(el, 'traits'); continue; }
     if (el.querySelector('.combat-table')) { mark(el, 'traits'); continue; }
     if (el.querySelector('.pool-box')) {
-      mark(el, 'show');
+      mark(el, 'traits');
       el.classList.add('play-pools');
-      el.querySelectorAll('.pool-box').forEach(b => mark(b, b.querySelector('[id$="_xp"], .xp-log-btn, .pool-helper') ? 'hide' : (b.matches('.health-card') ? 'traits' : 'show')));
+      el.querySelectorAll('.pool-box').forEach(b => mark(b, b.querySelector('[id$="_xp"], .xp-log-btn, .pool-helper') ? 'hide' : 'traits'));
       continue;
     }
     if (el.matches('.row') && el.querySelector('.dots-container')) {
       mark(el, 'traits');
-      el.querySelectorAll(':scope > .col').forEach(c => { if (c.querySelector('[data-id*="_adv_"]') && /^Backgrounds/.test(c.textContent.trim())) mark(c, 'hide'); });
       continue;
     }
     mark(el, 'hide');
@@ -44,6 +42,7 @@ export function setPlayMode(on, remember = true) {
   btn.setAttribute('aria-pressed', String(on));
   btn.querySelector('span').firstChild.textContent = on ? 'Edit' : 'Play';
   btn.querySelector('.nav-more').textContent = on ? ' sheet' : ' at the table';
+  document.body.classList.toggle('mode-edit', !on);
   btn.title = on ? 'Back to the full sheet' : 'Show only what you need at the table. Dots are locked.';
   byId('playBar').hidden = !on;
   if (remember) set(VIEW_KEY, on ? 'play' : 'edit');
@@ -85,7 +84,8 @@ export const isBlank = (row) => ![...row.querySelectorAll('input[type="text"]')]
 export function tidyRows(root) {
   if (!root) return;
   root.querySelectorAll(ROWS).forEach(body => {
-    let room = body.id.includes('_custom_abi_') ? Infinity : 1 + (Number(body.dataset.extra) || 0);
+    const first = document.body.classList.contains('mode-steps') && !body.id.includes('_adv_') ? 1 : 0; // a line to write in while making a character; on the sheet it waits behind + Add
+    let room = body.id.includes('_custom_abi_') ? Infinity : first + (Number(body.dataset.extra) || 0);
     for (const row of body.children) {
       const blank = isBlank(row);
       row.classList.toggle('row-blank', blank);
@@ -123,6 +123,7 @@ function addRowFirst(e) {
   const btn = e.target.closest('.addTraitRowBtn, .addDynRowBtn, .addCombatRowBtn');
   if (!btn) return;
   const { splat, kind } = btn.dataset;
+  if (api.openList(kind)) { e.stopImmediatePropagation(); return; } // powers and Backgrounds come from a list, or are typed there
   const body = byId(`${splat}_${kind || 'combat'}_tbody`);
   const spare = body && body.querySelector(':scope > .row-spare');
   if (!body) return;
@@ -187,6 +188,7 @@ export function refreshPlay() {
       const fields = [...b.querySelectorAll('input[type="text"], textarea')];
       b.classList.toggle('play-empty', fields.length > 0 && !b.querySelector('.dots-container, .boxes-container, .health-box') && !fields.some(f => f.value.trim()));
     });
+    api.tidy();
     api.changed();
   });
 }

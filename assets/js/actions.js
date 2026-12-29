@@ -6,7 +6,7 @@ import { addonOf, typeOf, hasVitae, isRealm, powerRows } from './addons.js';
 import {
   resolveAttack, NO_ROLL, parseDamage, damagePool, MOONS, rageDifficulty, rageAtMoonrise, castingParadox, backlash, nightmare
 } from './combat.js';
-import { nextHealing, healthIds, formSteps, sidewaysResult } from './tools.js';
+import { formSteps, sidewaysResult } from './tools.js';
 import { WEREWOLF_FORMS } from './rules.js';
 import { castingReach, rankNumber, rankCalm } from './situation.js';
 import { openAttackChoice, ATTRS } from './attack-choice.js';
@@ -184,7 +184,7 @@ function attack(row) {
     mod: 0, difficulty: parseInt(diff, 10) || null, specialty: false, wounds: true
   }, {
     title: `Attack with ${name}`,
-    hint: chosen ? '' : `${attrName(attr)} + ${ability.name} is only a suggestion from the name. Press Change on the attack if it is wrong.`,
+    hint: chosen ? '' : `${attrName(attr)} + ${ability.name} is only a suggestion from the name. If it is wrong, press Change what it rolls.`,
     after: hit(name, dmgText)
   });
 }
@@ -243,17 +243,18 @@ function drawAttackNote(root, open, guessed) {
 /** The same sentence for the Fight tab. */
 export const weaponsNote = (list) => attackNote(list.filter(w => w.kind === 'unknown').length, list.filter(w => w.kind !== 'unknown' && !w.chosen).length);
 
-/* ---------- buttons on the pools ---------- */
-
-const trackOf = (st) => healthIds(st).map(id => st.health[id] || 'empty');
-
-function healWithBlood() {
-  const st = api.capture();
-  const h = nextHealing('vampire', trackOf(st));
-  if (!h) { api.toast('Nothing to heal'); return; }
-  if (h.type === 'aggravated') { api.toast('Aggravated wounds take a full day of rest and 5 Blood. Use Damage and healing.'); return; }
-  if (spend('blood')) { const ids = healthIds(st); api.setHealth(Object.fromEntries(h.boxes.map((v, i) => [ids[i], v]))); api.toast(`Healed ${h.level} for 1 Blood.`); }
+/** One question with a few answers. */
+function pickOne(title, note, options, now, run) {
+  const d = document.getElementById('pickOne') || document.body.appendChild(el('dialog', { id: 'pickOne', className: 'modal-overlay no-print easy-dialog' }));
+  d.setAttribute('aria-label', title);
+  d.onclick = (e) => { if (e.target === d) d.close(); };
+  d.replaceChildren(el('div', { className: 'modal-content card-box easy-box' }, el('h3', { textContent: title }), el('p', { className: 'helper-note', textContent: note }),
+    el('div', { className: 'hit-kinds' }, ...options.map(([key, label]) => { const b = el('button', { type: 'button', className: 'btn', textContent: label, onclick: () => { d.close(); run(key); } }); b.setAttribute('aria-pressed', String(key === now)); return b; })),
+    el('div', { className: 'card-foot' }, el('button', { type: 'button', className: 'btn', textContent: 'Cancel', onclick: () => d.close() }))));
+  if (!d.open) d.showModal();
 }
+
+/* ---------- rolls and points of one game ---------- */
 
 function frenzyRoll() {
   const t = api.traits().find(x => /^vampire_adv_2_self-control/.test(x.id));
@@ -355,7 +356,19 @@ const paradoxOffer = (kind, sphere, r) => {
 /** The cost of a power, offered beside the result so it is not forgotten. */
 export const afterCost = (pool, n) => () => (n ? { text: 'Paid for it yet?', label: `Spend ${n} ${POOLS[api.splat()][pool][0]}`, run: () => spend(pool, n) } : null);
 
-/* ---------- Werewolf: changing form, stepping sideways ---------- */
+/* ---------- Werewolf: the moon, changing form, stepping sideways ---------- */
+
+function moonrise() {
+  pickOne('Which moon is up?', 'You regain Rage when you first see it tonight. The phase also sets how hard it is to resist frenzy.', Object.entries(MOONS).map(([k, m]) => [k, m.label]), moon, (key) => {
+    moon = key;
+    try { localStorage.setItem(MOON_KEY, moon); } catch (e) { /* this visit only */ }
+    const now = amount('rage'), to = rageAtMoonrise(moon, api.capture().inputs.werewolf_char_auspice, now, api.traits().find(x => x.id === 'werewolf_rage_dots')?.val || 0);
+    setAmount('rage', to);
+    api.toast(to > now ? `${MOONS[moon].label}: Rage ${now} to ${to}.` : `${MOONS[moon].label}. Your Rage is already full.`);
+    api.redrawAttacks();
+  });
+}
+
 
 function shiftRoll() {
   const from = api.form();
@@ -388,8 +401,12 @@ export function ownRolls() {
   const sp = api.splat();
   const dots = (re) => api.traits().some(t => re.test(t.id) && t.val > 0);
   if (sp === 'werewolf') {
+    const perm = api.traits().find(x => x.id === 'werewolf_rage_dots')?.val || 0;
     return { heading: 'Garou', list: [
       { name: 'Change form', text: 'Stamina + Primal-Urge', run: shiftRoll },
+      { name: 'Resist frenzy', text: `Rage, under a ${MOONS[moon].label.toLowerCase()}`, run: rageRoll },
+      { name: 'Moonrise', text: 'Pick the moon and regain Rage', run: moonrise },
+      { name: 'Extra action', text: 'Costs 1 Rage', run: () => { if (spend('rage')) api.toast(`Extra action taken. At most ${Math.floor(perm / 2)} Rage a turn for you.`); } },
       { name: 'Step sideways', text: 'Gnosis against the Gauntlet', run: sidewaysRoll },
       { name: 'Meditate for Gnosis', text: 'Wits + Enigmas', run: () => api.setUp({ name: 'Meditate for Gnosis', traits: [{ id: 'werewolf_attr_wit', name: 'Wits' }, { id: 'werewolf_abi_2_enigmas', name: 'Enigmas' }], mod: 0, difficulty: 8, specialty: false, wounds: true }, {
         title: 'Meditate for Gnosis', hint: 'An hour in one place, once a day. Difficulty 8, 1 harder for each extra day in the same week (W20 p.146).',
@@ -404,9 +421,9 @@ export function ownRolls() {
         after: (x) => (x.isBotch ? { text: 'A botch: the hunt goes wrong.' } : (x.netSuccesses < 1 ? { text: 'An hour with nothing to show for it.' } : { text: 'You catch someone. Add the Blood you drink with + on Blood.' }))
       }) };
     };
-    return { heading: 'Kindred', list: [{ name: 'Wake by day', text: 'Perception, then Humanity', run: wakeRoll }, hunt('Hunt the streets', 'wit', 'vampire_abi_0_streetwise'), hunt('Hunt by seduction', 'app', 'vampire_abi_0_subterfuge'), hunt('Hunt by chase', 'sta', 'vampire_abi_0_athletics')] };
+    return { heading: 'Kindred', list: [{ name: 'Resist frenzy', text: 'Self-Control', run: frenzyRoll }, { name: 'Resist fear', text: 'Courage, against fire and sunlight', run: fearRoll }, { name: 'Wake up tonight', text: 'Costs 1 Blood', run: () => spend('blood') }, { name: 'Wake by day', text: 'Perception, then Humanity', run: wakeRoll }, hunt('Hunt the streets', 'wit', 'vampire_abi_0_streetwise'), hunt('Hunt by seduction', 'app', 'vampire_abi_0_subterfuge'), hunt('Hunt by chase', 'sta', 'vampire_abi_0_athletics')] };
   }
-  if (sp === 'mage') return { heading: 'Magick', list: [{ name: 'Cast an effect', text: 'Arete. Opens the casting helper', run: () => api.openCasting() }] };
+  if (sp === 'mage') return { heading: 'Magick', list: [{ name: 'Cast an effect', text: 'Arete. Opens the casting helper', run: () => api.openCasting() }, { name: 'My rotes', text: 'Your own notes and rolls', run: () => openCards('rotes', 'Rotes') }, ...(amount('para') ? [{ name: 'Paradox backlash', text: `${amount('para')} Paradox, difficulty 6`, run: backlashRoll }] : [])] };
   if (sp === 'changeling') return { heading: 'Arts', list: [
     ...(dots(/^changeling_adv_1_/) ? [{ name: 'Cast a cantrip', text: 'Art + Realm. Opens the cantrip helper', run: () => api.openHelper('cantripCasting') }] : []),
     { name: 'Banality trigger', text: 'Glamour, difficulty 8', run: banalityRoll },
@@ -426,46 +443,7 @@ export function ownRolls() {
   return { heading: '', list: [] };
 }
 
-function chipsFor(sp) {
-  if (sp === 'vampire') {
-    return [['vampire_blood_sq1', [
-      chip('Wake: 1 Blood', () => spend('blood'), 'Each night costs 1 Blood'),
-      Object.assign(chip('Heal: 1 Blood', healWithBlood, 'Heals your lowest bashing or lethal wound'), { id: 'bloodHealBtn' }),
-      chip('Resist frenzy', frenzyRoll), chip('Resist fear', fearRoll, 'Fire and sunlight')]]];
-  }
-  if (sp === 'werewolf') {
-    const pick = el('select', { className: 'moon-pick' }, ...Object.entries(MOONS).map(([k, m]) => el('option', { value: k, textContent: m.label, selected: k === moon })));
-    pick.setAttribute('aria-label', 'Moon phase');
-    pick.addEventListener('change', () => { moon = pick.value; try { localStorage.setItem(MOON_KEY, moon); } catch (e) { /* this visit only */ } });
-    return [['werewolf_rage_sq', [pick,
-      chip('Moonrise', () => {
-        const st = api.capture();
-        const now = amount('rage');
-        const to = rageAtMoonrise(moon, st.inputs.werewolf_char_auspice, now, api.traits().find(x => x.id === 'werewolf_rage_dots')?.val || 0);
-        setAmount('rage', to);
-        api.toast(to > now ? `${MOONS[moon].label}: Rage ${now} to ${to}.` : 'Your Rage is already full.');
-      }, 'Rage you regain on first seeing the moon tonight'),
-      chip('Rage roll', rageRoll),
-      chip('Extra action: 1 Rage', () => {
-        const perm = api.traits().find(x => x.id === 'werewolf_rage_dots')?.val || 0;
-        if (spend('rage')) api.toast(`Extra action taken. At most ${Math.floor(perm / 2)} Rage a turn for you.`);
-      })]]];
-  }
-  if (sp === 'mage') {
-    return [['mage_arete_dots', [chip('Cast', () => api.openCasting(), 'Set up a casting roll'), chip('My rotes', () => openCards('rotes', 'Rotes'))]],
-      ['mage_para_sq1', [chip('Backlash roll', backlashRoll)]]];
-  }
-  if (sp === 'changeling') return [['changeling_glamour_sq', [chip('Cast a cantrip', () => api.openHelper('cantripCasting'), 'Works out the dice, difficulty and Glamour')]], ['changeling_banality_sq', [chip('Banality trigger', banalityRoll)]]];
-  return [];
-}
-
-export function initActions(options) {
-  api = options;
-  ['vampire', 'werewolf', 'mage'].forEach(sp => chipsFor(sp).forEach(([id, kids]) => {
-    const box = document.querySelector(`#splat-${sp} [data-id="${id}"]`)?.closest('.pool-box');
-    if (box) box.append(el('div', { className: 'pool-acts no-print' }, ...kids));
-  }));
-}
+export function initActions(options) { api = options; }
 
 /* ---------- the Powers tab in Play ---------- */
 

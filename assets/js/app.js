@@ -10,7 +10,7 @@ import { createDiceStage, toneFor, bindDiceMotionToggle } from './dice3d.js';
 import { initUx, noteSaved, noteBackedUp } from './ux.js';
 import { initHints, renderGlossaryHtml, showDotMeaning, hideTip, showNote, explainTrait, helpFor } from './hints.js';
 import { initPlay, playModeOn, revealInPlay, refreshPlay, openView, setPlayMode, isBlank as rowIsBlank } from './play.js';
-import { initCommonRolls, drawCommonRolls } from './common-rolls.js';
+import { initCommonRolls, drawCommonRolls, allEntries } from './common-rolls.js';
 import { initVitals, drawVitals } from './vitals.js';
 import { cleanPins, cleanRolls, resolveRollSpec, initSavedRolls, drawSavedRolls } from './saved-rolls.js';
 import { hydrateContainers } from './hydrate.js';
@@ -23,18 +23,19 @@ import {
 
 import { mergeStates, shareSignature } from './tools.js';
 import { situationsFor, situationTotal, pressSituation, withSituation, speeds, lifts } from './situation.js';
-import { initExtras, refreshExtras, raiseOffer, openDamage, canTakeDamage, pickArt, bonusXp, addBonusXp, openXpLog } from './extras.js';
+import { initExtras, refreshExtras, raiseOffer, openDamage, canTakeDamage, pickArt, bonusXp, addBonusXp, openXpLog, earnXp } from './extras.js';
 import { startingLimit } from './starting.js';
 import { fillStep, takeBack } from './fill.js';
 import { initSteps, drawSteps, inSteps, afterWho, revealInSteps, goTo } from './steps.js';
 import { IDENTITY, follow } from './identity.js';
-import { initNews } from './whats-new.js';
+import { initTidy, refreshTidy, showTab, currentTab } from './tidy.js';
+import { initSession, openSession, openMine } from './session.js';
 import { ritualList } from './course.js';
-import { finishAll, mend } from './finish.js';
+import { finishAll, fillOrMend, mend } from './finish.js';
 import { followText, planRituals, missingRituals } from './people.js';
 import { agree } from './paths.js';
 import { specialtyIdeas } from './starters.js';
-import { identityCards, openList, openGifts, initEasy, openIdentity, openBlood, openFreebies, beforePlay, drawKeptTip, saidLater } from './easy.js';
+import { identityCards, openList, initEasy, openIdentity, openBlood, openFreebies, beforePlay, drawKeptTip, saidLater, openListFor } from './easy.js';
 import { initActions, afterRoll, drawAttackButtons, spendable, spend, weaponRolls, weaponsNote, hit, ownRolls, powerGroups, poolList, setPoolByName } from './actions.js';
 import { initPowerCards, openCards, cleanCards } from './power-cards.js';
 import { initFlow, startGuiding, drawNextStep, unfold, creating, guiding, stopGuiding } from './flow.js';
@@ -226,6 +227,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     setUpPool: setUpFixedPool,
     redrawAttacks: () => { drawCommonRolls(); drawAttackButtons(activeSheet()); },
     rollPool: rollFixedPool,
+    redraw: () => refreshPlay(),
     openCasting: (sphere) => { const c = document.getElementById('mageCasting'); if (sphere) { const s = document.getElementById('castSphere'); s.value = String(sphere); s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); } openHelperBox('mageCasting'); },
     toast: showToast
   });
@@ -263,11 +265,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     slot: () => activeSlotId,
     finished: isFinished,
     beforePlay,
+    openList: openListFor,
+    tidy: refreshTidy,
     changed: () => { drawSavedRolls(); drawCommonRolls(); drawVitals(); drawTapTip(); drawKeptTip(); drawAttackButtons(activeSheet()); drawSteps(); drawNextStep(); updateStartCard(); }
   });
-  initCommonRolls({ splat: () => currentSplat, form: () => (currentSplat === 'werewolf' ? currentWerewolfForm : ''), find: findRollTrait, mine: () => activeRolls().length, pins: activePins, setPins: (pins) => { storeOnSlot('pins', cleanPins(pins)); drawSavedRolls(); }, setUp: setUpRoll, weapons: () => weaponRolls(activeSheet()), weaponsNote, hit, own: ownRolls, powers: () => powerGroups(cleanCards(activeSlot()?.cards, currentSplat)), body: bodyNote });
+  initCommonRolls({ splat: () => currentSplat, form: () => (currentSplat === 'werewolf' ? currentWerewolfForm : ''), find: findRollTrait, mine: () => activeRolls().length, pins: activePins, setPins: keepPins, cardActs: drawCardActs, setUp: setUpRoll, weapons: () => weaponRolls(activeSheet()), weaponsNote, hit, own: ownRolls, powers: () => powerGroups(cleanCards(activeSlot()?.cards, currentSplat)), body: bodyNote });
   initVitals({ splat: () => currentSplat, root: activeSheet, wound: () => getActiveWoundPenalty(currentSplat), pools: poolList, setPool: setPoolByName, damage: openDamage, canTakeDamage });
-  document.getElementById('newRollBtn').addEventListener('click', () => toggleDicePanel(true, true));
+  initSession({
+    capture: captureCurrentState, replace: replaceSheet, toast: showToast, traits: sheetTraits, pins: activePins, setPins: (p) => { keepPins(p); drawCommonRolls(); }, entries: allEntries,
+    rolls: activeRolls, store: (r) => { const ok = storeActiveRolls(r); drawSavedRolls(); drawCommonRolls(); return ok; }, earn: earnXp, openXp: () => openXpLog(currentSplat), pools: refillable
+  });
+  document.getElementById('newRollBtn').addEventListener('click', openMine);
+  document.getElementById('sessionBtn').addEventListener('click', openSession);
+  initTidy({ splat: () => currentSplat, slot: () => activeSlotId, form: () => currentWerewolfForm, relayout: () => { window.dispatchEvent(new Event('scroll')); autoResizeTextareas(document.getElementById('splat-' + currentSplat) || undefined); } });
   initEasy({
     splat: () => currentSplat,
     slot: () => activeSlotId,
@@ -293,7 +303,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     changed: () => { drawSteps(); drawNextStep(); refreshPlay(); },
     afterWho,
     showMerits: () => { if (inSteps()) goTo('freebies'); else jumpToSection('mechanics'); },
-    play: () => { stopGuiding(activeSlotId); setPlayMode(true); window.scrollTo({ top: 0 }); },
+    done: seeSheet,
     download: () => document.getElementById('saveJsonBtn').click(),
     toast: showToast
   });
@@ -321,7 +331,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     mend: (role, look = false) => { const st = captureCurrentState(), m = mend(st, { role, traits: traitsAt }); if (!look && m.moved.length) replaceSheet(m.state, st); return m; },
     fill: (step, role, groups) => {
       const st = captureCurrentState();
-      const f = fillStep(st, step, { role, groups, traits: sheetTraits() });
+      const f = fillOrMend(st, step, { role, groups, traits: sheetTraits() });
       Object.assign(f.state.inputs, followText(st, f.state));
       if (f.added) replaceSheet(f.state, st);
       return f.added ? { before: st, after: captureCurrentState(), notes: f.notes, role: f.role } : { notes: f.notes, before: st, after: st, role: f.role };
@@ -340,15 +350,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     toast: showToast,
     changed: () => { drawNextStep(); refreshPlay(); },
     relayout: () => { window.dispatchEvent(new Event('scroll')); autoResizeTextareas(document.getElementById('splat-' + currentSplat) || undefined); },
-    play: () => beforePlay(() => { stopGuiding(activeSlotId); setPlayMode(true); window.scrollTo({ top: 0 }); }),
+    done: seeSheet,
     download: () => document.getElementById('saveJsonBtn').click()
   });
-  initNews({ fresh: isFreshVisit() });
   bindClickAway();
   steadyWindows();
   bindTapTip();
   handleLaunchShortcut();
 });
+
+/** A character is finished: the full sheet, in Edit. Play stays the player's own choice. */
+function seeSheet() {
+  stopGuiding(activeSlotId);
+  if (playModeOn()) setPlayMode(false);
+  drawSteps();
+  drawNextStep();
+  showTab('traits');
+  refreshPlay();
+  showToast('Your character is done. Press Play when the game starts.');
+}
 
 // PWA shortcuts: ./index.html?open=dice | ?open=roster
 function handleLaunchShortcut() {
@@ -464,13 +484,6 @@ function bindControls() {
   });
 
   window.addEventListener('scroll', updateActiveQuickNav, { passive: true });
-
-  // Quick-Jump Section Bar
-  document.querySelectorAll('.quick-nav-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      jumpToSection(btn.dataset.jump);
-    });
-  });
 
   document.getElementById('splatSelect').addEventListener('change', (e) => {
     flushAutoSave();
@@ -902,59 +915,16 @@ function getSectionHeaderMap(activeContainer) {
   };
 }
 
-function setActiveQuickNavButton(section) {
-  document.querySelectorAll('.quick-nav-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.jump === section);
-  });
-}
-
-function updateActiveQuickNav() {
-  const active = document.getElementById('splat-' + currentSplat);
-  if (!active) return;
-  const barHeight = syncAppBarOffset();
-  const mini = document.getElementById('miniHeader');
-  const threshold = barHeight + (mini && !mini.hidden ? mini.offsetHeight : 0) + 48;
-  const map = getSectionHeaderMap(active);
-  const order = ['traits', 'mechanics', 'gear', 'bio'];
-  let currentSection = 'traits';
-
-  for (const key of order) {
-    const el = map[key];
-    if (el && el.getBoundingClientRect().top <= threshold) {
-      currentSection = key;
-    }
-  }
-  setActiveQuickNavButton(currentSection);
-}
+function updateActiveQuickNav() { syncAppBarOffset(); } // the tabs say which section is open
 
 function jumpToSection(section) {
   const active = document.getElementById('splat-' + currentSplat);
-  if (!active) return;
-  const barHeight = syncAppBarOffset();
-  const map = getSectionHeaderMap(active);
-  const target = map[section];
+  const target = active && getSectionHeaderMap(active)[section];
   if (!target) return;
   revealInSteps(target);
-  unfold(target);
-
-  setActiveQuickNavButton(section);
-  if (section === 'traits') {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    return;
-  }
-  const top = target.getBoundingClientRect().top + window.scrollY - barHeight - miniHeaderHeight() - 16;
-  window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
-
-  // The mini-header fills in (and can wrap to two lines on phones) only once it shows,
-  // so check again when the scroll settles and nudge the title clear of it.
-  const settle = () => {
-    const mini = document.getElementById('miniHeader');
-    const cover = Math.max(barHeight, mini && !mini.hidden ? mini.getBoundingClientRect().bottom : 0);
-    const gap = target.getBoundingClientRect().top - cover;
-    if (gap < 8) window.scrollBy({ top: gap - 12, behavior: 'smooth' });
-  };
-  if ('onscrollend' in window) window.addEventListener('scrollend', settle, { once: true });
-  else setTimeout(settle, 700);
+  if (currentTab() !== 'all') { showTab(section); return; }
+  const top = target.getBoundingClientRect().top + window.scrollY - syncAppBarOffset() - miniHeaderHeight() - 16;
+  window.scrollTo({ top: section === 'traits' ? 0 : Math.max(0, top), behavior: 'smooth' });
 }
 
 /** Ready to play: Attributes and Abilities are placed and the next-step line has nothing left to say. */
@@ -998,7 +968,7 @@ function replaceSheet(state, before) {
 
 /** "Tap a trait to roll it", until the first roll. */
 function drawTapTip() {
-  document.getElementById('tapTip').hidden = hasRolled || inSteps() || isFreshVisit() || creating() || !hasActiveSheetData();
+  document.getElementById('tapTip').hidden = hasRolled || !playModeOn() || inSteps() || isFreshVisit() || creating() || !hasActiveSheetData();
 }
 function learnedToRoll() {
   if (hasRolled) return;
@@ -1156,6 +1126,7 @@ function bindDotContainer(container) {
 }
 
 function writeDotValue(container, childClass, isSquare, pairedBaseId, next) {
+  const was = Number(container.dataset.val) || 0;
   if (pairedBaseId) {
     setPairedBoxTotal(pairedBaseId, next);
   } else {
@@ -1167,6 +1138,8 @@ function writeDotValue(container, childClass, isSquare, pairedBaseId, next) {
     }
     if (typeof refreshSelectedDiceTraits === 'function') refreshSelectedDiceTraits();
   }
+  const boxes = !isSquare && !playModeOn() && !isRestoring && /_(wp|humanity|rage|gnosis|glamour|corpus)_dots$/.test(container.dataset.id || '') && container.closest('.pool-box')?.querySelector('.boxes-container');
+  if (boxes && Number(boxes.dataset.val) === was) { boxes.dataset.val = next; updateVisual(boxes, next, 'square-box'); } // a full pool stays full
   updatePoolCounters(container.closest('.pool-box') || document);
   isSheetDirty = true;
   scheduleAutoSave();
@@ -1378,7 +1351,7 @@ function loadSampleCharacter(key) {
   tagSampleSlot(key);
   setPlayMode(false); // a ready-made character opens on its full sheet; Play is the player's choice
   const charName = (sample.inputs && sample.inputs[sample.splat + '_char_name']) || key;
-  showToast(`Opened ${charName}.${reuseBlankSlot ? '' : ' Your last character is still under Character.'}`);
+  showToast(`Opened ${charName}.${reuseBlankSlot ? '' : ' Your last one is under My characters.'}`);
 }
 
 // The sample's tier lives on its roster card, so the printed sheet stays clean.
@@ -2496,6 +2469,7 @@ function renderRosterUI() {
 
   const listEl = document.getElementById('rosterSlotList');
   if (!listEl) return;
+  document.querySelector('.roster-toolbar').hidden = store.roster.length < 5; // nothing to search among a few
 
   if (!store.roster.length) {
     listEl.innerHTML = '<p style="color:var(--ink-muted); text-align:center; padding:16px 0;">No saved characters yet.</p>';
@@ -2540,12 +2514,14 @@ function renderRosterUI() {
         </div>
         <div class="roster-slot-actions">
           ${!isActive ? `<button type="button" class="btn btn-sm btn-accent roster-open-btn" data-id="${escapeHtmlForDice(slot.id)}">Open</button>` : ''}
+          <details class="roster-more"${isConfirmDel ? ' open' : ''}><summary class="btn btn-sm">More</summary><div>
           <button type="button" class="btn btn-sm roster-rename-btn" data-id="${escapeHtmlForDice(slot.id)}" title="Rename">Rename</button>
           <button type="button" class="btn btn-sm roster-dup-btn" data-id="${escapeHtmlForDice(slot.id)}" title="Make a copy">Copy</button>
           <button type="button" class="btn btn-sm roster-npc-btn" data-id="${escapeHtmlForDice(slot.id)}" title="Duplicate as an NPC (tagged NPC)">As NPC</button>
           <button type="button" class="btn btn-sm roster-tags-btn" data-id="${escapeHtmlForDice(slot.id)}" title="Edit tags">Tags</button>
           ${isCustom ? `<button type="button" class="btn btn-sm roster-move-btn" data-id="${escapeHtmlForDice(slot.id)}" data-dir="-1" aria-label="Move up"${pos === 0 ? ' disabled' : ''}>▲</button><button type="button" class="btn btn-sm roster-move-btn" data-id="${escapeHtmlForDice(slot.id)}" data-dir="1" aria-label="Move down"${pos === sorted.length - 1 ? ' disabled' : ''}>▼</button>` : ''}
-          <button type="button" class="btn btn-sm btn-danger roster-del-btn" data-id="${escapeHtmlForDice(slot.id)}" title="Delete">${isConfirmDel ? 'Confirm?' : '&times;'}</button>
+          <button type="button" class="btn btn-sm btn-danger roster-del-btn" data-id="${escapeHtmlForDice(slot.id)}" title="Delete">${isConfirmDel ? 'Really delete?' : 'Delete'}</button>
+          </div></details>
         </div>
       </div>
     `;
@@ -2587,7 +2563,6 @@ function createNewRosterSlot(targetSplat = currentSplat, initialState = null, to
   const newId = generateSlotId();
   activeSlotId = newId;
   dropOldLink();
-  document.getElementById('startSamples').hidden = true;
   syncBase = null;
   document.getElementById('sampleCharSelect').value = '';
 
@@ -2645,8 +2620,6 @@ function closeModal(el) {
 function openRosterModal() {
   flushAutoSave();
   rosterDeleteConfirmId = null;
-  const newSplatSel = document.getElementById('rosterNewSplatSelect');
-  if (newSplatSel) newSplatSel.value = currentSplat;
   renderRosterUI();
   const modal = document.getElementById('rosterModal');
   if (modal) openModal(modal);
@@ -2672,7 +2645,7 @@ function bindRosterControls() {
   const newSlotBtn = document.getElementById('newRosterSlotBtn');
   if (newSlotBtn) {
     newSlotBtn.addEventListener('click', () => {
-      showStartTips();
+      showStartTips(currentSplat, 'make');
     });
   }
 
@@ -2695,12 +2668,14 @@ function bindRosterControls() {
   const modalNewBtn = document.getElementById('rosterModalNewBtn');
   if (modalNewBtn) {
     modalNewBtn.addEventListener('click', () => {
-      const sel = document.getElementById('rosterNewSplatSelect');
-      const sp = sel ? sel.value : currentSplat;
-      showStartTips(sp);
+      showStartTips(currentSplat, 'make');
       closeRosterModal();
     });
   }
+  document.getElementById('rosterSampleBtn').addEventListener('click', () => { showStartTips(currentSplat, 'sample'); closeRosterModal(); });
+  document.getElementById('rosterFilesBtn').addEventListener('click', () => { closeRosterModal(); document.getElementById('filesBtn').click(); });
+  document.getElementById('whoBtn').addEventListener('click', openRosterModal);
+  document.getElementById('menuCharsBtn').addEventListener('click', openRosterModal);
 
   const slotList = document.getElementById('rosterSlotList');
   if (slotList) {
@@ -3267,6 +3242,7 @@ function showToast(msg) {
       c.showPopover();
     } catch (e) { /* popover unsupported: falls back to z-index */ }
   }
+  c.replaceChildren(); // one message at a time: a pile of them covers the sheet
   const t = document.createElement('div');
   t.className = 'toast show';
   t.textContent = msg;
@@ -3654,6 +3630,7 @@ function syncAllSpecialtyTitles(container = document) {
 }
 
 function updateDocumentTitle() {
+  document.getElementById('whoName').textContent = document.getElementById(currentSplat + '_char_name')?.value.trim() || 'Unnamed character';
   const nameInput = document.getElementById(currentSplat + '_char_name');
   if (nameInput && nameInput.value.trim().length > 0) {
     document.title = nameInput.value.trim();
@@ -3814,7 +3791,7 @@ function renderCreationPoints(c) {
     : 'A guide only; you can always add more dots. Anything above the starting dots shows as <span class="tally-over">over</span> and is paid with Freebie Points. Once those run out, the counter switches to XP.';
 
   return `
-    <details class="guide-tally-details" data-store="${TALLY_OPEN_STORAGE_KEY}"${open(TALLY_OPEN_STORAGE_KEY, true) ? ' open' : ''}>
+    <details class="guide-tally-details" data-store="${TALLY_OPEN_STORAGE_KEY}"${open(TALLY_OPEN_STORAGE_KEY, false) ? ' open' : ''}>
       <summary class="guide-tally-title"><span>Creation Points</span><span class="guide-tally-summary${headClass}">${headline}</span></summary>
       <ol class="tally-steps" aria-label="Creation steps">${steps}</ol>
       ${nextLine ? `<p class="tally-next">${nextLine}</p>` : ''}
@@ -4045,6 +4022,33 @@ const activeRolls = () => cleanRolls(activeSlot()?.rolls, currentSplat);
 
 /** Keeps something beside the character that is not part of the sheet or its share link. */
 const activePins = () => cleanPins(activeSlot()?.pins);
+function keepPins(pins) { storeOnSlot('pins', cleanPins(pins)); drawSavedRolls(); }
+
+/** For the card that filled the roller: keep it under Mine, or change what an attack rolls. */
+function drawCardActs(entry) {
+  const host = document.getElementById('diceCardActs');
+  host.replaceChildren();
+  host.hidden = !entry || !document.getElementById('dicePanel').classList.contains('open');
+  if (host.hidden) return;
+  const make = (textContent, onclick) => Object.assign(document.createElement('button'), { type: 'button', className: 'link-btn', textContent, onclick });
+  const on = activePins().includes(entry.key);
+  const keep = make(on ? '\u2605 Under Mine' : '\u2606 Keep under Mine', () => { keepPins(on ? activePins().filter(k => k !== entry.key) : [...activePins(), entry.key]); drawCommonRolls(); drawCardActs(entry); document.querySelector('#diceCardActs button')?.focus({ preventScroll: true }); });
+  keep.setAttribute('aria-pressed', String(on));
+  host.append(keep);
+  if (entry.change) host.append(make('Change what it rolls', () => { toggleDicePanel(false); entry.change(); }));
+}
+
+/** Pools a rest or a new story can fill again: { label, now, full, put(state) }. */
+function refillable() {
+  const st = captureCurrentState(), sp = currentSplat, dot = (k) => Number(st.dots[`${sp}_${k}_dots`]) || 0;
+  const blood = sp === 'vampire' ? getVampireGenStats(st.inputs.vampire_char_gen).max : 0;
+  const full = { wp: dot('wp'), rage: dot('rage'), gnosis: dot('gnosis'), glamour: dot('glamour'), corpus: dot('corpus'), blood: sp === 'vampire' ? (typeof blood === 'number' ? blood : 10) : dot('blood') };
+  return poolList().filter(p => full[p.key]).map(p => ({ label: p.label, now: p.now, full: full[p.key], put: (next) => {
+    const id = `${sp}_${p.key}_sq`;
+    if (id in next.dots) next.dots[id] = full[p.key];
+    else for (let i = 1; `${id}${i}` in next.dots; i++) next.dots[`${id}${i}`] = Math.max(0, Math.min(10, full[p.key] - 10 * (i - 1)));
+  } }));
+}
 
 function storeOnSlot(key, value) {
   if (!loadGlobalStore().roster.some(s => s.id === activeSlotId)) saveNow();
@@ -4073,9 +4077,9 @@ function setPoolValue(id, next, paired, label) {
 function openHelperBox(id) {
   const box = document.getElementById(id);
   if (!box) return;
+  if (box.tagName === 'DETAILS') box.open = true; // first: a closed helper counts as hidden, and hidden things open Edit
   revealInPlay(box);
   unfold(box);
-  if (box.tagName === 'DETAILS') box.open = true;
   toggleDicePanel(false);
   box.scrollIntoView({ block: box.offsetHeight > innerHeight * 0.7 ? 'start' : 'center' });
   [...box.querySelectorAll('select, input, button')].find(x => x.offsetParent && !x.disabled)?.focus({ preventScroll: true });
@@ -4386,6 +4390,7 @@ function syncDiceWoundPenalty() {
 }
 
 function clearDiceSelection() {
+  drawCardActs(null);
   situation = {};
   drawSituation();
   selectedDiceTraits = [];
@@ -4393,7 +4398,7 @@ function clearDiceSelection() {
   document.querySelectorAll('.trait-selected-roll').forEach(el => el.classList.remove('trait-selected-roll'));
   const lbl = document.getElementById('diceSelectedLabel');
   const clr = document.getElementById('clearDiceTraitsBtn');
-  if (lbl) lbl.innerHTML = '<span class="dice-trait-hint">Click any trait on sheet to build pool</span>';
+  if (lbl) lbl.innerHTML = '<span class="dice-trait-hint">Tap a trait on the sheet, or set the number of dice</span>';
   if (clr) clr.style.display = 'none';
   askDifficulty();
 }
@@ -4730,6 +4735,7 @@ function updateStartCard() {
   const hide = !fresh && (startCardClosedThisVisit || hasActiveSheetData() || (!startCardForced && startCardDismissed()));
   document.body.classList.toggle('is-choosing', !fresh && !hide);
   if (card.hidden !== hide) card.hidden = hide;
+  if (!card.hidden) drawStartMine();
   card.querySelectorAll('[data-line]').forEach(b => {
     const on = b.dataset.line === currentSplat;
     if (b.getAttribute('aria-pressed') !== String(on)) { b.setAttribute('aria-pressed', String(on)); drawStartSamples(); }
@@ -4751,16 +4757,38 @@ function drawStartSamples() {
   }));
 }
 
+const START_TITLES = { home: 'World of Darkness 20th character sheet', make: 'Make a character', sample: 'Ready-made characters' };
+/** The start page asks one thing at a time: what, then which game. */
+function startView(view) {
+  const card = document.getElementById('startCard');
+  card.dataset.view = view;
+  card.querySelectorAll('[data-in]').forEach(n => { n.classList.toggle('not-this-view', !n.dataset.in.split(' ').includes(view)); });
+  document.getElementById('startBack').hidden = view === 'home';
+  document.getElementById('startCardTitle').textContent = START_TITLES[view];
+}
+/** Somebody who has been here before sees their own characters first. */
+function drawStartMine() {
+  const host = document.getElementById('startMine'), store = loadGlobalStore();
+  const mine = store.roster.filter(s => s.id !== activeSlotId && stateHasAnyData(s.state)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)), said = mine.slice(0, 3).map(s => `${s.id}${s.name}`).join();
+  host.hidden = !mine.length;
+  if (host.dataset.said === said) return;
+  host.dataset.said = said;
+  const line = (title, note, run) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'start-option' }); b.append(Object.assign(document.createElement('strong'), { textContent: title }), Object.assign(document.createElement('span'), { textContent: note })); b.addEventListener('click', run); return b; };
+  host.replaceChildren(Object.assign(document.createElement('p'), { className: 'start-step', textContent: 'Go on with' }), ...mine.slice(0, 3).map(s => line(s.name || 'Unnamed character', SPLAT_DISPLAY_NAMES[s.splat] || s.splat, () => { startCardForced = false; startCardClosedThisVisit = true; switchToRosterSlot(s.id); updateStartCard(); window.scrollTo({ top: 0 }); })));
+  if (mine.length > 3) host.append(Object.assign(document.createElement('button'), { type: 'button', className: 'link-btn', textContent: `All ${mine.length} characters`, onclick: openRosterModal }));
+}
+
 /** "New character" in the menu: a blank sheet with the start choices on top. */
-function showStartTips(splat = currentSplat) {
+function showStartTips(splat = currentSplat, view = 'home') {
   if (hasActiveSheetData() || splat !== currentSplat) createNewRosterSlot(splat, null, '');
   if (playModeOn()) setPlayMode(false, false);
   stopGuiding(activeSlotId);
   startCardClosedThisVisit = false;
   startCardForced = true;
+  startView(view);
   updateStartCard();
   window.scrollTo({ top: 0, behavior: 'smooth' });
-  document.querySelector('#startCard .start-option')?.focus({ preventScroll: true });
+  document.querySelector(`#startCard [data-in~="${view}"] :is(.start-option, .btn)`)?.focus({ preventScroll: true });
 }
 
 function bindStartCard() {
@@ -4774,12 +4802,9 @@ function bindStartCard() {
     refreshPlay();
   };
   document.getElementById('startCardClose')?.addEventListener('click', hideCard);
-  document.getElementById('startCardNever')?.addEventListener('click', () => {
-    try { localStorage.setItem(START_CARD_HIDDEN_KEY, '1'); } catch (e) { /* storage unavailable: hidden for this visit */ }
-    hideCard();
-    showToast('Start choices hidden. The menu still has New character.');
-  });
-  document.getElementById('showStartTipsBtn')?.addEventListener('click', () => showStartTips());
+  document.getElementById('startBack').addEventListener('click', () => { startView('home'); document.querySelector('#startCard .start-first .start-option')?.focus({ preventScroll: true }); });
+  startView('home');
+  document.getElementById('showStartTipsBtn')?.addEventListener('click', () => showStartTips(currentSplat, 'make'));
   card.addEventListener('click', (e) => {
     const line = e.target.closest('[data-line]')?.dataset.line;
     if (line && line !== currentSplat) {
@@ -4791,13 +4816,11 @@ function bindStartCard() {
       updateStartCard();
     }
     const how = e.target.closest('[data-start]')?.dataset.start;
-    if (how === 'quick') openQuickStart();
+    if (how === 'make' || how === 'sample') { startView(how); window.scrollTo({ top: 0 }); document.querySelector('#startCard .start-lines .btn')?.focus({ preventScroll: true }); }
+    else if (how === 'dice') toggleDicePanel(true, true);
+    else if (how === 'quick') openQuickStart();
     else if (how === 'file') document.getElementById('loadJsonBtn').click();
-    else if (how === 'sample') {
-      const host = document.getElementById('startSamples');
-      host.hidden = !host.hidden;
-      if (!host.hidden) host.querySelector('button')?.focus();
-    } else if (how === 'copy') {
+    else if (how === 'copy') {
       hideCard();
       saveNow();
       window.scrollTo({ top: 0 });

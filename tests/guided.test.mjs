@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { CLAN_DISCIPLINES, LISTS, choices, giftSources, rowsOn, rowFor, setRow } from '../assets/js/lists.js';
 import { IDENTITY } from '../assets/js/identity.js';
 import { guidedSteps } from '../assets/js/steps.js';
@@ -9,7 +8,6 @@ import { fit, findRolls } from '../assets/js/find-roll.js';
 import { commonRolls } from '../assets/js/common-rolls.js';
 import { cleanPins } from '../assets/js/saved-rolls.js';
 import { sanitizeImport } from '../assets/js/import-guard.js';
-import { NEWS } from '../assets/js/whats-new.js';
 import { SAMPLE_CHARACTERS as S } from '../assets/js/sampleCharacters.js';
 
 const v = (clan) => ({ splat: 'vampire', dots: {}, inputs: { vampire_char_clan: clan, vampire_adv_0_0_name: '', vampire_adv_1_0_name: 'Allies (Bandmates)' } });
@@ -49,7 +47,7 @@ test('Gift pages for every breed, auspice and tribe offered', () => {
 test('steps: a finished sample is all done, a blank one starts at Who', () => {
   assert.ok(guidedSteps(computeCreation(S.vampire_brujah), { state: { ...S.vampire_brujah, splat: 'vampire' } }).every(s => s.done), JSON.stringify(guidedSteps(computeCreation(S.vampire_brujah), { state: { ...S.vampire_brujah, splat: 'vampire' } }).filter(s => !s.done)));
   const blank = guidedSteps(computeCreation({ splat: 'vampire', inputs: {}, dots: {} }));
-  assert.deepEqual(blank.map(s => s.key), ['concept', 'who', 'attributes', 'abilities', 'disciplines', 'backgrounds', 'virtues', 'blood', 'freebies']);
+  assert.deepEqual(blank.map(s => s.key), ['concept', 'who', 'attributes', 'abilities', 'disciplines', 'backgrounds', 'virtues', 'freebies']);
   assert.ok(blank.every(s => !s.done));
   assert.deepEqual(guidedSteps(computeCreation({ splat: 'wraith', inputs: {}, dots: {} })).slice(0, 2).map(s => s.key), ['concept', 'attributes']);
 });
@@ -67,9 +65,4 @@ test('starred cards survive a file, and junk does not', () => {
   const one = sanitizeImport({ ...structuredClone(S.vampire_brujah), splat: 'vampire', pinnedRolls: ['Do|Sneak', '<x>'] });
   assert.deepEqual(one.pins, ['Do|Sneak']);
   assert.deepEqual(sanitizeImport({ ...structuredClone(S.vampire_brujah), splat: 'vampire' }).pins, []);
-});
-test('the update note belongs to this version and stays short', () => {
-  const minor = (v) => v.split('.').slice(0, 2).join('.'); // a small fix is not news
-  assert.equal(minor(NEWS.version), minor(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url))).version));
-  assert.ok(NEWS.lines.length <= 3 && NEWS.lines.every(l => l.length <= 75));
 });

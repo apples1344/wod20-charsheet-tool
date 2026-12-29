@@ -61,7 +61,7 @@ function initMiniHeader(api) {
     // visibility: once the character's identity block has scrolled under the app bar
     const idBlock = document.body.classList.contains('mode-play') ? $('playBar') : root.querySelector('.row');
     const barH = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--app-bar-height'), 10) || 0;
-    const show = idBlock && !document.body.classList.contains('has-next-step') && !document.body.classList.contains('is-fresh') ? idBlock.getBoundingClientRect().bottom < barH : false;
+    const show = idBlock && document.body.classList.contains('mode-play') && !document.body.classList.contains('has-next-step') && !document.body.classList.contains('is-fresh') ? idBlock.getBoundingClientRect().bottom < barH : false;
     if (bar.hidden === show) {
       bar.hidden = !show;
       document.body.classList.toggle('has-mini-header', show);

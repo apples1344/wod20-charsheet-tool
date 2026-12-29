@@ -83,6 +83,17 @@ function saveXp(sp, list) {
   api.changed();
 }
 
+/** Writes XP earned into a state that is not on the page yet. */
+export function earnXp(st, n, why = 'Session') {
+  const list = parseXpLog(st.inputs[`${st.splat}_xplog`]);
+  if (list.length >= XP_LOG_MAX) return false;
+  list.push(['+', n, why]);
+  const tot = xpTotals(list);
+  st.inputs[`${st.splat}_xplog`] = JSON.stringify(list);
+  st.inputs[`${st.splat}_exp_val`] = `${tot.left} left (${tot.earned} earned)`;
+  return true;
+}
+
 /** "Raise to 3 for 4 XP", for the menu on a trait. Null when it can't be afforded. */
 export function raiseOffer(id) {
   const sp = api.splat();
@@ -310,6 +321,7 @@ function humanParts() {
   };
 }
 
+let typeOpen = false; // the list of human types, on the whole sheet
 function drawHumanType(st) {
   const type = humanType(st);
   const key = type?.key || '';
@@ -325,10 +337,17 @@ function drawHumanType(st) {
         api.refreshGuide();
       });
       b.dataset.type = t.key;
+      b.addEventListener('click', () => { typeOpen = false; refreshExtras(); byId('humanTypeChange').focus({ preventScroll: true }); });
       b.title = t.blurb;
       (groups[t.from || 'People'] ||= picker.appendChild(el('span', { className: 'human-type-group' }, el('small', { textContent: t.from ? `From ${t.from}` : 'People' })))).append(b);
     });
   }
+  const open = typeOpen || !key, change = byId('humanTypeChange');
+  picker.hidden = byId('humanTypeNote').hidden = !open;
+  change.hidden = !key;
+  change.textContent = open ? 'Close' : 'Change';
+  change.setAttribute('aria-expanded', String(open));
+  change.onclick = () => { typeOpen = !typeOpen; refreshExtras(); };
   picker.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.type === key)));
   const kept = [];
   for (const [name, p] of Object.entries(humanParts())) {
@@ -366,7 +385,7 @@ function drawNumina(st) {
   const box = byId('numinaHelper');
   if (!box) return;
   const key = humanType(st)?.key || '';
-  const open = box.open || !box.childElementCount;
+  const open = box.open;
   const sorcerer = key !== 'Psychic', psychic = key !== 'Sorcerer';
   const kids = [el('summary', { textContent: 'Numina tools' })];
 

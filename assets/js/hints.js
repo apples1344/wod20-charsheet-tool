@@ -202,7 +202,7 @@ export function renderGlossaryHtml(splat) {
   return `<div class="glossary">
     <p class="glossary-intro">Plain-language notes for new players. The rulebook and your Storyteller have the final word.</p>
     ${groups}
-    <p class="glossary-foot">Hover over a trait name for a one-line hint, or press <b>?</b> beside a heading. Already know the game? Turn the on-sheet hints off in <b>⋮ → Beginner Hints</b>.</p>
+    <p class="glossary-foot">Hover over a trait name for a one-line hint, or tap an underlined heading. Already know the game? Turn the on-sheet hints off in <b>⋮ → Beginner Hints</b>.</p>
   </div>`;
 }
 

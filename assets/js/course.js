@@ -185,8 +185,7 @@ export function course(st) {
     const a = auspiceOf(st);
     return [
       backgrounds(`What your character has: family, friends, spirits.${r.length ? ` ${r.join(' ')} (W20 p.113)` : ''}`),
-      { key: 'powers', label: 'Gifts', groups: ['Gifts'], rule: 'Three level 1 Gifts: one from your breed, one from your auspice, one from your tribe (W20 p.116).' },
-      { key: 'renown', label: 'Renown', groups: ['Renown'], rule: a === 'Ragabash' ? 'A Ragabash starts with 3 dots in any mix of Glory, Honor and Wisdom, and Rank 1 (W20 p.112).' : 'Your auspice sets this, so there is nothing to choose. You start at Rank 1 (W20 p.112).' }
+      { key: 'powers', label: 'Gifts', groups: ['Gifts', 'Renown'], rule: `Three level 1 Gifts: one from your breed, one from your auspice, one from your tribe (W20 p.116). ${a === 'Ragabash' ? 'A Ragabash also places 3 dots of Renown, in any mix (W20 p.112).' : 'Your auspice has already set your Renown.'}` }
     ];
   }
   if (st.splat === 'mage') {
@@ -437,8 +436,8 @@ export function courseGaps(st, c) {
     const gifts = named(st, 'werewolf_adv_1_').filter(r => sensible(r.name)).map(r => r.name.toLowerCase());
     if (new Set(gifts).size < gifts.length) say('powers', 'One Gift is there twice.');
     const a = auspiceOf(st), total = RENOWN_IDS.reduce((s, id) => s + val(st, id), 0);
-    if (!a) say('renown', 'Choose your auspice in Who first.');
-    else if (total < 3) say('renown', `${3 - total} more to place.`);
+    if (!a) say('powers', 'Choose your auspice in Who first.');
+    else if (total < 3) say('powers', `Renown: ${3 - total} more to place.`);
   }
   if (st.splat === 'mage') {
     const n = instrumentList(st).filter(i => sensible(i, 2)).length, miss = [!sensible(text(st, 'focus_paradigm')) && 'a belief', !sensible(text(st, 'focus_practice')) && 'a practice', n < 7 && (n ? `${7 - n} more ${n === 6 ? 'tool' : 'tools'}` : 'seven tools')].filter(Boolean);

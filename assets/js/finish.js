@@ -3,7 +3,7 @@
  * Finishing walks the steps in order and gives each what it still needs. It keeps every choice that is a real one.
  * The one die a vampire rolls for Blood stays the player's to roll.
  */
-import { fillStep } from './fill.js';
+import { fillStep, needMentor, dropOdd } from './fill.js';
 import { QUICK_ROLES } from './quickstart.js';
 import { computeCreation } from './creation.js';
 import { course, courseGaps, warnings, tribeRules, pathParts, scattered, ritualList, ritualDots, sphereCap, isBatini, startingRenown } from './course.js';
@@ -32,6 +32,7 @@ function putRight(st) {
   if (sp === 'werewolf') {
     const seen = new Set(); // one Gift written twice: the second line opens up for another
     rowsOn(st, 'adv_1').forEach(r => { const k = norm(r.name); if (seen.has(k)) clear(r); else seen.add(k); });
+    rowsOn(st, 'adv_1').forEach(r => { if (!r.dots && rowsOn(st, 'adv_1').reduce((n, x) => n + x.dots, 0) < 3) st.dots[r.id] = 1; }); // chosen, but its dot was taken off
     const ids = ['glory', 'honor', 'wisdom'].map(k => `werewolf_${k}_dots`), sum = () => ids.reduce((s, id) => s + val(st, id), 0);
     if (sum() < 3) Object.assign(st.dots, startingRenown(st)); // set by the auspice; a Ragabash gets the rest where there is least
     while (sum() < 3) { const id = [...ids].sort((a, b) => val(st, a) - val(st, b))[0]; st.dots[id] = val(st, id) + 1; }
@@ -48,6 +49,7 @@ function putRight(st) {
     Object.keys(st.dots).filter(k => k.startsWith('mage_adv_0_') && val(st, k) > top && !yes.has(`sphere:${norm(k.replace('mage_adv_0_', ''))}`)).forEach(k => { st.dots[k] = top; });
     if (isBatini(st) && !yes.has('batini')) st.dots.mage_adv_0_entropy = 0;
   }
+  needMentor(st, yes);
   if (addonOf(st)) {
     Object.keys(st.dots).filter(k => familyCap(st, k) && val(st, k) > familyCap(st, k) && !yes.has('family')).forEach(k => { st.dots[k] = familyCap(st, k); });
     for (let i = 0; i < 12; i += 1) { // what belongs to another kind, or goes too high, makes room
@@ -59,25 +61,14 @@ function putRight(st) {
       else if (w.key === 'tribe:most') { const r = backs.find(x => /^resources/i.test(x.name)); if (!r) break; st.dots[r.id] = 3; }
       else if (w.key === 'tribe:needs') { if (computeCreation(st).traits.find(t => t.label === 'Backgrounds').left > 0) break; const r = [...backs].sort((a, b) => b.dots - a.dots)[0]; if (!r) break; if (r.dots === 1) clear(r); else st.dots[r.id] -= 1; }
       else if (/^tribe/.test(w.key) && hit) clear(hit);
-      else if (['potence', 'common', 'heritage', 'arts', 'heave'].includes(w.key)) { const r = rows.filter(x => !(w.key === 'common' && FOMOR_COMMON.includes(x.name)))[rows.length - 1] || rows[rows.length - 1]; if (!r || computeCreation(st).traits.some(t => ['Disciplines', 'Powers', 'Realms'].includes(t.label) && t.left > 0 && w.key !== 'arts')) break; clear(r); }
+      else if (w.key === 'heave') { const r = rows.find(x => /^hazardous heave/i.test(x.name)); if (!r) break; clear(r); }
+      else if (['potence', 'common', 'heritage', 'arts'].includes(w.key)) { const r = rows.filter(x => !(w.key === 'common' && FOMOR_COMMON.includes(x.name)))[rows.length - 1] || rows[rows.length - 1]; if (!r || computeCreation(st).traits.some(t => ['Disciplines', 'Powers', 'Realms'].includes(t.label) && t.left > 0 && w.key !== 'arts')) break; clear(r); }
       else break;
     }
   }
   const type = humanType(st)?.key;
   if (type === 'Psychic') { const top = psychicCap(val(st, 'mortal_wp_dots')); rowsOn(st, 'adv_0').filter(r => r.dots > top && !yes.has(`cap:${norm(r.name)}`)).forEach(r => { st.dots[r.id] = top; }); }
   if (type === 'Sorcerer') { giveAbilities(st); }
-}
-/** A Merit or Flaw with points and no name, or a name and no points, goes: nobody can say what it is. */
-function dropOdd(st) {
-  for (const [key, list] of Object.entries(courseGaps(st, computeCreation(st)))) {
-    if (key !== 'freebies' && key !== 'abilities') continue;
-    if (key === 'freebies' && !list.some(t => /Merit or Flaw|no cost/.test(t))) continue;
-    for (const k of Object.keys(st.inputs)) {
-      const m = k.match(/^(.*_(merit|flaw)_\d+)_(name|cost)$/);
-      if (key === 'freebies' && m && !(String(st.inputs[`${m[1]}_name`] || '').replace(/[^\p{L}]/gu, '').length >= 3 && parseInt(st.inputs[`${m[1]}_cost`], 10) >= 1)) { st.inputs[`${m[1]}_name`] = ''; st.inputs[`${m[1]}_cost`] = ''; }
-    }
-    if (key === 'abilities') Object.keys(st.dots).filter(k => k.startsWith(`${st.splat}_custom_abi_`) && val(st, k) > 0 && String(st.inputs[k.replace(/_dots$/, '_name')] || '').replace(/[^\p{L}]/gu, '').length < 3).forEach(k => { st.dots[k] = 0; st.inputs[k.replace(/_dots$/, '_name')] = ''; });
-  }
 }
 
 /** True Faith costs 7 Freebies and is what that kind of human is about. When they are gone, the highest dots bought with them make room. */
@@ -90,6 +81,18 @@ function makeRoomForFaith(st) {
     if (!id) return;
     st.dots[id] -= 1;
   }
+}
+
+/** One step. When something there breaks a rule, adding dots can't help, so that is put right first. */
+export function fillOrMend(state, step, options) {
+  const f = fillStep(state, step, options), gaps = (st) => (courseGaps(st, computeCreation(st))[step] || []).length;
+  if (f.added && !gaps(f.state)) return f;
+  // a clan or auspice that is no real word leaves nothing to choose from
+  const base = ['concept', 'who', 'attributes', 'abilities', 'freebies'].includes(step) ? copy(state) : fillStep(state, 'who', options).state;
+  putRight(base);
+  if (step === 'freebies') makeRoomForFaith(base);
+  const again = fillStep(base, step, { ...options, traits: options.traits.map(t => ({ ...t, val: t.id in base.dots ? base.dots[t.id] : t.val })) });
+  return gaps(again.state) < gaps(f.state) || (!f.added && JSON.stringify(again.state.dots) !== JSON.stringify(state.dots)) ? { ...again, added: again.added || 1 } : f;
 }
 
 /** Everything still missing, in the order of the steps. `traits(st)` lists the traits of the sheet. Returns { state, role }. */

@@ -3,6 +3,7 @@
  * character is being made, and the Settings and Backup windows.
  */
 import { versionsOf, keepVersion } from './history.js';
+import { revealInTabs } from './tidy.js';
 
 const FOLD_KEY = 'wod_sheet_folded_v1';
 const GUIDED_KEY = 'wod_sheet_guided_v1';
@@ -13,13 +14,13 @@ let api = null;
 
 /* ---------- folding sections (phones) ---------- */
 
-const folded = new Set(get(FOLD_KEY, ['Backgrounds & Gear', 'Description & History']));
+const folded = new Set(get(FOLD_KEY, []));
 
 function bindFolds(root) {
   const kids = [...root.children];
   kids.forEach((head, i) => {
     const page = head.matches('.wod-header');
-    if ((!page && !head.matches('.section-title')) || i === 0) return;
+    if (page || !head.matches('.section-title') || i === 0) return; // the big sections are tabs
     const title = (head.querySelector('h2') || head).firstChild.textContent.trim();
     const parts = [];
     for (const k of kids.slice(i + 1)) {
@@ -49,6 +50,7 @@ function drawFolds() {
 
 /** Opens whatever section `el` is folded into. */
 export function unfold(el) {
+  revealInTabs(el);
   const part = el?.closest?.('[data-fold-of]');
   const own = el?.closest?.('.fold-head')?.querySelector('.fold-btn')?.dataset.fold;
   const names = [...(part ? part.dataset.foldOf.split('|') : []), own].filter(n => n && folded.has(n));
