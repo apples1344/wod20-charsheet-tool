@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.34.0
+
+- **65 ready-made characters**, 53 of them new: 14 humans (one for every type), 11 vampires, and 10 for each other game. Each has a story, gear, attacks that know their roll, starred rolls, and a roll of its own; most powers have a card with the page. Developed ones have a filled XP log. Some of them know each other.
+- The list shows who each one is: "Tremere, Back-Alley Surgeon, Developed".
+- **Specialties:** five ideas for every trait, not two.
+- A mage's rotes show up by name under Powers, and can be starred.
+- Fixed: "Do the rest for me" could change the animal a pooka had chosen.
+- Fixed: the blood path lists on the vampire sheet were bright white.
+
+## 1.33.1
+
+- The top row of the sheet shows every line again, filled in or not. "Add:" is only for the larger empty sections.
+- Concept ideas are now titles of one to three words, like the lists in V20, M20 and W20: Retired Cop, Cat Burglar, Late-Shift Nurse. Eight for each type, and each one still steers "Suits you". Deaths for wraiths follow the same style.
+- Fixed: three more characters that "Finish it for me" could not finish: a second blood path as high as the first, a sorcerer changed into a psychic (or the other way round), and a mage with every Sphere dot placed outside the group's Affinity.
+- My characters: More opens a tidy row under the character, and Open and More stay in place.
+
 ## 1.33.0
 
 Less on the screen, nothing taken away. Every tool shows up where it is used.

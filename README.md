@@ -77,7 +77,7 @@ assets/js/print-prep.js    Makes print-only text copies of fields so nothing is 
 assets/js/share-codec.js   Binary / base79 primitives behind the #v3~ share links
 assets/js/hydrate.js       Expands compact dot/box containers at load
 assets/js/app.js           Sheet state, roster, UI wiring
-assets/js/sampleCharacters.js   36 sample characters (two starters, two developed and two legendary per line)
+assets/js/sampleCharacters.js   65 ready-made characters, written in tools/samples and checked by `node tools/samples/make.mjs`
 tools/stamp-sw.mjs         Derives the service-worker cache name from file contents
 tests/                     node:test suites
 ```
