@@ -14,6 +14,7 @@ import { ruleLimit, backgroundNote, blockedNote, tribeRules, affinityOf, kithDot
 import { wordsFor } from './words.js';
 import { sensible } from './sense.js';
 import { suitPowers, suitBackgrounds } from './suggest.js';
+import { place } from './place.js';
 import { suitsOn } from './ask.js';
 import { callIt, alsoCalled } from './names.js';
 import { LIKELY } from './people.js';
@@ -96,6 +97,7 @@ export function openIdentity(afterwards = null) {
     payGeneration(st);
     Object.assign(st.dots, follow(first, st));
     Object.assign(st.inputs, followText(first, st));
+    place(first, st);
     if (pools) { // the player chose between two sets: use that one unless dots were bought on top
       const [a, b] = startingPools(st).options.map(o => o.dots), want = [a, b][Number(pools.value)];
       if ([a, b].some(o => Object.keys(o).every(k => st.dots[k] === o[k]))) Object.assign(st.dots, want);
@@ -143,6 +145,7 @@ function setIdentity(key, value) {
   }
   Object.assign(st.dots, follow(first, st));
   Object.assign(st.inputs, followText(first, st));
+  place(first, st);
   foldsBy = {};
   api.applyState(st);
   api.changed();

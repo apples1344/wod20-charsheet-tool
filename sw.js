@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wod20-sheet-5cf0ef0924';
+const CACHE_NAME = 'wod20-sheet-120b4925bc';
 const CORE_ASSETS = [
   './',
   './index.html'
@@ -8,6 +8,7 @@ const OPTIONAL_ASSETS = [
   './storyteller.html',
   './assets/js/identity.js',
   './assets/js/sense.js',
+  './assets/js/place.js',
   './assets/js/paths.js',
   './assets/js/starters.js',
   './assets/js/people.js',

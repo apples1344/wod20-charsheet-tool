@@ -16,6 +16,7 @@ import { QUICK_ROLES } from './quickstart.js';
 import { FELLOWSHIPS, fellowshipOf } from './starters.js';
 import { PRACTICE_ABILITIES, suits, practices } from './paths.js';
 import { MAGIC_ABILITIES } from './course.js';
+import { wordsFor } from './words.js';
 
 const plain = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
 const val = (st, id) => Number(st.dots?.[id]) || 0;
@@ -154,7 +155,7 @@ const GOES = {
   Bestowments: themes('Tinker:Crafts,Technology; Heart of Fear:Intimidation; Animal Speech:Animal Ken; Incredible Might:Brawl,Melee,Athletics; Courtly Grace:Etiquette,Performance; This Is True:Subterfuge,Leadership,Law; Soothing Aura:Empathy,Medicine; Just In Time:Drive,Streetwise; Cry For Aid:Stealth')
 };
 /** What goes best with the Abilities somebody is good at: [{ name, why }]. */
-function goesWith(st, kind, offered = Object.keys(GOES[kind] || {})) {
+export function goesWith(st, kind, offered = Object.keys(GOES[kind] || {})) {
   const all = abilitiesOf(st).filter(a => a.dots >= 2), at = (n) => all.find(a => plain(a.name) === plain(n));
   return offered.map((name, i) => { const l = Object.entries(GOES[kind] || {}).find(([k]) => plain(k) === plain(name))?.[1] || [], best = l.map((n, j) => ({ a: at(n), s: (at(n)?.dots || 0) - j * 0.3 })).filter(x => x.a).sort((a, b) => b.s - a.s)[0]; return best ? { name, i, s: best.s, why: `goes with your ${best.a.name} ${best.a.dots}` } : null; })
     .filter(Boolean).sort((a, b) => b.s - a.s || a.i - b.i);
@@ -201,8 +202,11 @@ export function kindOf(st, role = '') {
 }
 
 const byRole = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, split(v.replace('Summoning, Binding, and Warding', 'Summoning')).map(x => (x === 'Summoning' ? 'Summoning, Binding, and Warding' : x))]));
-const PATHS = byRole({ healer: 'Healing, Alchemy', bruiser: 'Hellfire, Shapeshifting', soldier: 'Hellfire, Conjuration', sneak: 'Illusion, Shadows, Conveyance', face: 'Fascination, Illusion', leader: 'Fascination, Fortune', investigator: 'Divination, Ephemera', mystic: 'Divination, Ephemera, Oneiromancy', tech: 'Enchantment, Conjuration, Necronics', artist: 'Illusion, Fascination', scholar: 'Alchemy, Summoning, Binding, and Warding, Fortune', survivor: 'Healing, Weather Control' });
-const PHENOMENA = byRole({ healer: 'Psychic Healing, Biocontrol', bruiser: 'Psychokinesis, Biocontrol', soldier: 'Pyrokinesis, Precognition', sneak: 'Psychic Invisibility, Psychoportation', face: 'Psychic Hypnosis, Telepathy', leader: 'Telepathy, Psychic Hypnosis', investigator: 'Psychometry, Clairvoyance', mystic: 'Precognition, Clairvoyance', tech: 'Cyberkinesis, Psychokinesis', artist: 'Telepathy, Psychometry', scholar: 'Clairvoyance, Psychometry', survivor: 'Biocontrol, Precognition' });
+export const PATHS = byRole({ healer: 'Healing, Alchemy, Divination', bruiser: 'Hellfire, Shapeshifting', soldier: 'Hellfire, Conjuration', sneak: 'Illusion, Shadows, Conveyance', face: 'Fascination, Illusion', leader: 'Fascination, Fortune', investigator: 'Divination, Ephemera', mystic: 'Divination, Ephemera, Oneiromancy', tech: 'Enchantment, Conjuration, Necronics', artist: 'Illusion, Fascination', scholar: 'Alchemy, Summoning, Binding, and Warding, Fortune, Divination', survivor: 'Healing, Weather Control, Shapeshifting' });
+export const PHENOMENA = byRole({ healer: 'Psychic Healing, Biocontrol, Telepathy', bruiser: 'Psychokinesis, Biocontrol, Pyrokinesis', soldier: 'Pyrokinesis, Precognition, Psychokinesis', sneak: 'Psychic Invisibility, Psychoportation, Clairvoyance', face: 'Psychic Hypnosis, Telepathy, Precognition', leader: 'Telepathy, Psychic Hypnosis, Clairvoyance', investigator: 'Psychometry, Clairvoyance, Telepathy', mystic: 'Precognition, Clairvoyance, Telepathy', tech: 'Cyberkinesis, Psychokinesis, Clairvoyance', artist: 'Telepathy, Psychometry, Precognition', scholar: 'Clairvoyance, Psychometry, Telepathy', survivor: 'Biocontrol, Precognition, Psychokinesis' });
+/** For a fomor and for somebody enchanted. */
+export const FREAKS = byRole({ healer: 'Regeneration, Numbing', bruiser: 'Claws and Fangs, Regeneration, Extra Speed', soldier: 'Extra Speed, Regeneration, Darksight', sneak: 'Chameleon Coloration, Footpads, Shadowplay', face: 'Deception, Echoes of Wrath', leader: 'Echoes of Wrath, Deception', investigator: 'Sense the Unnatural, Darksight', mystic: 'Sense the Unnatural, Mind Blast', tech: 'Darksight, Numbing', artist: 'Deception, Mind Blast', scholar: 'Sense the Unnatural, Mind Blast', survivor: 'Animal Control, Darksight, Regeneration' });
+export const BOONS = byRole({ healer: 'Soothing Aura', bruiser: 'Incredible Might, Heart of Fear', soldier: 'Incredible Might, Just In Time', sneak: 'Cry For Aid, Just In Time', face: 'Courtly Grace, This Is True', leader: 'This Is True, Courtly Grace', investigator: 'This Is True, Just In Time', mystic: 'Animal Speech, Soothing Aura', tech: 'Tinker', artist: 'Courtly Grace, Soothing Aura', scholar: 'This Is True, Tinker', survivor: 'Animal Speech, Cry For Aid' });
 const SPHERES = byRole({ healer: 'Life, Mind', bruiser: 'Forces, Life', soldier: 'Forces, Matter', sneak: 'Correspondence, Mind, Entropy', face: 'Mind, Entropy', leader: 'Mind, Entropy', investigator: 'Correspondence, Time, Mind', mystic: 'Spirit, Time', tech: 'Matter, Forces, Correspondence', artist: 'Mind, Prime', scholar: 'Prime, Matter', survivor: 'Life, Spirit' });
 const ARTS = byRole({ healer: 'Primal, Spring', bruiser: 'Dragon’s Ire, Primal', soldier: 'Dragon’s Ire, Pyretics', sneak: 'Legerdemain, Wayfare, Chicanery', face: 'Chicanery, Sovereign', leader: 'Sovereign, Contract', investigator: 'Soothsay, Chronos', mystic: 'Soothsay, Oneiromancy', tech: 'Legerdemain, Naming', artist: 'Chicanery, Summer', scholar: 'Naming, Soothsay', survivor: 'Primal, Wayfare' });
 const REALMS = byRole({ healer: 'Actor, Fae', bruiser: 'Actor, Fae', soldier: 'Actor, Prop', sneak: 'Prop, Actor', face: 'Actor, Fae', leader: 'Actor, Fae', investigator: 'Prop, Actor', mystic: 'Fae, Actor', tech: 'Prop, Actor', artist: 'Actor, Prop', scholar: 'Prop, Fae', survivor: 'Nature, Actor' });
@@ -306,7 +310,7 @@ export function suitBackgrounds(st, { role = '' } = {}) {
   return blend(own.map(able), able(kind ? BACKGROUNDS[kind.key].map(name => ({ name, why: kind.why })) : [])).map(x => ({ name: x.name, why: x.why, part }));
 }
 
-/** Disciplines, Numina, Arts and Arcanoi. Somebody with two of them is told to make those stronger, not to take a third. */
+/** Disciplines, Numina, Arts and Arcanoi. Somebody with two of them sees both ways on: raise one, or start another. */
 export function suitPowers(st, part, { role = '' } = {}) {
   const kindName = listsOn(st)[part]?.[0], label = kindName;
   if (!['Disciplines', 'Numina', 'Arts', 'Arcanoi', 'Powers', 'Bestowments'].includes(kindName)) return [];
@@ -318,8 +322,8 @@ export function suitPowers(st, part, { role = '' } = {}) {
   const taste = (table) => (kind ? table[kind.key].map(n => ({ name: name(n), why: kind.why })) : []), goes = () => goesWith(st, kindName, offered.map(o => o));
   let own = [], typed = [], most = 3;
   if (kindName === 'Disciplines') { own = [dice(DISCIPLINE)]; most = st.splat === 'vampire' && offered.length <= 3 ? 1 : 2; if (addonOf(st)) own[0] = own[0].filter(x => plain(x.name) !== 'potence' && (ownDisciplines(st).length || PHYSICAL.includes(x.name))); if (!own[0].length && addonOf(st)) own = [[{ name: 'Fortitude', why: 'any ghoul can learn it, and it keeps you alive' }, { name: 'Celerity', why: 'any ghoul can learn it' }].filter(x => offered.includes(x.name))]; }
-  else if (kindName === 'Powers') { own = [FOMOR_COMMON.some(n => hasPower(st, n)) ? [] : [{ name: 'Armored Skin', why: 'you need one of three, and this one is always useful (W20 p.429)' }], hasPower(st, DELIRIUM) ? [] : [{ name: DELIRIUM, why: 'nearly every fomor has it (W20 p.429)' }], goes()]; }
-  else if (kindName === 'Bestowments') own = [goes()];
+  else if (kindName === 'Powers') { own = [FOMOR_COMMON.some(n => hasPower(st, n)) ? [] : [{ name: 'Armored Skin', why: 'you need one of three, and this one is always useful (W20 p.429)' }], hasPower(st, DELIRIUM) ? [] : [{ name: DELIRIUM, why: 'nearly every fomor has it (W20 p.429)' }], goes()]; typed = taste(FREAKS); }
+  else if (kindName === 'Bestowments') { own = [goes()]; typed = taste(BOONS); }
   else if (kindName === 'Arts') { own = [goes()]; typed = taste(ARTS); }
   else if (kindName === 'Arcanoi') { own = [goes()]; typed = taste(GHOSTS); }
   else if (type === 'Psychic') { own = [goes()]; typed = taste(PHENOMENA); }
@@ -329,7 +333,12 @@ export function suitPowers(st, part, { role = '' } = {}) {
     own = who ? [[...both, ...g.filter(x => who[3].includes(x.name)).map(x => ({ name: x.name, why: `taught by your society, and ${x.why}` })), ...who[3].filter(n => !g.some(x => x.name === n)).map(n => ({ name: n, why: 'taught by your society' }))]] : [g];
     typed = who ? [] : taste(PATHS);
   } else own = [dice(HUNTER)];
-  if (mine.length >= 2 && !['Powers', 'Bestowments'].includes(kindName) && !hasVitae(st)) { own = [[...mine].sort((a, b) => b.dots - a.dots).filter(r => r.dots < 4).map(r => ({ name: r.name, why: 'you have it: one strong power beats two weak ones' }))]; typed = []; most = 1; }
+  if (mine.length >= 2 && !['Powers', 'Bestowments'].includes(kindName) && !hasVitae(st)) { // neither is better than the other, so both are shown with what they give
+    const has = (x) => mine.some(r => plain(pathParts(r.name).path) === plain(x.name)), says = (n) => wordsFor(kindName, n).replace(/\.$/, '');
+    const fresh = [...typed, ...own.flat()].filter(x => x.name && !has(x)).map(x => ({ ...x, why: says(x.name) ? `new for you: ${says(x.name).replace(/^./, c => c.toLowerCase())}` : x.why }));
+    own = [[...mine].sort((a, b) => a.dots - b.dots).filter(r => r.dots < 4).map(r => ({ name: r.name, why: 'you have it, and one more dot opens its next power' })).slice(0, 2), fresh.length ? fresh : offered.filter(n => !has({ name: n })).slice(0, 3).map(n => ({ name: n, why: `new for you: ${says(n).replace(/^./, c => c.toLowerCase())}` }))];
+    typed = []; most = 3;
+  }
   const able = (l) => l.filter(x => x.name && (rowFor(st, part, x.name)?.dots || 0) < 4 && (type === 'Sorcerer' && !rowFor(st, part, x.name) ? true : fitsRow(st, part, x.name)));
   return blend(own.map(able), able(typed)).slice(0, most).map(x => ({ name: x.name, why: x.why, part }));
 }
@@ -338,6 +347,36 @@ function kinainRealms(st, part, kind) {
   if (!left(st, 'Realms')) return [];
   const h = heritageOf(st), has = h && hasPower(st, REALM[h][0]);
   return mix([h && !has ? [{ name: REALM[h][0], why: `your heritage\u2019s own, so it needs your first dot (C20 p.${REALM[h][1]})` }] : [], has || !h ? (kind ? REALMS[kind.key].map(n => ({ name: n, why: kind.why })) : [{ name: 'Actor', why: 'reaches people, so your Art works on them' }]) : []].map(l => l.filter(x => fitsRow(st, part, x.name)))).map(x => ({ name: x.name, why: x.why, part }));
+}
+
+/* ---------- what "Do the rest for me" leans on ---------- */
+
+const DISCIPLINES = byRole({ healer: 'Auspex, Presence, Fortitude', bruiser: 'Potence, Fortitude, Celerity', soldier: 'Celerity, Fortitude, Potence', sneak: 'Obfuscate, Celerity, Auspex', face: 'Presence, Dominate, Auspex', leader: 'Dominate, Presence, Fortitude', investigator: 'Auspex, Obfuscate, Dominate', mystic: 'Auspex, Obfuscate, Animalism', tech: 'Auspex, Obfuscate, Fortitude', artist: 'Presence, Auspex, Celerity', scholar: 'Auspex, Dominate, Fortitude', survivor: 'Fortitude, Animalism, Protean' });
+/** Three Disciplines that go with a type, best first. */
+export const suitDisciplines = (st, role) => DISCIPLINES[kindOf(st, role)?.key] || ['Celerity', 'Fortitude', 'Auspex'];
+/** Arts that go with a type first, then with the Abilities. */
+export const likedArts = (st, role) => [...new Set([...(kindOf(st, role) ? ARTS[kindOf(st, role).key] : []), ...goesWith(st, 'Arts').slice(0, 2).map(x => x.name)])];
+/** Spheres by the group's own, the type, and what goes with the Abilities: plain names, best first, without repeats. */
+export function likedSpheres(st, role) {
+  const aff = affinityOf(st), kind = kindOf(st, role), by = kind ? SPHERES[kind.key] : [];
+  return [...new Set([...(Array.isArray(aff) ? by.filter(n => aff.includes(plain(n))) : []), ...by, ...goesWith(st, 'Spheres').slice(0, 2).map(x => x.name)].map(plain))];
+}
+/** The kith's own Realm, Actor, and what the type works on. */
+export function likedRealms(st, role) {
+  const kith = Object.keys(REALM).find(k => plain(text(st, 'char_kith')) === plain(k)), kind = kindOf(st, role);
+  return [...new Set([...(kith ? [REALM[kith][0]] : []), 'Actor', ...(kind ? REALMS[kind.key] : [])])].slice(0, 3);
+}
+/** The most Resources somebody's work explains: 3 for the well paid, 1 for people with next to nothing, otherwise 2. */
+export function meansOf(st) {
+  const said = `${text(st, 'char_concept')} ${text(st, 'char_occupation')} ${text(st, 'char_life')}`;
+  if (/runaway|drifter|homeless|scavenger|hitchhiker|street|struggling|starving|student|squatter|refugee|fallen|crooked|monk|\bnun\b/i.test(said)) return 1;
+  return /\bceo\b|banker|lawyer|judge|surgeon|doctor|socialite|politician|diplomat|noble|mayor|owner|publicist|architect|executive|dealer|celebrity|gangster|boss|heir|collector/i.test(said) ? 3 : 2;
+}
+/** Abilities the first powers are rolled with: [{ power, any: [plain names] }]. Vampires only, who have theirs before they place Abilities. */
+export function powerNeeds(st) {
+  if (st.splat !== 'vampire') return [];
+  const mine = rowsOn(st, 'adv_0').filter(r => r.dots).map(r => same(DISCIPLINE, r.name)).filter(Boolean), names = mine.length ? mine : OWN(st);
+  return names.map(power => ({ power, any: plain((DISCIPLINE[power]?.[0] || [])[1]) })).filter(x => x.any).map(x => ({ ...x, any: [x.any] }));
 }
 
 /** The Gifts of one source that suit somebody best: { name: why }. */

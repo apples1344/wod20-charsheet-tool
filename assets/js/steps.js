@@ -8,6 +8,7 @@ import { freebieNote, groupOf } from './starting.js';
 import { IDENTITY, identityOf } from './identity.js';
 import { addonOf } from './addons.js';
 import { canFill } from './fill.js';
+import { settled, asPlaced } from './place.js';
 import { course, courseGaps, kithDots, noLooks, startingRenown, whoRule, advice, lookAhead, warnings } from './course.js';
 import { specialtyIdeas, goodSpecialty } from './starters.js';
 import { initAsk, askSuits, markSuits, newVisit, askMerits, suitsOn, askPerson, askMore, askRows, askPaths, askGifts, askFocus, askBirthright, askWeakness, askTies, askBlood, askWarnings, askTeacher, askKin, askMageAbilities, drawSheetWarnings, drawBloodPaths, askNames, drawNames } from './ask.js';
@@ -247,12 +248,18 @@ function fillRow(data) {
   if (go) go.dataset.act = 'fill';
   if (redo) redo.dataset.act = 'refill';
   return [
-    el('div', { className: 'step-fill' }, ...[go, redo].filter(Boolean)),
+    el('div', { className: 'step-fill' }, ...[go, redo, go && !redo ? el('small', { textContent: 'Keeps what you already placed.' }) : null].filter(Boolean)),
     again ? el('p', { className: 'helper-note', role: 'status', textContent: ['Change any dot you like, or press Undo at the top.', ...again.notes].join(' ') }) : null
   ].filter(Boolean);
 }
 
 const rule = (textContent) => (textContent ? el('p', { className: 'step-rule', textContent }) : null);
+
+/** What a choice already put here, so nobody chooses it twice or wonders where it came from. */
+function placedNote(st, step) {
+  const s = settled(st);
+  return s && step?.groups?.includes(s.label) && asPlaced(st, s) ? el('p', { className: 'placed-note' }, el('b', { textContent: 'Placed for you: ' }), s.note) : null;
+}
 
 /** Willpower or Arete, raised right where the powers that depend on it are chosen. */
 function stepper({ id, name, min, max }, data) {
@@ -364,7 +371,7 @@ function panel(data) {
   if (cur === 'abilities') return [rule('1 is a beginner, 2 does it regularly, 3 is an expert. Most stay at 0. Tap a name to see what it does.'), rule(lookAhead(data.st, cur)), askSuits(data.st, cur), askMageAbilities(data.st), data.steps.find(s => s.key === 'abilities').done ? adviceBox(advice(data.st, data.c, { soon: true }), data) : null, ...fillRow(data)].filter(Boolean);
   const step = data.steps.find(s => s.key === cur);
   const lists = Object.entries(listsOn(data.st)).filter(([, [kind]]) => step?.groups?.includes(kind));
-  const choose = lists.map(([part, [kind]]) => { const b = button(`Choose ${['Numina', 'Arts'].includes(kind) ? step.label : kind}`, () => api.list(part, role()), step.done ? '' : 'btn-accent'); b.dataset.act = `list-${part}`; return b; });
+  const choose = lists.map(([part, [kind]]) => { const full = data.c.traits.some(t => t.label === kind) && !data.c.traits.some(t => step.groups.includes(t.label) && t.left > 0), b = button(`${full ? 'Change' : 'Choose'} ${['Numina', 'Arts'].includes(kind) ? step.label : kind}`, () => api.list(part, role()), step.done || full ? '' : 'btn-accent'); b.dataset.act = `list-${part}`; return b; });
   const has = (g) => Boolean(step?.groups?.includes(g)), sorcerer = humanType(data.st)?.key === 'Sorcerer' && has('Numina');
   const listed = choose.length ? el('div', { className: 'step-choose' }, ...choose) : null;
   const own = [
@@ -374,7 +381,7 @@ function panel(data) {
   ];
   const thin = /^You have \d+ powers/, tips = has('Numina') || has('Arcanoi') ? advice(data.st, data.c).filter(t => thin.test(t)) : [];
   if (data.st.splat === 'vampire' && has('Disciplines')) own.push(bloodAsk(), askWeakness(data.st));
-  return [rule(step?.rule), askWarnings(data.st, data.c, cur), step?.stepper ? stepper(step.stepper, data) : null, sorcerer ? null : askSuits(data.st, cur, step?.groups), sorcerer ? null : listed, ...own, adviceBox(tips, data), ...fillRow(data)].filter(Boolean);
+  return [rule(step?.rule), placedNote(data.st, step), askWarnings(data.st, data.c, cur), step?.stepper ? stepper(step.stepper, data) : null, sorcerer ? null : askSuits(data.st, cur, step?.groups), sorcerer ? null : listed, ...own, adviceBox(tips, data), ...fillRow(data)].filter(Boolean);
 }
 
 export function drawSteps() {

@@ -1450,6 +1450,8 @@ body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }
   .step-panel > .link-btn { display: block; min-height: 44px; font-size: var(--t-14); }
   .step-panel .step-rule { line-height: 1.5; }
   .step-panel > .step-rule:last-child { margin: 0; }
+  .step-panel .placed-note { margin: 0 0 16px; padding: 10px 14px; line-height: 1.5; border: 1px solid var(--hairline-strong); border-radius: var(--r-sm); background: var(--surface-1); }
+  .step-fill small { color: var(--ink-muted); font-size: var(--t-14); }
   .step-count > span { font-size: var(--t-14); color: var(--ink-muted); }
   .step-count > strong { min-width: 24px; text-align: center; font-size: var(--t-18); }
   .step-count .mini-step { width: 44px; height: 44px; }

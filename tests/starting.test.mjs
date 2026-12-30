@@ -75,7 +75,8 @@ for (const [sp, whos] of Object.entries(WHO)) for (const who of whos) {
       const label = `${sp} ${role} ${n}`;
       assert.equal(c.attributes.left + c.attributes.over, 0, `${label} attributes`);
       assert.equal(c.abilities.left + c.abilities.over + c.abilities.aboveThree, 0, `${label} abilities`);
-      assert.equal(c.freebies.used, 0, `${label} nothing spent ${JSON.stringify(c.freebies.parts)}`);
+      assert.equal(c.freebies.used, sp === 'mage' ? 4 : 0, // Arete 2 comes before the Spheres
+        `${label} nothing spent ${JSON.stringify(c.freebies.parts)}`);
       for (const t of c.traits) if (!(['Numina', 'True Faith'].includes(t.label) && !t.limit) && !(sp === 'mortal' && !who.mortal_char_type)) assert.equal(t.left, 0, `${label} ${t.label}`);
       const gaps = Object.fromEntries(Object.entries(courseGaps(st, c)).filter(([k]) => !['freebies', 'blood'].includes(k)));
       assert.deepEqual(gaps, {}, label);

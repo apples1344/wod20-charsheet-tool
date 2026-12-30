@@ -9,7 +9,7 @@ import { addonOf, typeOf, hasVitae, hasPower, kinText, isOurKinText, heritageOf,
 import { computeCreation } from './creation.js';
 import { giftSources, giftNames, rowsOn, setRow, rowFor, clanOf, choices } from './lists.js';
 import { personGaps, pathParts, abilitiesOf, findAbility, ritualDots, MAGIC_ABILITIES, ritualList, ritualLine, joinRituals, instrumentList } from './course.js';
-import { GHOSTS } from './suggest.js';
+import { GHOSTS, PATHS as LIKED_PATHS, PHENOMENA as LIKED_PHENOMENA, FREAKS, BOONS, suitGifts, goesWith } from './suggest.js';
 import { practiceFor, practices, withUsual, pathFacts, agreements, readPaths, writePaths, BLOOD_PATHS, magicOf } from './paths.js';
 import { groupNames, usesGroupNames, setGroupNames } from './names.js';
 import { ideasFor, nameIdea, natureFor, deathIdeas, ESSENCES, COURTS, GOOD_LEGACIES, DARK_LEGACIES, weaknessText, isOurWeakness, weakPicks, birthrightText, isOurBirthright, ANIMALS, ANTITHESES, GROUP_FOCUS, fellowshipOf, ON_YOUR_OWN, CAST_ATTRIBUTES, ritualsFor, PASSION_IDEAS, FETTER_IDEAS } from './starters.js';
@@ -49,7 +49,7 @@ export function fillWho(st, role, rng) {
   for (const f of identityOf(st)) {
     const now = text(st, f.key);
     if (now && (sensible(now) || /^\d+th/.test(now))) continue;
-    const names = f.options.map(o => o[0]), likely = names.filter(n => (LIKELY[role] || '').split(',').includes(n));
+    const names = f.options.map(o => o[0]).filter(n => !(n === 'Nosferatu' && val(st, 'vampire_attr_app') > 1)), likely = names.filter(n => (LIKELY[role] || '').split(',').includes(n));
     put(st, f.key, f.key === 'char_type' ? 'Ordinary' : (f.key === 'char_gen' ? names[0] : (f.key === 'char_seeming' ? 'Wilder' : f.key === 'char_affiliation' && st.splat === 'mortal' ? ON_YOUR_OWN : f.key === 'char_kin' && names[0] === INDEPENDENT ? names[1 + Math.floor(rng() * (names.length - 1))] : one(likely.length ? likely : names, rng))));
   }
   if (identityOf(st).length > first) fillWho(st, role, rng); // the type just chosen brings a question of its own
@@ -124,7 +124,8 @@ export function fillGifts(st, rng) {
     const list = giftNames(src), mine = have().find(n => !used.has(n) && list.includes(n));
     if (mine) { used.add(mine); continue; }
     const open = list.filter(n => !have().includes(n));
-    if (left() > 0 && open.length) { const n = one(open, rng); setRow(st, 'adv_1', n, 1); used.add(n); }
+    const good = Object.keys(suitGifts(st, open)); // what goes with the dots, if anything does
+    if (left() > 0 && open.length) { const n = good.length && rng() < 0.7 ? good[0] : one(good.length ? good : open, rng); setRow(st, 'adv_1', n, 1); used.add(n); }
   }
 }
 
@@ -157,7 +158,7 @@ export const magicAbility = (st, path = '') => {
 const topAttribute = (st, names) => [...names].sort((a, b) => val(st, `mortal_attr_${b.slice(0, 3).toLowerCase()}`) - val(st, `mortal_attr_${a.slice(0, 3).toLowerCase()}`))[0];
 
 /** Powers of a human touched by another game: what they need first, then what goes with their dots. `ideas(st)`: names, best first. */
-export function fillTouched(st, rng, ideas) {
+export function fillTouched(st, rng, ideas, role = '') {
   const type = typeOf(st), left = (label) => computeCreation(st).traits.find(t => t.label === label)?.left || 0;
   clearOdd(st, 'adv_0');
   const add = (name) => setRow(st, 'adv_0', name, hasPower(st, name) + 1);
@@ -167,11 +168,11 @@ export function fillTouched(st, rng, ideas) {
     for (let i = 0; i < 6 && left('Disciplines') > 0; i += 1) { const l = [...ideas(st), ...own].filter(n => n !== 'Potence' && !hasPower(st, n)); if (!l.length) break; add(l[0]); }
   }
   if (type === 'Fomor') {
-    if (left('Powers') && !FOMOR_COMMON.some(n => hasPower(st, n))) add(ideas(st).find(n => FOMOR_COMMON.includes(n)) || 'Armored Skin');
+    if (left('Powers') && !FOMOR_COMMON.some(n => hasPower(st, n))) add(['bruiser', 'soldier'].includes(role) ? one(['Armored Skin', 'Berserker'], rng) : 'Armored Skin');
     if (left('Powers') && !hasPower(st, DELIRIUM)) add(DELIRIUM);
-    for (let i = 0; i < 9 && left('Powers') > 0; i += 1) add([...ideas(st), one(['Darksight', 'Extra Speed', 'Regeneration', 'Numbing'], rng)].find(n => !hasPower(st, n) && n !== 'Hazardous Heave') || one(FOMOR_POWERS.map(p => p[0]).filter(n => !hasPower(st, n) && n !== 'Hazardous Heave'), rng));
+    for (let i = 0; i < 9 && left('Powers') > 0; i += 1) add([...[...(FREAKS[role] || [])].sort(() => rng() - 0.6), ...ideas(st), one(['Darksight', 'Extra Speed', 'Regeneration', 'Numbing'], rng)].find(n => !hasPower(st, n) && n !== 'Hazardous Heave') || one(FOMOR_POWERS.map(p => p[0]).filter(n => !hasPower(st, n) && n !== 'Hazardous Heave'), rng));
   }
-  if (type === 'Enchanted' && left('Bestowments')) add([...ideas(st), one(BESTOWMENTS.map(b => b[0]), rng)][0]);
+  if (type === 'Enchanted' && left('Bestowments')) add([one(BOONS[role] || ideas(st), rng), ...ideas(st), one(BESTOWMENTS.map(b => b[0]), rng)][0]);
   if (type === 'Kinain') {
     if (left('Arts')) add([...ideas(st).filter(n => !isRealm(n)), 'Chicanery'][0]);
     const h = heritageOf(st);
@@ -180,7 +181,7 @@ export function fillTouched(st, rng, ideas) {
     if (h && /\(choose one\)/.test(text(st, 'kin_box'))) put(st, 'kin_box', birthrightLine(h, KITH_BIRTHRIGHTS[h][0]));
   }
 }
-export function fillNumina(st, role, rng) {
+export function fillNumina(st, role, rng, kept = new Set()) {
   const type = humanType(st)?.key;
   if (!EASY[type]) return;
   clearOdd(st, 'adv_0');
@@ -194,16 +195,16 @@ export function fillNumina(st, role, rng) {
   const left = () => computeCreation(st).traits.find(t => t.label === 'Numina')?.left || 0;
   const max = (name) => (type === 'Psychic' ? psychicCap(val(st, 'mortal_wp_dots')) : (findAbility(st, pathParts(name).ability)?.dots || 0));
   for (let guard = 0; left() > 0 && guard < 40; guard += 1) {
-    const mine = rowsOn(st, 'adv_0'), room = mine.filter(r => r.dots < Math.min(5, max(r.name)));
-    if (room.length && (mine.length >= 2 || room[0].dots < 3)) { // strong before wide
+    const mine = rowsOn(st, 'adv_0'), open = mine.filter(r => r.dots < Math.min(5, max(r.name))), free = open.filter(r => !kept.has(r.id)), room = free.length || mine.length < 3 ? free : open; // what the player set stays as it is
+    if (room.length && (mine.length >= 2 || room[0].dots < (kept.size ? 5 : 3))) { // strong before wide
       const r = [...room].sort((a, b) => b.dots - a.dots || mine.indexOf(a) - mine.indexOf(b))[0];
       st.dots[r.id] = r.dots + 1;
       continue;
     }
     const has = new Set(mine.map(r => plain(pathParts(r.name).path)));
-    const wanted = [...(who ? [...who[3].filter(p => EASY.Sorcerer.includes(p)), ...who[3]] : []), ...(SUITS[role] || []).filter(n => EASY[type].includes(n) || (type === 'Psychic' && /Psychic|Cyber/.test(n))), ...[...EASY[type]].sort(() => rng() - 0.5)];
+    const wanted = [...(who ? [...who[3].filter(p => EASY.Sorcerer.includes(p)), ...who[3]] : []), ...((type === 'Psychic' ? LIKED_PHENOMENA : LIKED_PATHS)[role] || []).filter(n => type === 'Psychic' || (pathFacts(n).spells && pathFacts(n).rituals)), ...(SUITS[role] || []).filter(n => EASY[type].includes(n) || (type === 'Psychic' && /Psychic|Cyber/.test(n))), ...goesWith(st, 'Numina', EASY[type]).slice(0, 2).map(x => x.name), ...[...EASY[type]].sort(() => rng() - 0.5)];
     const next = wanted.find(n => !has.has(plain(n)));
-    if (!next) break;
+    if (!next) { if (!open.length) break; st.dots[open[0].id] += 1; continue; }
     setRow(st, 'adv_0', type === 'Sorcerer' ? `${next} (${magicAbility(st, next)?.name || 'Occult'})` : next, 1);
   }
   if (type === 'Sorcerer') { fixAffinity(st); planRituals(st); fillPractice(st); }
@@ -283,12 +284,12 @@ export function planRituals(st, { add = true, extras = Infinity } = {}) {
 /** Path dots that still have no ritual. */
 export const missingRituals = (st) => Math.max(0, ritualDots(st) - ritualList(st).filter(r => sensible(r.name)).length);
 
-export function fillGhost(st, role, rng, groups) {
+export function fillGhost(st, role, rng, groups, kept = new Set()) {
   const left = (label) => computeCreation(st).traits.find(t => t.label === label)?.left || 0;
   if (groups.includes('Arcanoi')) {
     clearOdd(st, 'adv_1');
     for (let i = 0; left('Arcanoi') > 0 && i < 20; i += 1) {
-      const mine = rowsOn(st, 'adv_1'), room = mine.filter(r => r.dots < 3).sort((a, b) => b.dots - a.dots);
+      const mine = rowsOn(st, 'adv_1'), open = mine.filter(r => r.dots < 3).sort((a, b) => b.dots - a.dots), free = open.filter(r => !kept.has(r.id)), room = free.length ? free : open;
       const next = (GHOSTS[role] || GHOSTS.survivor).find(n => !rowFor(st, 'adv_1', n));
       if (mine.length < 2 && next) setRow(st, 'adv_1', next, 1); else if (room.length) st.dots[room[0].id] += 1; else break;
     }
@@ -300,7 +301,7 @@ export function fillGhost(st, role, rng, groups) {
     const mine = () => rowsOn(st, 'adv_2').filter(r => isFetter(r.name) === (word === 'Fetter'));
     const order = [...ideas].sort(() => rng() - 0.5);
     while (left(label) > 0 && mine().length < 3 && order.length) { const n = `${word}: ${order.pop()}`; if (!rowFor(st, 'adv_2', n)) setRow(st, 'adv_2', n, 1); }
-    for (let i = 0; left(label) > 0 && i < 40; i += 1) { const r = mine().filter(x => x.dots < 5).sort((a, b) => a.dots - b.dots)[0]; if (!r) break; st.dots[r.id] = r.dots + 1; }
+    for (let i = 0; left(label) > 0 && i < 40; i += 1) { const r = mine().filter(x => x.dots < 5).sort((a, b) => Number(kept.has(a.id)) - Number(kept.has(b.id)) || a.dots - b.dots)[0]; if (!r) break; st.dots[r.id] = r.dots + 1; }
   }
 }
 export { ON_YOUR_OWN };

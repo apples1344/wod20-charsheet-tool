@@ -26,6 +26,7 @@ import { situationsFor, situationTotal, pressSituation, withSituation, speeds, l
 import { initExtras, refreshExtras, raiseOffer, openDamage, canTakeDamage, pickArt, bonusXp, addBonusXp, openXpLog, earnXp } from './extras.js';
 import { startingLimit } from './starting.js';
 import { fillStep, takeBack } from './fill.js';
+import { place } from './place.js';
 import { initSteps, drawSteps, inSteps, afterWho, revealInSteps, goTo } from './steps.js';
 import { IDENTITY, follow } from './identity.js';
 import { initTidy, refreshTidy, showTab, currentTab } from './tidy.js';
@@ -4972,6 +4973,7 @@ function applyQuickStart(roleKey, style) {
     state.inputs.mortal_char_type = chosenType;
     Object.assign(state.dots, follow(before, state));
     Object.assign(state.inputs, followText(before, state));
+    place(before, state);
   }
   Object.assign(state.dots, q.dots);
   const conceptKey = `${sp}_char_concept`;

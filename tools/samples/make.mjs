@@ -1,4 +1,5 @@
-// node tools/samples/make.mjs   -> checks every character in people.mjs and writes assets/js/sampleCharacters.js
+// node tools/samples/make.mjs ID ID   -> makes these characters from people.mjs again; new ones are always made, the others stay as they are
+// node tools/samples/make.mjs --all   -> makes every one of them again (what the site fills in by itself may then differ)
 import fs from 'node:fs';
 import { PEOPLE } from './people.mjs';
 import { LEGENDS } from './legends.mjs';
@@ -17,6 +18,9 @@ import { setGroupNames } from '../../assets/js/names.js';
 import { fillBloodPaths } from '../../assets/js/people.js';
 import { hasVitae } from '../../assets/js/addons.js';
 import { VAMPIRE_GENERATION } from '../../assets/js/rules.js';
+import { SAMPLE_CHARACTERS as NOW } from '../../assets/js/sampleCharacters.js';
+
+const again = (id) => !NOW[id] || process.argv.includes('--all') || process.argv.includes(id);
 
 let seed = 1;
 const rng = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -178,7 +182,7 @@ export function dress(p, out, bad) {
 /** What is empty needs no room in the file; the page clears the sheet first. */
 const slim = (st) => ({ splat: st.splat, isTenDotMode: Boolean(st.isTenDotMode), inputs: Object.fromEntries(Object.entries(st.inputs).filter(([, v]) => v !== '')), dots: Object.fromEntries(Object.entries(st.dots).filter(([, v]) => v)), health: {}, ...(st.savedRolls ? { savedRolls: st.savedRolls } : {}), ...(st.powerCards ? { powerCards: st.powerCards } : {}), pinnedRolls: st.pinnedRolls });
 const done = {}, tiers = {}, notes = {};
-for (const p of PEOPLE) { done[p.id] = slim(make(p)); tiers[p.id] = p.tier; notes[p.id] = [p.name.replace(/“.*?” /, ''), p.tag, p.concept || p.life]; }
+for (const p of PEOPLE) { done[p.id] = again(p.id) ? slim(make(p)) : NOW[p.id]; tiers[p.id] = p.tier; notes[p.id] = [p.name.replace(/“.*?” /, ''), p.tag, p.concept || p.life]; }
 for (const p of LEGENDS) { const st = structuredClone(p.state); dress({ ...p, legend: true }, st, (t) => problems.push(`${p.id}: ${t}`)); done[p.id] = slim(st); tiers[p.id] = 'Legendary'; notes[p.id] = p.note; }
 console.log(problems.join('\n') || 'every character adds up', `\n${Object.keys(done).length} characters`);
 const order = ['mortal', 'vampire', 'werewolf', 'mage', 'changeling', 'wraith'], rank = ['Starter', 'Developed', 'Legendary'];

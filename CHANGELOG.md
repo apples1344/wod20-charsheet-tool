@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.35.0
+
+- **Choosing a clan puts its three Disciplines on the sheet**, one dot each. Move them if you like: V20 lets you stack them. Another clan swaps them, unless you changed something. Caitiff still choose their own.
+- The same for the other dots the books settle: Silver Fangs (Pure Breed 3), Silver Fang Kinfolk (Pure Breed 1), a consor's Mentor, a kinain's heritage Realm, and Forces for the Order of Hermes. The step says "Placed for you" and why.
+- **"Do the rest for me" keeps what you already placed** and builds around it. Set the traits you care about, press the button, and those numbers stay unless there is nowhere else for a starting dot. Freebies may still add to them.
+- It also makes better characters. Attributes, Abilities, powers and Backgrounds follow the concept, the type and the group. Nobody becomes an expert in something unrelated to them.
+  - Vampires get one dot in each clan Discipline, and the Ability each one is rolled with.
+  - Mages get Arete 2 before their Spheres, so some Spheres reach 2, and always an Avatar.
+  - Arts, Realms, Gifts, Paths, psychic powers, fomor powers and Bestowments fit the person.
+  - Freebies add one dot at most to any power, and never past 3. No Background goes above 3 unless one last point fits nowhere else, and Resources fit the job.
+- "Suits you" no longer says that one strong power beats two weak ones. It shows both ways on, and what each gives you.
+- Ready-made: June Parker's Contacts and Resources were too high for a palm reader.
+
 ## 1.34.0
 
 - **65 ready-made characters**, 53 of them new: 14 humans (one for every type), 11 vampires, and 10 for each other game. Each has a story, gear, attacks that know their roll, starred rolls, and a roll of its own; most powers have a card with the page. Developed ones have a filled XP log. Some of them know each other.

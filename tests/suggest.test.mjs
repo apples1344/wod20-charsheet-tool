@@ -54,9 +54,13 @@ test('Paths: from the society where there is one, and never "you are good at": t
   st.inputs.mortal_char_affiliation = 'Unaligned';
   assert.ok(suitPowers(st, 'adv_0').every(x => x.why === 'fits a nurse'));
 });
-test('somebody with two powers is told to make one stronger, not to take a third', () => {
+test('somebody with two powers sees both ways on: make one stronger, or start another', () => {
   const st = make('vampire', { inputs: { char_clan: 'Ventrue', adv_0_0_name: 'Dominate', adv_0_1_name: 'Presence' }, dots: { adv_0_0_dots: 1, adv_0_1_dots: 1 }, attrs: { sta: 5 } });
-  assert.deepEqual(names(suitPowers(st, 'adv_0')), ['Dominate']);
+  const l = suitPowers(st, 'adv_0');
+  assert.deepEqual(names(l), ['Dominate', 'Fortitude', 'Presence']);
+  assert.match(l[0].why, /opens its next power/);
+  assert.match(l[1].why, /^new for you: /);
+  assert.ok(!l.some(x => /beats/.test(x.why)));
 });
 test('societies are ranked by what they cast with', () => {
   const st = make('mortal', { inputs: { char_type: 'Sorcerer' }, attrs: { cha: 4, per: 4, wit: 4 } }), l = suitSocieties(st);

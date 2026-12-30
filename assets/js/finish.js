@@ -121,6 +121,7 @@ const guidedGap = (st) => { const c = computeCreation(st); return ['attributes',
 /** Everything still missing, in the order of the steps. `traits(st)` lists the traits of the sheet. Returns { state, role }. */
 export function finishAll(state, { role = '', traits, rng = Math.random, freebies = true } = {}) {
   let st = copy(state), key = role;
+  const kept = new Set(Object.keys(state.dots).filter(k => /_abi_/.test(k) && val(state, k))); // set by the player
   const run = (step, groups) => {
     const f = fillStep(st, step, { role: key, traits: traits(st), rng, ...(groups ? { groups } : {}) });
     const next = f.state;
@@ -133,7 +134,7 @@ export function finishAll(state, { role = '', traits, rng = Math.random, freebie
   run('concept'); run('who');
   dropOdd(st);
   run('attributes'); run('abilities');
-  st = mend(st, { role: key, traits, only: 'abilities' }).state;
+  st = mend(st, { role: key, traits, only: 'abilities', kept }).state;
   for (let pass = 0; pass < 2; pass += 1) {
     putRight(st);
     for (const s of course(st)) if (s.groups.length) run(s.key, s.groups);
@@ -147,6 +148,7 @@ export function finishAll(state, { role = '', traits, rng = Math.random, freebie
   }
   // a dot bought in one group can make it the bigger one, and leave a starting dot free in another
   for (let i = 0; i < 2; i += 1) { const gap = guidedGap(st); if (!gap) break; run(gap); }
+  if (freebies && computeCreation(st).freebies.left > 0) run('freebies'); // that may have made something cheaper
   if (st.splat === 'vampire') fillBloodPaths(st);
   return { state: st, role: key };
 }
@@ -160,7 +162,7 @@ const TALK = ['subterfuge', 'empathy', 'leadership', 'expression', 'intimidation
  * Moves starting dots from what this person hardly needs to what would get them killed. Nothing is bought.
  * Returns { state, moved: ['Alertness 0 to 1'] }.
  */
-export function mend(state, { role = '', traits, only = '' } = {}) {
+export function mend(state, { role = '', traits, only = '', kept = new Set() } = {}) {
   const st = copy(state), before = state, all = traits(st).filter(t => /_abi_/.test(t.id) && !/_custom_/.test(t.id));
   const c = computeCreation(st);
   if (!c.abilities.started) return { state: st, moved: [] };
@@ -172,7 +174,7 @@ export function mend(state, { role = '', traits, only = '' } = {}) {
     const t = by(id);
     if (!t) return false;
     const group = groupOf(st, t.id)?.label;
-    const spare = () => all.filter(o => o.id !== t.id && groupOf(st, o.id)?.label === group && val(st, o.id) > 0 && val(st, o.id) <= 3 && !needed.has(norm(o.name)) && !(st.splat === 'mortal' && magic.has(norm(o.name))))
+    const spare = () => all.filter(o => o.id !== t.id && !kept.has(o.id) && groupOf(st, o.id)?.label === group && val(st, o.id) > 0 && val(st, o.id) <= 3 && !needed.has(norm(o.name)) && !(st.splat === 'mortal' && magic.has(norm(o.name))))
       .sort((a, b) => Number(liked.has(norm(a.name))) - Number(liked.has(norm(b.name))) || val(st, a.id) - val(st, b.id))[0];
     while (val(st, t.id) < to) { const o = spare(); if (!o) return val(st, t.id) > val(before, t.id); st.dots[o.id] -= 1; st.dots[t.id] = val(st, t.id) + 1; }
     return true;
