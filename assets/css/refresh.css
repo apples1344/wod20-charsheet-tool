@@ -336,7 +336,7 @@ body[data-theme="parchment"] {
 
 /* ---------- Quick Start dialog ---------- */
 @media screen {
-  .quickstart-content { max-width: 560px; }
+  .quickstart-content { box-sizing: border-box; min-width: 0; max-width: min(560px, calc(100vw - 32px)); }
   .quickstart-intro { margin: 0 0 10px; font-size: var(--t-14); line-height: 1.45; color: var(--text-muted, #bbb); }
   .quickstart-roles { border: none; padding: 0; margin: 0 0 10px; }
   .quickstart-roles legend, .quickstart-styles legend { font-size: var(--t-12); text-transform: uppercase; letter-spacing: 1px; opacity: 0.75; margin-bottom: 6px; }
@@ -1490,7 +1490,26 @@ body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }
   .role-chips .btn { min-height: 40px; }
   .good-at { gap: 4px; }
   .good-at > small, .ask-reading { color: var(--ink-muted); font-size: var(--t-14); }
-  .good-at .role-chips { margin-top: 6px; }
+  .good-at .role-chips { margin: 0; }
+  .good-at .role-chips .btn > small { margin-left: 6px; color: var(--ink-muted); font-size: var(--t-12); }
+  .good-at.ask-field { display: flex; flex-direction: column; align-items: stretch; gap: 8px; text-align: left; }
+  .skill-chosen { display: flex; flex-wrap: wrap; gap: 8px; }
+  .skill-pick { display: inline-flex; align-items: center; border: 1px solid var(--accent-border); border-radius: var(--r-pill); background: color-mix(in srgb, var(--accent-color) 30%, var(--surface-1)); }
+  .skill-pick .btn { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 4px 4px 14px; background: none; border: 0; box-shadow: none; text-align: left; }
+  .skill-pick .btn small { display: block; color: var(--ink-muted); font-size: var(--t-12); font-weight: 400; }
+  .skill-pick .btn-icon-remove { width: 40px; height: 44px; }
+  .skill-ideas:empty, .skill-found:empty { display: none; }
+  .skill-ideas > b { display: block; margin-bottom: 6px; font-size: var(--t-14); }
+  .skill-type { display: flex; gap: 8px; max-width: 520px; }
+  .skill-type input { flex: 1; min-width: 0; min-height: 44px; padding: 8px 12px; background: var(--surface-1); color: var(--text-color); border: 1px solid var(--hairline-strong); border-radius: var(--r-sm); font: 400 var(--t-16)/1.3 var(--font-sans); }
+  .skill-type .btn { min-height: 44px; }
+  .skill-closest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--t-14); }
+  .skill-closest select { min-height: 44px; padding: 8px 12px; background: var(--surface-1); color: var(--text-color); border: 1px solid var(--hairline-strong); border-radius: var(--r-sm); font: 400 var(--t-16)/1.3 var(--font-sans); }
+  .skill-tabs { display: none; }
+  .skill-groups { display: grid; gap: 8px; }
+  .skill-group { display: grid; grid-template-columns: 72px 1fr; align-items: center; gap: 8px; }
+  .skill-group > b { font-size: var(--t-14); color: var(--ink-muted); }
+  .quickstart-skills { margin: 0 0 14px; text-align: left; }
   .ask-reading:empty { display: none; }
   .good-at .btn:has(.good-rank) { gap: 6px; }
   .good-rank { font-weight: 700; color: var(--ink-muted); }
@@ -1823,3 +1842,21 @@ body.mode-play #bloodPathsBody, body.mode-play .sheet-warnings { display: none; 
   body.mode-play:not(.play-traits) .sheet-wrapper:not(:has(details[data-play="show"][open])):not(:has(.splat-container:not([style*="none"]) .werewolf-shift-bar)) { display: none; }
 }
 @media screen { #bloodPaths .ask-field :is(input, select) { min-height: 36px; font-size: var(--t-14); } }
+
+/* "What are they good at?" on a phone, and in the Quick Start window: one row at a time */
+@media screen and (max-width: 768px) {
+  .skill-tabs { display: flex; flex-wrap: wrap; gap: 0; border-bottom: 1px solid var(--hairline); }
+  .skill-tabs .link-btn { min-height: 44px; padding: 0 6px; font-size: var(--t-14); text-decoration: none; color: var(--ink-muted); }
+  .skill-tabs .link-btn[aria-pressed="true"] { color: var(--text-color); font-weight: 700; box-shadow: inset 0 -2px 0 var(--accent-border); }
+  .skill-group { display: none; }
+  .skill-group.is-open { display: block; }
+  .skill-group > b { display: none; }
+}
+@media screen {
+  .quickstart-skills .skill-tabs { display: flex; flex-wrap: wrap; gap: 0; border-bottom: 1px solid var(--hairline); }
+  .quickstart-skills .skill-tabs .link-btn { min-height: 44px; padding: 0 6px; font-size: var(--t-14); text-decoration: none; color: var(--ink-muted); }
+  .quickstart-skills .skill-tabs .link-btn[aria-pressed="true"] { color: var(--text-color); font-weight: 700; box-shadow: inset 0 -2px 0 var(--accent-border); }
+  .quickstart-skills .skill-group { display: none; }
+  .quickstart-skills .skill-group.is-open { display: block; }
+  .quickstart-skills .skill-group > b { display: none; }
+}

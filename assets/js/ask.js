@@ -13,7 +13,7 @@ import { pathParts, abilitiesOf, findAbility, MAGIC_ABILITIES, ritualList, ritua
 import { PRACTICE_ABILITIES, practices, practiceOf, withPractice, withUsual, suits, pathFacts, EFFECTS, effectsIn, effectCost, BLOOD_PATHS, ASSAMITE_PATHS, magicOf, isAssamite, readPaths, writePaths, agree, MAGE_ABILITIES, abilityKey } from './paths.js';
 import { ownName, callIt, setName, groupNames, usesGroupNames, setGroupNames } from './names.js';
 import { readConcept } from './concept.js';
-import { QUICK_ROLES, keysOf } from './quickstart.js';
+import { skillPicker } from './skill-picker.js';
 import { ideaFor, focusFor, affinityChoices, fixAffinity, planRituals, magicAbility } from './people.js';
 import { suitAttributes, suitAbilities, suitBackgrounds, suitPowers, suitGifts, suitSpheres, suitRealms, suitSocieties, suitPractices, suitMerits, mindOf } from './suggest.js';
 import { ARCHETYPES, ESSENCES, COURTS, LEGACIES, GOOD_LEGACIES, DARK_LEGACIES, PARADIGMS, PRACTICES, INSTRUMENTS, FELLOWSHIPS, fellowshipOf, ON_YOUR_OWN, CAST_ATTRIBUTES, ritualsFor, ANTITHESES, ANIMALS, FEELINGS, PASSION_IDEAS, FETTER_IDEAS, weakPicks, weaknessText, ideasFor } from './starters.js';
@@ -159,29 +159,19 @@ function readingOf(st, value) {
   if (job) return `Read as \u201c${job.word}\u201d: ${job.attrs[0]} and ${job.abis[0]} come first.`;
   return api.role() ? 'The site doesn\u2019t know this one, so it goes by what you picked below.' : 'The site doesn\u2019t know this one yet. Pick what they are good at below, and it goes by that.';
 }
-/** "What are they good at?": up to three, the first one first. Never needed. */
-function goodAt(st, hasConcept) {
-  const now = keysOf(api.role()), full = now.length >= 3;
-  return el('div', { className: 'ask-field ask-wide good-at' }, el('b', { textContent: 'What are they good at?' }), el('small', { textContent: `Pick up to three, or skip it. The first counts most${hasConcept ? ', after your concept' : ''}. It guides the ideas and limits nothing.` }),
-    el('div', { className: 'role-chips' }, ...QUICK_ROLES.map(r => {
-      const at = now.indexOf(r.key), b = button(r.good, () => api.good(at < 0 ? [...now, r.key] : now.filter(k => k !== r.key)), 'btn-sm', `role-${r.key}`);
-      b.title = r.blurb; b.disabled = at < 0 && full; b.setAttribute('aria-pressed', String(at >= 0));
-      if (at >= 0 && now.length > 1) b.prepend(el('span', { className: 'good-rank', textContent: String(at + 1) }));
-      return b;
-    })));
-}
 /** Name, concept and the rest of the first page. */
 export function askPerson(st) {
   const sp = st.splat, role = api.role(), out = [];
   const idea = { vampire: 'char_concept', mortal: 'char_concept', werewolf: 'char_concept', mage: 'char_concept', wraith: 'char_life' }[sp];
+  const good = skillPicker({ names: api.traits().filter(t => /_abi_/.test(t.id) && !/_custom_/.test(t.id)).map(t => t.name), concept: idea ? text(st, idea) : '', value: role, change: api.good, hasConcept: Boolean(idea) });
   if (idea) {
     const word = el('small', { className: 'ask-reading', textContent: readingOf(st, text(st, idea)) });
     word.setAttribute('role', 'status');
-    const ideas_ = thoughts === api.slot() ? chips(ideasFor(role || mindOf(st)).map(v => [v]), v => v === text(st, idea), v => setText(idea, v), 'thought') : null;
-    const live = (value) => { word.textContent = readingOf(st, value); ideas_?.querySelectorAll('.btn').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === value.trim()))); };
+    const ideas_ = thoughts === api.slot() ? chips(ideasFor(mindOf({ ...st, inputs: {} }, role).length ? mindOf({ ...st, inputs: {} }, role) : mindOf(st)).map(v => [v]), v => v === text(st, idea), v => setText(idea, v), 'thought') : null;
+    const live = (value) => { word.textContent = readingOf(st, value); ideas_?.querySelectorAll('.btn').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === value.trim()))); good.setConcept(value); };
     out.push(typed({ key: idea, label: sp === 'wraith' ? 'Who you were' : 'Concept, in one to three words', placeholder: `Like \u201c${example(sp)}\u201d`, idea: true, wide: true, live, sub: el('div', { className: 'ask-with' }, word, ideas_) }));
   }
-  out.push(goodAt(st, Boolean(idea)));
+  out.push(good);
   out.push(typed({ key: 'char_name', label: 'Name', least: 2, idea: true }));
   if (sp === 'wraith') out.push(typed({ key: 'char_death', label: 'How you died', idea: true }));
   const names = TYPE_AHEAD[sp] || {};

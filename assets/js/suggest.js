@@ -14,6 +14,7 @@ import { startingLimit } from './starting.js';
 import { humanType, rulesKey } from './human.js';
 import { QUICK_ROLES, keysOf, roleOf, mixed } from './quickstart.js';
 import { readConcept, isPoor } from './concept.js';
+import { picksOf, abilityFor } from './skills.js';
 import { FELLOWSHIPS, fellowshipOf } from './starters.js';
 import { PRACTICE_ABILITIES, suits, practices } from './paths.js';
 import { MAGIC_ABILITIES } from './course.js';
@@ -176,14 +177,14 @@ function looksLike(st) {
   return [...QUICK_ROLES].map(r => [r, score(r)]).sort((a, b) => b[1] - a[1])[0][0].key;
 }
 /** What a character goes by, most important first: the concept in their own words, then what they are said to be good at. */
-export const mindOf = (st, role = '') => { const job = jobOf(st); return keysOf([job?.role, ...(job?.more || []), ...keysOf(role)]); };
+export const mindOf = (st, role = '') => { const job = jobOf(st); return keysOf([job?.role, ...(job?.more || []), ...picksOf(role).map(p => p.role)]); };
 const GROUP_OF = { str: 'physical', dex: 'physical', sta: 'physical', cha: 'social', man: 'social', app: 'social', per: 'mental', int: 'mental', wit: 'mental' };
 /** What "Do the rest for me" and the ideas work with. The concept says which Attributes and Abilities lead; a janitor is no brawler. */
 export function mindRole(st, role = '') {
-  const base = roleOf(mindOf(st, role)), job = jobOf(st);
-  if (!base || !job) return base;
-  const lead = job.attrs.map(a => ATTRIBUTES[a]), groups = lead.map(a => GROUP_OF[a]);
-  const own = [...job.abis.map(plain), ...base.picks.filter(p => !job.less.includes(p) || keysOf(role).includes(job.role))];
+  const base = roleOf(mindOf(st, role)), job = jobOf(st), picks = picksOf(role).filter(p => !p.type);
+  if (!base || !(job || picks.length)) return base;
+  const lead = [...(job?.attrs || []), ...picks.flatMap(p => p.attrs)].map(a => ATTRIBUTES[a]), groups = (job?.attrs || picks[0].attrs).map(a => ATTRIBUTES[a]).map(a => GROUP_OF[a]);
+  const own = [...(job ? [plain(job.abis[0])] : []), ...picks.map(p => plain(p.abis[0])), ...(job?.abis || []).map(plain), ...picks.flatMap(p => p.abis.slice(1).map(plain)), ...base.picks.filter(p => !job?.less.includes(p) || picksOf(role).some(x => x.role === job.role))];
   return { ...base, attr: [...new Set([...groups, ...base.attr])], attrOrder: Object.fromEntries(Object.entries(base.attrOrder).map(([g, l]) => [g, [...new Set([...lead.filter(a => GROUP_OF[a] === g), ...l])]])), picks: [...new Set(own)] };
 }
 /** { key, keys, role, whyOf(key), why }, or null. The dots only speak when nobody said anything. */
@@ -191,7 +192,7 @@ export function kindOf(st, role = '') {
   const job = jobOf(st), said = mindOf(st, role), like = said.length ? '' : looksLike(st), keys = like ? [like] : said;
   if (!keys.length) return null;
   const good = (k) => QUICK_ROLES.find(r => r.key === k).good;
-  const whyOf = (k) => (like ? `your dots lean to ${good(k)}` : (job && [job.role, ...job.more].includes(k) ? `fits ${job.said}` : `you picked ${good(k)}`));
+  const whyOf = (k) => (like ? `your dots lean to ${good(k)}` : (job && [job.role, ...job.more].includes(k) ? `fits ${job.said}` : `you picked ${picksOf(role).find(p => p.role === k)?.label || good(k)}`));
   return { key: keys.join('+'), keys, role: like ? roleOf(keys) : mindRole(st, role), whyOf, why: whyOf(keys[0]) };
 }
 /** What a table holds for this character: [{ name, why }], each with the reason of the key it came from. */
@@ -252,7 +253,7 @@ function attributeIdeas(st, role) {
   const good = abilitiesOf(st).filter(a => a.dots >= 3), dots = leanedOn(good.map(a => a.name)).map(x => ({ name: x.name, why: `your ${uses_(x.by)}` }));
   const mine = typeOf(st) === 'Sorcerer' && !casts.length ? sorted(['Intelligence', 'Wits', 'Perception', 'Charisma', 'Manipulation']).slice(0, 1).map(name => ({ name, why: 'you can cast with it, so one high one is worth a lot' })) : [];
   const whose = (name) => kind.whyOf(kind.keys.find(k => { const q = roleOf(k); return q.attrOrder[q.attr[0]].slice(0, 2).includes(ATTRIBUTES[name]); }) || kind.keys[0]);
-  return { type: type ? order.slice(0, 3).map(name => ({ name, why: whose(name) })) : [], own: [casts, (job?.attrs || []).map(name => ({ name, why: `${job.said} needs it` })), home ? sorted(expand(home.attrs)).map(name => ({ name, why: home.why })) : [], powers, ways, mine, dots] };
+  return { type: type ? order.slice(0, 3).map(name => ({ name, why: whose(name) })) : [], own: [casts, (job?.attrs || []).map(name => ({ name, why: `${job.said} needs it` })), picksOf(role).filter(p => p.attrs.length).map(p => ({ name: p.attrs[0], why: `${p.label} uses it` })), home ? sorted(expand(home.attrs)).map(name => ({ name, why: home.why })) : [], powers, ways, mine, dots] };
 }
 function abilityIdeas(st, role, sheet, traits) {
   const kind = kindOf(st, role), type = kind?.role, job = jobOf(st), home = kin(st), likes = type?.picks || [], uses = {};
@@ -266,7 +267,7 @@ function abilityIdeas(st, role, sheet, traits) {
   const faith = typeOf(st) === 'Kinain' ? [{ name: 'Awareness', why: 'you see things others can\u2019t' }] : (typeOf(st) === 'Ghoul' ? [{ name: 'Occult', why: 'you have to know what feeds you' }] : []);
   const kenning = st.splat === 'changeling' ? [{ name: 'Kenning', why: 'without it you miss most things fae' }] : [];
   const spot = computeCreation(st).abilities.left <= 12 ? weakSpot(st, traits) : null; // half way, and still nothing to notice or dodge with
-  return { type: type ? type.picks.slice(0, 6).map((name, i) => ({ name, why: kind.whyOf(kind.keys.find(k => roleOf(k).picks.slice(0, 6).includes(name)) || kind.keys[0]), most: i ? 2 : 3 })) : [], own: [spot ? [spot] : [], magic, (job?.abis || []).map((name, i) => ({ name, why: `${job.said} needs it`, most: i ? 2 : 3 })), wayAbilities(st, likes), powers, (home?.abis || []).map(name => ({ name, why: home.why })), kenning, faith, dots] };
+  return { type: type ? type.picks.slice(0, 6).map((name, i) => ({ name, why: kind.whyOf(kind.keys.find(k => roleOf(k).picks.slice(0, 6).includes(name)) || kind.keys[0]), most: i ? 2 : 3 })) : [], own: [spot ? [spot] : [], magic, (job?.abis || []).map((name, i) => ({ name, why: `${job.said} needs it`, most: i ? 2 : 3 })), picksOf(role).filter(p => !p.type).map((p, i) => ({ name: abilityFor(p, sheet.map(t => t.name))?.name || p.abis[0], why: `${p.label} uses it`, most: i < 2 ? 3 : 2 })), wayAbilities(st, likes), powers, (home?.abis || []).map(name => ({ name, why: home.why })), kenning, faith, dots] };
 }
 /** What this character leans to, for "Do the rest for me": { attrs: { str: weight }, abis: { plainname: weight } }. */
 export function leanings(st, role = '', traits = []) {

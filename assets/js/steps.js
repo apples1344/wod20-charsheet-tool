@@ -12,7 +12,7 @@ import { settled, asPlaced } from './place.js';
 import { course, courseGaps, kithDots, noLooks, startingRenown, whoRule, advice, lookAhead, warnings } from './course.js';
 import { specialtyIdeas, goodSpecialty } from './starters.js';
 import { initAsk, askSuits, markSuits, newVisit, askMerits, suitsOn, askPerson, askMore, askRows, askPaths, askGifts, askFocus, askBirthright, askWeakness, askTies, askBlood, askWarnings, askTeacher, askKin, askMageAbilities, drawSheetWarnings, drawBloodPaths, askNames, drawNames } from './ask.js';
-import { keysOf } from './quickstart.js';
+import { modern } from './skills.js';
 import { listsOn } from './lists.js';
 import { askFor } from './words.js';
 import { bloodOf } from './identity.js';
@@ -70,13 +70,13 @@ export function guidedSteps(c, { affordable = true, name = '', xp = null, state 
 let api = null;
 let cur = 'concept';
 let shownFor = '';
-const ROLE_KEY = 'wod_sheet_role_v1'; // { character: 'scholar+artist' }: what they are good at; the concept comes before it, the dots after
+const ROLE_KEY = 'wod_sheet_role_v1'; // { character: 'haggling+acting' }: what they are good at; the concept comes before it, the dots after
 let roles = {};
 try { roles = JSON.parse(localStorage.getItem(ROLE_KEY) || '{}') || {}; } catch (e) { /* this visit only */ }
-const role = () => keysOf(roles[api.slot()]).slice(0, 3).join('+');
-/** Up to three things somebody is good at, the most important first. */
+const role = () => modern(roles[api.slot()]);
+/** Up to five things somebody is good at, the most important first. */
 export function setRole(key) {
-  key = keysOf(key).slice(0, 3).join('+');
+  key = modern(key);
   roles = Object.fromEntries([...Object.entries(roles).filter(([k]) => k !== api.slot()).slice(-49), [api.slot(), key]]);
   try { localStorage.setItem(ROLE_KEY, JSON.stringify(roles)); } catch (e) { /* this visit only */ }
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.37.0
+
+- **"What are they good at?" takes any skill.** Tap one of 36 buttons, tap an idea that fits your concept, or type it in English or Indonesian: 127 skills by more than 1,000 words, such as Negotiating, Acting, Haggling, silat, ngaji or ngoding. Each shows the Ability it uses in your game, or the closest one.
+- A skill the site does not know keeps your own word: you say which Ability is closest.
+- **Up to five, and they stay strong.** "Do the rest for me" gives your concept's own Ability 3 dots and your picks 3, 3, 2, 2 and 1 before anything else gets a dot. Freebies take the first one to 4. Tap a chosen skill to make it the first.
+- **Fairer readings of a concept.** Sellers, waiters, drivers, reporters and street children no longer count as liars or thieves; lawyers go by Law and Expression. "Pedagang cangcimen" is read by its more exact word.
+- What you picked before carries over. Quick Start has the same question.
+
 ## 1.36.0
 
 - **The concept leads.** "Do the rest for me" and "Suits you" now go by what you wrote first. Before, a chosen type overruled it, and a concept the site did not know was ignored without a word.

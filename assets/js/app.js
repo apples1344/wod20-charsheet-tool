@@ -1,6 +1,6 @@
 import { SAMPLE_CHARACTERS, SAMPLE_TIERS, SAMPLE_NOTES } from './sampleCharacters.js';
 import { preparePrintMirrors, clearPrintMirrors } from './print-prep.js';
-import { buildQuickStart, QUICK_ROLES, QUICK_STYLES } from './quickstart.js';
+import { buildQuickStart, QUICK_STYLES } from './quickstart.js';
 import { DICE_RULES, WEREWOLF_FORMS, WOUND_LEVELS, HEALTH_PENALTIES, VAMPIRE_GENERATION } from './rules.js';
 import { missingIdentity } from './identity.js';
 import { computeCreation, nextStepText, nextStep, KNOWLEDGE_WITH_SKILL_ID } from './creation.js';
@@ -28,6 +28,9 @@ import { startingLimit } from './starting.js';
 import { fillStep, takeBack } from './fill.js';
 import { place } from './place.js';
 import { readConcept } from './concept.js';
+import { picksOf } from './skills.js';
+import { skillPicker } from './skill-picker.js';
+import { mindRole } from './suggest.js';
 import { initSteps, drawSteps, inSteps, begin, setRole, afterWho, revealInSteps, goTo } from './steps.js';
 import { IDENTITY, follow } from './identity.js';
 import { initTidy, refreshTidy, showTab, currentTab } from './tidy.js';
@@ -4878,6 +4881,7 @@ function showStep(step) {
   showStep.timer = setTimeout(() => el.classList.remove('search-flash'), 1600);
 }
 
+let quickGood = ''; // what was picked in the Quick Start window
 function openQuickStart() {
   document.getElementById('moreOptionsMenu')?.classList.remove('show');
   const dlg = document.getElementById('quickStartDialog');
@@ -4895,37 +4899,23 @@ function openQuickStart() {
   document.getElementById('quickConcept').value = '';
   document.getElementById('quickConceptRow').hidden = currentSplat === 'changeling'; // that sheet has no line for it
   document.getElementById('quickStartOdd').hidden = true;
-  dlg.querySelectorAll('input[name="quickRole"]:checked').forEach(i => i.click());
+  quickGood = '';
+  const picker = skillPicker({ names: sheetTraits().filter(t => /_abi_/.test(t.id) && !/_custom_/.test(t.id)).map(t => t.name), change: (v) => { quickGood = v; }, hasConcept: currentSplat !== 'changeling' });
+  document.getElementById('quickStartRoles').replaceChildren(picker);
+  document.getElementById('quickConcept').oninput = (e) => picker.setConcept(e.target.value);
   openModal(dlg);
 }
 
 function bindQuickStart() {
   const dlg = document.getElementById('quickStartDialog');
-  const rolesEl = document.getElementById('quickStartRoles');
   const stylesEl = document.getElementById('quickStartStyles');
-  if (!dlg || !rolesEl || !stylesEl) return;
+  if (!dlg || !stylesEl) return;
 
   let prefs = {};
   try { prefs = JSON.parse(localStorage.getItem(QUICKSTART_PREFS_KEY) || '{}') || {}; } catch (e) { prefs = {}; }
-  let good = []; // in the order they were picked
   const styleKey = QUICK_STYLES.some(s => s.key === prefs.style) ? prefs.style : 'rounded';
 
   // Built with DOM calls (no HTML strings): the labels are this app's own text either way.
-  QUICK_ROLES.forEach(r => {
-    const label = document.createElement('label');
-    label.className = 'quickstart-role';
-    const input = document.createElement('input');
-    input.type = 'checkbox'; input.name = 'quickRole'; input.value = r.key;
-    const name = document.createElement('b'); name.textContent = r.good;
-    const blurb = document.createElement('small'); blurb.textContent = r.blurb;
-    const text = document.createElement('span'); text.append(name, blurb);
-    label.append(input, text);
-    rolesEl.appendChild(label);
-    input.addEventListener('change', () => {
-      good = input.checked ? [...good, r.key] : good.filter(k => k !== r.key);
-      rolesEl.querySelectorAll('input').forEach(i => { i.disabled = !i.checked && good.length >= 3; });
-    });
-  });
   HUMAN_TYPES.forEach(t => {
     const label = document.createElement('label');
     label.className = 'quickstart-role';
@@ -4952,11 +4942,11 @@ function bindQuickStart() {
   dlg.addEventListener('click', (e) => { if (e.target === dlg) closeModal(dlg); });
   document.getElementById('quickStartGoBtn')?.addEventListener('click', () => {
     const concept = document.getElementById('quickConcept').value.trim();
-    if (!good.length && !readConcept(concept)) { document.getElementById('quickStartOdd').hidden = false; return; }
+    if (!quickGood && !readConcept(concept)) { document.getElementById('quickStartOdd').hidden = false; return; }
     const style = dlg.querySelector('input[name="quickStyle"]:checked')?.value || 'rounded';
     try { localStorage.setItem(QUICKSTART_PREFS_KEY, JSON.stringify({ style })); } catch (e) { /* ignore */ }
     closeModal(dlg);
-    applyQuickStart(good, style, concept);
+    applyQuickStart(quickGood, style, concept);
   });
 }
 
@@ -4977,8 +4967,8 @@ function applyQuickStart(good, style, concept) {
     ? Array.from(container.querySelectorAll(`.dots-container[data-id^="${sp}_adv_2_"]`)).map(el => el.dataset.id)
     : [];
 
-  const job = readConcept(concept), roleKey = [job?.role, ...(job?.more || []), ...good].filter(Boolean).join('+'); // the concept first
-  const q = buildQuickStart({ splat: sp, roleKey, style, abilities, virtueIds, type: chosenType });
+  const who = { splat: sp, inputs: { [`${sp}_char_concept`]: concept }, dots: {} }, role = mindRole(who, good); // the concept first
+  const q = buildQuickStart({ splat: sp, role, style, abilities, virtueIds, type: chosenType });
   const state = captureCurrentState();
   if (chosenType) {
     const before = { ...state, inputs: { ...state.inputs }, dots: { ...state.dots } };
@@ -5009,7 +4999,7 @@ function applyQuickStart(good, style, concept) {
   refreshExtras();
   window.scrollTo({ top: 0 });
   const notes = q.notes.filter(n => !/set (it|them) on the sheet/.test(n)); // the next window sets those
-  showToast(`${concept || q.role.good} filled in.${notes.length ? ' ' + notes.join(' ') : ''}`);
+  showToast(`${concept || picksOf(good).map(p => p.label).join(', ')} filled in.${notes.length ? ' ' + notes.join(' ') : ''}`);
   drawSteps();
   if (missingIdentity(captureCurrentState()).length) { if (inSteps()) goTo('who'); else openIdentity(); }
 }

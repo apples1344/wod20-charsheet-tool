@@ -14,6 +14,7 @@ import { noLooks, kithDots, affinityOf, isBatini, sphereCap, backgroundNote, MAG
 import { CLAN_DISCIPLINES, clanOf, choices, rowsOn, rowFor, setRow } from './lists.js';
 import { BACKGROUNDS, leanings, meansOf, powerNeeds, suitPowers, suitBackgrounds, suitDisciplines, likedSpheres, likedArts, likedRealms } from './suggest.js';
 import { place, settled, asPlaced } from './place.js';
+import { picksOf, abilityFor } from './skills.js';
 import { addonOf, familyCap, familyOf, kinTribe, typeOf } from './addons.js';
 import { ATTRIBUTES, jobOf, mindRole } from './suggest.js';
 import { fillPerson, fillWho, fillWeakness, fillBirthright, fillFocus, fillGifts, fillNumina, fillTouched, fillGhost, fillBloodPaths, fixVirtues, clearOdd, planRituals } from './people.js';
@@ -83,7 +84,15 @@ function around(st, kept, items, left, ...how) {
   return over > 0 ? spread(st, items, over, ...how) : 0;
 }
 
-function attributes(st, role, rng, traits, kept) {
+/** The Abilities somebody asked for, most important first: [[plain name, dots]]. The concept's own, then the picks; one that is there already leaves its dots to the next. */
+function wishes(st, picks, traits) {
+  const names = traits.filter(t => /_abi_/.test(t.id)).map(t => t.name), dots = [3, 3, 2, 2, 1], out = [], job = (jobOf(st)?.abis || []).find(a => names.some(n => norm(n) === norm(a)));
+  if (job) out.push([norm(job), 3]);
+  for (const p of picks) { const a = norm(abilityFor(p, names)?.name || ''); if (a && !out.some(x => x[0] === a)) out.push([a, dots[out.length - (job ? 1 : 0)] || 1]); }
+  return out;
+}
+
+function attributes(st, role, rng, traits, kept, picks) {
   const lean = leanings(st, role.key, traits).attrs, job = ATTRIBUTES[jobOf(st)?.attrs?.[0]]; // clan, group, job and the like
   const c = computeCreation(st), names = Object.keys(CATS), mine = (g) => CATS[names[g]].reduce((s, a) => s + (kept.has(`${st.splat}_attr_${a}`) ? val(st, `${st.splat}_attr_${a}`) - 1 : 0), 0);
   const wanted = role.attr.map(k => names.findIndex(n => n.toLowerCase() === k)).sort((a, b) => mine(b) - mine(a)); // where the player put dots comes first
@@ -97,16 +106,20 @@ function attributes(st, role, rng, traits, kept) {
     if (slots[g] >= 6 && left >= 5 && !mine(g) && !(order[0] === 'app' && noLooks(st))) { const add = Math.max(0, 4 - val(st, top)); st.dots[top] = val(st, top) + add; left -= add; }
     if (n === 'Physical') for (const a of ['dex', 'sta']) if (left > 0 && val(st, `${st.splat}_attr_${a}`) < 2) { st.dots[`${st.splat}_attr_${a}`] = 2; left -= 1; } // nobody starts slow and frail by chance
     if (CATS[n].includes(job) && !(job === 'app' && noLooks(st)) && !kept.has(`${st.splat}_attr_${job}`)) while (left > 0 && val(st, `${st.splat}_attr_${job}`) < 3) { st.dots[`${st.splat}_attr_${job}`] = val(st, `${st.splat}_attr_${job}`) + 1; left -= 1; } // the work needs it
+    const asked = picks.map(p => ATTRIBUTES[p.attrs[0]]).filter(a => a && CATS[n].includes(a) && !(a === 'app' && noLooks(st)) && !kept.has(`${st.splat}_attr_${a}`)); // what they are good at leans on it
+    for (const a of asked) while (left > 0 && val(st, `${st.splat}_attr_${a}`) < (a === asked[0] ? 3 : 2)) { st.dots[`${st.splat}_attr_${a}`] = val(st, `${st.splat}_attr_${a}`) + 1; left -= 1; }
     const over = around(st, kept, items, left, 0, rng, 0.15);
     if (over > 0) spread(st, items.map(i => ({ ...i, max: 5 })), over, 0, rng);
   });
 }
 
-function abilities(st, role, traits, rng, kept) {
+function abilities(st, role, traits, rng, kept, picks) {
   const lean = leanings(st, role.key, traits).abis, job = (jobOf(st)?.abis || []).map(norm);
   const c = computeCreation(st), names = ['Talents', 'Skills', 'Knowledges'];
   const first = traits.find(t => /_abi_/.test(t.id) && norm(t.name) === job.find(id => traits.some(x => /_abi_/.test(x.id) && norm(x.name) === id))), col = first ? names.indexOf(groupOf(st, first.id)?.label) : -1;
+  const asked = wishes(st, picks, traits), need = names.map((n, g) => asked.reduce((s, [id, dots]) => s + (names.indexOf(groupOf(st, traits.find(t => /_abi_/.test(t.id) && norm(t.name) === id).id)?.label) === g ? dots : 0), 0));
   const columns = [...new Set([...(col < 0 ? [] : [col]), ...role.abil])]; // where the work's own Ability is comes first
+  if (picks.some(p => !p.type)) columns.sort((a, b) => need[b] - need[a]); // unless what they are good at needs more room
   const slots = slotsFor(c.abilities.groups.map(g => g.spent), c.abilities.priorities, columns.sort((a, b) => (c.abilities.groups[b].spent > 2 ? c.abilities.groups[b].spent : 0) - (c.abilities.groups[a].spent > 2 ? c.abilities.groups[a].spent : 0)));
   if (st.inputs?.mortal_char_type === 'Sorcerer') { // Paths can't go above the Ability they are based on: one has to be able to carry them
     const all = traits.filter(t => MAGIC_ABILITIES.includes(t.name)), had = Math.max(0, ...all.map(t => val(st, t.id))), able = had < 2 ? all.filter(t => !kept.has(t.id)) : all, best = Math.max(0, ...able.map(t => val(st, t.id)));
@@ -119,7 +132,8 @@ function abilities(st, role, traits, rng, kept) {
   const raise = (id, to) => { const t = at(id), g = t ? names.indexOf(groupOf(st, t.id)?.label) : -1; if (g < 0) return false; const add = Math.max(0, to - val(st, t.id)); if (add > room[g] || (add && kept.has(t.id))) return false; st.dots[t.id] = val(st, t.id) + add; room[g] -= add; return true; };
   const has = (ids, to) => ids.some(id => at(id) && val(st, at(id).id) >= to), rank = (id) => { const i = role.picks.indexOf(id); return i < 0 ? 98 - Math.min(9, lean[id] || 0) : i; }, liked = (ids) => ids.map(id => [id, rank(id) + (id === 'stealth' ? -0.3 : 0) + rng() * 0.6]).sort((a, b) => a[1] - b[1]).map(x => x[0]); // somebody who is no fighter hides rather than brawls
   job.filter(at).slice(0, 2).forEach((id, i) => raise(id, 2 - i)); // the work comes first
-  for (const k of keysOf(role.key)) { const l = roleOf(k).picks.filter(p => role.picks.includes(p)).slice(0, 4).filter(at); if (l.length && !has(l, 2)) l.some(id => raise(id, 2)) || l.some(id => raise(id, 1)); } // everything they are good at shows somewhere
+  for (const [id, dots] of asked) for (let n = dots; n > 0 && !raise(id, n); n -= 1); // before anything else gets a dot
+  if (!picks.some(p => !p.type)) for (const k of keysOf(role.key)) { const l = roleOf(k).picks.filter(p => role.picks.includes(p)).slice(0, 4).filter(at); if (l.length && !has(l, 2)) l.some(id => raise(id, 2)) || l.some(id => raise(id, 1)); } // everything they are good at shows somewhere
   if (!has(NOTICE, 1)) raise('alertness', 1);
   if (val(st, `${st.splat}_attr_dex`) < 3 && !has(['athletics'], 1)) raise('athletics', 1);
   if (!has(FIGHT_OR_HIDE, 2)) liked(FIGHT_OR_HIDE).some(id => raise(id, 2));
@@ -132,9 +146,9 @@ function abilities(st, role, traits, rng, kept) {
   names.forEach((n, g) => {
     const items = traits.filter(t => /_abi_/.test(t.id) && groupOf(st, t.id)?.label === n).map(t => {
       const at = role.picks.indexOf(norm(t.name)), fits = at >= 0 || job.includes(norm(t.name)) || (lean[norm(t.name)] || 0) >= 2;
-      return { id: t.id, fits, max: familyCap(st, t.id) || 3, weight: (at < 0 ? 0.5 : Math.max(2, 8 - at)) + Math.min(6, lean[norm(t.name)] || 0) };
+      return { id: t.id, name: norm(t.name), fits, max: familyCap(st, t.id) || 3, weight: (at < 0 ? 0.5 : Math.max(2, 8 - at)) + Math.min(6, lean[norm(t.name)] || 0) };
     });
-    const over = spread(st, items.filter(i => !kept.has(i.id)).map(i => ({ ...i, max: i.fits ? i.max : 1 })), slots[g] - spent[g], 0.6, rng); // no expert in what has nothing to do with them
+    const over = spread(st, items.filter(i => !kept.has(i.id)).map(i => ({ ...i, max: i.fits ? Math.min(i.max, asked.find(([id]) => id === i.name)?.[1] || i.max) : 1 })), slots[g] - spent[g], 0.6, rng); // no expert in what has nothing to do with them
     if (over > 0) around(st, kept, items.map(i => ({ ...i, max: Math.min(i.max, i.fits ? 3 : 2) })), over, 0, rng) > 0 && around(st, kept, items, slots[g] - computeCreation(st).abilities.groups[g].spent, 0, rng);
   });
 }
@@ -239,8 +253,9 @@ function powers(st, role, traits, rng, groups, kept) {
   return [...notes];
 }
 
-function freebies(st, role, traits, rng) {
+function freebies(st, role, traits, rng, picks) {
   let out = st;
+  const asked = picks.some(p => !p.type) ? wishes(st, picks, traits) : [], mine = picks[0] ? norm(abilityFor(picks[0], traits.filter(t => /_abi_/.test(t.id)).map(t => t.name))?.name || '') : ''; // the first thing they are good at can reach 4
   const raised = new Set(), missing = powerNeeds(st), job = (jobOf(st)?.abis || []).map(norm), best = [...suitDisciplines(st, role.key), ...likedSpheres(st, role.key), ...likedArts(st, role.key)].map(norm); // one Freebie dot on any single power
   const [first, second] = [role.attrOrder[role.attr[0]][0], role.attrOrder[role.attr[0]][1]];
   for (let guard = 0; guard < 40; guard += 1) {
@@ -251,6 +266,7 @@ function freebies(st, role, traits, rng) {
     const high4 = named.filter(t => /_(attr|(custom_)?abi)_/.test(t.id) && t.val >= 4).length;
     const weight = (o) => {
       if (o.group === 'Willpower' && o.from < 4) return 1e6; // too little of it ends a first story early
+      if (o.group === 'Abilities') { const w = asked.find(([id]) => id === norm(o.name)); if (w && o.from < (w[0] === mine ? 4 : w[1])) return 1e4; }
       if (o.group === 'Abilities' && o.from >= 2 && !job.includes(norm(o.name)) && (role.picks.indexOf(norm(o.name)) + 99) % 99 > (o.from >= 3 ? 4 : 98)) return 0; // nobody becomes an expert by chance
       if (['Attributes', 'Abilities'].includes(o.group) && (o.from >= 4 || (o.from === 3 && high4 >= 2))) return 0;
       if (o.group === 'Arete') return high ? 1e9 : (o.from < 2 ? 4 : 0.3);
@@ -310,15 +326,15 @@ export function needMentor(st, yes = agreements(st), kept = new Set()) {
  * The state given is not changed.
  */
 export function fillStep(state, step, { role: roleKey = '', traits, rng = Math.random, groups = FILLS }) {
-  const st = copy(state), kept = setBefore(state);
+  const st = copy(state), kept = setBefore(state), picks = picksOf(roleKey);
   const role = mindRole(state, roleKey) || guessRole(state, traits, rng); // the concept first, then what was picked, then the dots
   let notes = [];
   if (step === 'concept') fillPerson(st, role.key, rng);
   else if (step === 'who') { fillWho(st, role.key, rng); Object.assign(st.dots, follow(state, st)); place(state, st); }
   else if (step === 'blood') fillWeakness(st, rng);
-  else if (step === 'attributes') attributes(st, role, rng, traits, kept);
-  else if (step === 'abilities') abilities(st, role, traits, rng, kept);
-  else if (step === 'freebies') { freebies(st, role, traits, rng); if (st.inputs.mortal_char_type === 'Sorcerer') planRituals(st); } // a Path dot brings a ritual
+  else if (step === 'attributes') attributes(st, role, rng, traits, kept, picks);
+  else if (step === 'abilities') abilities(st, role, traits, rng, kept, picks);
+  else if (step === 'freebies') { freebies(st, role, traits, rng, picks); if (st.inputs.mortal_char_type === 'Sorcerer') planRituals(st); } // a Path dot brings a ritual
   else { if (step === 'virtues') fixVirtues(st); notes = powers(st, role, traits, rng, groups, kept); }
   if (['abilities', 'freebies'].includes(step)) dropOdd(st); // lines without a real name hold a step open for ever
   if (step === 'backgrounds') { needMentor(st, undefined, kept); if (computeCreation(st).traits.some(t => t.label === 'Backgrounds' && t.left > 0)) powers(st, role, traits, rng, ['Backgrounds'], kept); }

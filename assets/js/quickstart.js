@@ -126,17 +126,18 @@ function shapeFor(table, budget, n, cap) {
 /**
  * @param {object} opts
  * @param {string} opts.splat
- * @param {string} opts.roleKey
+ * @param {string} [opts.roleKey]
+ * @param {object} [opts.role]  a ready role (suggest.js mindRole), in place of roleKey
  * @param {'generalist'|'rounded'|'specialist'} opts.style
  * @param {{0:{id:string,name:string}[],1:{id:string,name:string}[],2:{id:string,name:string}[]}} opts.abilities  the sheet's Ability rows per column, in sheet order
  * @param {string} [opts.type]  Human type (see human.js)
  * @param {string[]} [opts.virtueIds]  Virtue rows (Mortal and Vampire)
  * @returns {{dots:Object<string,number>, role:object, next:string[], notes:string[]}}
  */
-export function buildQuickStart({ splat, roleKey, style = 'rounded', abilities, virtueIds = [], type = '' }) {
+export function buildQuickStart({ splat, roleKey, role: given = null, style = 'rounded', abilities, virtueIds = [], type = '' }) {
   const key = rulesKey({ splat, inputs: { mortal_char_type: type } });
   const limits = CREATION_LIMITS[key];
-  const role = roleOf(roleKey) || QUICK_ROLES[0];
+  const role = given || roleOf(roleKey) || QUICK_ROLES[0];
   const st = ABIL_SHAPES[style] ? style : 'rounded';
   if (!limits) throw new Error('Unknown game line: ' + splat);
   const dots = {};
@@ -151,7 +152,8 @@ export function buildQuickStart({ splat, roleKey, style = 'rounded', abilities, 
 
   // Abilities: the role's best column gets 13, then 9, then 5; no Ability above 3.
   [0, 1, 2].forEach(c => (abilities[c] || []).forEach(row => { dots[row.id] = 0; }));
-  role.abil.forEach((col, rank) => {
+  const early = (col) => { const l = (abilities[col] || []).map(r => role.picks.indexOf(norm(r.name))).filter(i => i >= 0); return l.length ? Math.min(...l) : 99; };
+  (given ? [...role.abil].sort((a, b) => early(a) - early(b)) : role.abil).forEach((col, rank) => {
     const rows = abilities[col] || [];
     const byName = new Map(rows.map(r => [norm(r.name), r]));
     const ordered = [];
