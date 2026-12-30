@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.39.2
+
+- When you change a dice option, the sample throw is marked "Preview, not a roll".
+
 ## 1.39.1
 
 - **New Vampire dice:** dark glass with blood swirling inside. No two are the same.

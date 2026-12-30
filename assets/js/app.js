@@ -5086,6 +5086,7 @@ function play3dRoll(values) {
   const token = ++dice3dToken, style = diceStyle(), said = document.getElementById('throwResult');
   stopThrow();
   said.hidden = true;
+  said.classList.remove('is-preview');
   box.classList.remove('is-rolling');
   if (style === 'throw' && values.length && values.length <= 30 && diceAnimate() && !throwTooSlow && !document.querySelector('dialog[open]') && canThrow()) {
     canvas.hidden = true;
@@ -5150,8 +5151,13 @@ function openDesigns(on) {
 function tryDice() {
   const n = [3, 7, 10].map(() => 1 + Math.floor(Math.random() * 10));
   if (diceStyle() !== 'throw' || !diceAnimate() || throwTooSlow || !canThrow()) return;
-  document.getElementById('throwResult').hidden = true;
-  throwDice(n.map(value => ({ value, tone: 'neutral' })), { design: designFor(currentSplat), fast: fastDice(), sound: diceSound(), area: throwArea() });
+  const label = document.getElementById('throwResult'), area = throwArea(), text = document.createElement('b');
+  throwDice(n.map(value => ({ value, tone: 'neutral' })), { design: designFor(currentSplat), fast: fastDice(), sound: diceSound(), area, onGone: () => { label.hidden = true; } });
+  text.textContent = 'Preview, not a roll';
+  label.replaceChildren(text);
+  label.classList.add('is-preview');
+  label.style.left = `${area.left + area.width / 2}px`;
+  label.hidden = false;
 }
 
 function bindDice3d() {

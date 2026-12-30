@@ -46,6 +46,8 @@
   .throw-result[hidden] { display: none; }
   .throw-result b { font: 700 var(--t-22)/1.2 var(--font-serif); }
   .throw-result b:first-child { padding-left: 12px; }
+  .throw-result.is-preview { padding: 8px 18px 8px 6px; }
+  .throw-result.is-preview b { font: 600 var(--t-14)/1.2 var(--font-sans); color: #d6d6da; }
   .throw-result :is(.outcome-success) { color: #8fd19e; }
   .throw-result :is(.outcome-phenomenal) { color: #f5c96b; }
   .throw-result :is(.outcome-botch) { color: #ff8a80; }
