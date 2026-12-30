@@ -29,13 +29,14 @@ function initQuickNavIndicator() {
   if (!nav || !pill) return;
   const place = () => {
     const btn = nav.querySelector('.quick-nav-btn.active') || nav.querySelector('.quick-nav-btn');
-    if (!btn) return;
+    if (!btn || !btn.offsetWidth) return; // the tabs are away while playing or making a character
     pill.style.setProperty('--x', btn.offsetLeft + 'px');
     pill.style.setProperty('--w', btn.offsetWidth + 'px');
     if (!nav.classList.contains('has-indicator')) nav.classList.add('has-indicator'); // add() always writes the attribute, which would re-trigger the observer
   };
   // watch only the buttons: the nav's own class changes when the pill first appears
   nav.querySelectorAll('.quick-nav-btn').forEach(b => new MutationObserver(place).observe(b, { attributes: true, attributeFilter: ['class'] }));
+  if (window.ResizeObserver) new ResizeObserver(place).observe(nav);
   window.addEventListener('resize', place);
   requestAnimationFrame(place);
 }

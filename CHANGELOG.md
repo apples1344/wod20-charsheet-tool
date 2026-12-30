@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.39.1
+
+- **New Vampire dice:** dark glass with blood swirling inside. No two are the same.
+- **A quieter dice picker.** The designs stay folded behind one small button. Press it, choose, and it folds away again.
+
+## 1.39.0
+
+- **3D dice thrown across the screen.** They fly in over the sheet, bounce off each other and the edges, and settle; the total appears on the seal. A success gets a green ring, a 10 a double gold ring with rays, and a 1 a broken red ring and cracks. Press anywhere to skip.
+- The site still picks the numbers first, exactly as before. The dice only show them.
+- **Seven dice designs:** wax, bone, ink and brass, stained glass, fog and silver, city lights, and a neutral black. Dice match the game on the sheet until you pick another: a vampire can roll changeling dice.
+- **Your choice:** thrown across the screen, in the box as before, or off. Phones start with the box. Also "Fast" and "Sound". It is all under "Dice and options" in the roller, and in Settings. With "Neutral", the box looks as it always did.
+- **Human has a theme of its own:** the city at night. Its dots are windows with the light on.
+- "WoD20 Sheet" in the top bar is a link to the start of the site.
+
+## 1.38.0
+
+- **Each game has its own theme.** Velvet and wax for Vampire, bark and bone for Werewolf, ink and brass for Mage, stained glass for Changeling, fog and old photographs for Wraith, a case file for Human. It changes the background, frames, headings, dots and main buttons, in the dark and the light theme.
+- **One press brings the old look back:** the seal's menu, or Settings > Game theme. The site remembers it. Prints stay plain either way.
+- **A new mark: the seal.** XX is twenty. It is made of the material of the game in view, and it is a button: your characters, a new character, dice, and the theme switch.
+- **Its ring shows how far a new character is**, and "Next" in its menu goes to the first open step, also when the steps were closed. While playing, the ring is your health, or Corpus for a wraith. The menu says the same in words.
+- A roll shows its successes on the seal.
+- **The site is now called WoD20 Sheet**, with a new icon and link preview.
+- Fixed: the marker behind the open tab (Traits, Combat...) disappeared after you left Play, which left white text on cream in the light theme.
+
 ## 1.37.0
 
 - **"What are they good at?" takes any skill.** Tap one of 36 buttons, tap an idea that fits your concept, or type it in English or Indonesian: 127 skills by more than 1,000 words, such as Negotiating, Acting, Haggling, silat, ngaji or ngoding. Each shows the Ability it uses in your game, or the closest one.

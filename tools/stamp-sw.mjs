@@ -13,7 +13,7 @@ const list = (dir, re) => fs.readdirSync(path.join(root, dir)).filter(f => re.te
 const files = [
   'index.html', 'dice3d.html', 'storyteller.html', 'manifest.json',
   ...list('assets/css', /\.css$/),
-  ...list('assets/img', /^(?!og-card).*\.png$/), // og-card is only for link previews
+  ...list('assets/img', /^(?!og-card).*\.(png|webp)$/), // og-card is only for link previews
   ...fs.readdirSync(jsDir).filter(f => f.endsWith('.js')).sort().map(f => 'assets/js/' + f)
 ];
 

@@ -5,35 +5,40 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
-  <title>WoD 20th Character Sheet</title>
+  <title>WoD20 Sheet</title>
   <meta name="description" content="Free, unofficial fan-made character sheet and Storyteller dice roller for World of Darkness 20th Anniversary Edition: Human, Vampire, Werewolf, Mage, Changeling and Wraith. Runs in your browser, and your characters stay on your device unless you share them.">
   <meta name="color-scheme" content="dark light">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="WoD 20th Anniversary Character Sheet">
+  <meta property="og:title" content="WoD20 Sheet: character sheet and dice roller">
   <meta property="og:description" content="Free, unofficial fan-made character sheet and dice roller for World of Darkness 20th Anniversary Edition.">
   <meta property="og:url" content="https://wod20-charsheet-tool.vercel.app/">
   <meta property="og:image" content="https://wod20-charsheet-tool.vercel.app/assets/img/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="WoD 20th Anniversary Character Sheet">
+  <meta property="og:image:alt" content="WoD20 Sheet: character sheet and dice roller">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="WoD 20th Anniversary Character Sheet">
+  <meta name="twitter:title" content="WoD20 Sheet: character sheet and dice roller">
   <meta name="twitter:description" content="Free, unofficial fan-made character sheet and dice roller for World of Darkness 20th Anniversary Edition.">
   <meta name="twitter:image" content="https://wod20-charsheet-tool.vercel.app/assets/img/og-card.png">
   <link rel="apple-touch-icon" href="./assets/img/icon-192.png">
-  <link rel="icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='50' fill='%230a0a0a'/><path d='M50 15 C50 15 25 50 25 70 A25 25 0 0 0 75 70 C75 50 50 15 50 15 Z' fill='%238b0000'/></svg>">
+  <link rel="icon" type="image/png" href="./assets/img/icon-192.png">
   <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#8b0000">
   <link rel="manifest" href="./manifest.json">
   <link rel="stylesheet" href="./assets/css/style.css">
   <link rel="stylesheet" href="./assets/css/refresh.css">
+  <link rel="stylesheet" href="./assets/css/materials.css">
   <link rel="stylesheet" href="./assets/css/print.css">
 </head>
 <body>
   <header class="app-bar no-print">
     <div class="app-bar-top">
       <div class="app-brand">
-        <h1>WoD 20th Anniversary</h1>
+        <div class="seal-wrap">
+          <button type="button" class="seal-btn" id="sealBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="sealMenu" aria-label="Menu" title="Menu"><span id="sealArt"></span></button>
+          <div class="dropdown-menu show" id="sealMenu" role="menu" aria-label="WoD20 Sheet" hidden></div>
+        </div>
+        <div class="seal-words"><h1><a href="https://wod20-charsheet-tool.vercel.app/" title="Go to the start of WoD20 Sheet">WoD20 Sheet</a></h1><span id="sealLine"></span></div>
         <button type="button" class="btn who-btn" id="whoBtn" title="Your characters" aria-haspopup="dialog"><span id="whoName">Unnamed character</span></button>
         <span class="autosave-badge" id="autosaveIndicator">Auto-Save Ready</span>
       </div>
@@ -522,23 +527,29 @@
             <span id="diceWoundLabel">Apply Wound Penalty (0)</span>
           </label>
         </div>
-        <details class="dice-display" id="situationBox"><summary>Situation<span id="situationNote"></span></summary><div id="situationBody"></div></details><details class="dice-display"><summary>More options</summary>
+        <details class="dice-display" id="situationBox"><summary>Situation<span id="situationNote"></span></summary><div id="situationBody"></div></details><details class="dice-display" id="diceLookBox"><summary>Dice and options</summary>
         <div class="dice-toggle-row" id="diceInitWoundRow" style="display:none;">
           <label class="dice-toggle-label">
             <input type="checkbox" id="diceInitWoundToggle" checked>
             <span id="diceInitWoundLabel">Apply Wound Penalty to Initiative (0)</span>
           </label>
         </div>
-<div class="dice-toggle-row">
-          <label class="dice-toggle-label">
-            <input type="checkbox" id="dice3dToggle" checked>
-            <span>3D Dice</span>
-          </label>
-          <label class="dice-toggle-label" title="Dice tumble before landing. Starts from your device's reduce-motion setting.">
-            <input type="checkbox" id="dice3dMotionToggle">
-            <span>Animate</span>
-          </label>
-          <a class="dice-wp-spend-btn dice3d-open-link" id="dice3dPageLink" href="./dice3d.html" title="Open the full-screen 3D roller with this pool">Full Screen</a>
+<div class="dice-look">
+          <div class="dice-pick">
+            <button type="button" class="btn" id="diceDesignBtn" aria-expanded="false" aria-controls="diceDesigns" title="Change the dice design"><i class="die-pic" aria-hidden="true"></i><span></span></button>
+            <select id="diceStyleSelect" class="btn form-select" aria-label="How dice roll">
+              <option value="throw">Across the screen</option>
+              <option value="box">In the box</option>
+              <option value="off">3D dice off</option>
+            </select>
+          </div>
+          <div id="diceDesigns" class="dice-designs" role="radiogroup" aria-label="Dice design" hidden><button type="button" role="radio" aria-checked="false" data-dice="match"><i class="die-pic" data-pic="match" aria-hidden="true"></i><span>Match game</span></button><button type="button" role="radio" aria-checked="false" data-dice="mortal"><i class="die-pic" data-pic="mortal" aria-hidden="true"></i><span>Human</span></button><button type="button" role="radio" aria-checked="false" data-dice="vampire"><i class="die-pic" data-pic="vampire" aria-hidden="true"></i><span>Vampire</span></button><button type="button" role="radio" aria-checked="false" data-dice="werewolf"><i class="die-pic" data-pic="werewolf" aria-hidden="true"></i><span>Werewolf</span></button><button type="button" role="radio" aria-checked="false" data-dice="mage"><i class="die-pic" data-pic="mage" aria-hidden="true"></i><span>Mage</span></button><button type="button" role="radio" aria-checked="false" data-dice="changeling"><i class="die-pic" data-pic="changeling" aria-hidden="true"></i><span>Changeling</span></button><button type="button" role="radio" aria-checked="false" data-dice="wraith"><i class="die-pic" data-pic="wraith" aria-hidden="true"></i><span>Wraith</span></button><button type="button" role="radio" aria-checked="false" data-dice="neutral"><i class="die-pic" data-pic="neutral" aria-hidden="true"></i><span>Neutral</span></button></div>
+          <div class="dice-toggle-row dice-extras">
+            <label class="dice-toggle-label" title="Dice tumble before landing. Starts from your device's reduce-motion setting."><input type="checkbox" id="dice3dMotionToggle"> <span>Animate</span></label>
+            <label class="dice-toggle-label" data-throw-only><input type="checkbox" id="diceFastToggle"> <span>Fast</span></label>
+            <label class="dice-toggle-label" data-throw-only><input type="checkbox" id="diceSoundToggle"> <span>Sound</span></label>
+            <a class="dice-wp-spend-btn dice3d-open-link" id="dice3dPageLink" href="./dice3d.html" title="Open the full-screen 3D roller with this pool">Full Screen</a>
+          </div>
         </div></details>
       </div>
 
@@ -559,6 +570,7 @@
       <div class="dice-result-card" id="diceResultBox" style="display:none;" aria-live="polite">
         <canvas class="dice3d-canvas" id="dice3dCanvas" role="img" aria-label="Rolled dice" hidden></canvas>
         <div class="dice-result-header">
+          <span class="result-seal" id="resultSeal" aria-hidden="true" hidden></span>
           <span class="dice-outcome" id="diceOutcomeText"></span>
           <button type="button" class="btn btn-sm" id="rollAgainBtn" title="Same roll, same settings">Roll again</button>
           <button type="button" class="btn btn-sm" id="copyLastRollBtn" title="Copy Discord-formatted roll">Copy</button>
@@ -597,6 +609,7 @@
     <div class="guide-tally" id="guideTally"></div>
     <div class="guide-content" id="guideContent"></div>
   </div>
+  <div class="throw-result no-print" id="throwResult" aria-hidden="true" hidden></div>
   <div class="floating-dock no-print" role="toolbar" aria-label="Sheet Tools">
     <button type="button" class="dock-btn" id="toggleDiceBtn" title="Toggle Storyteller Dice Roller" aria-label="Toggle Storyteller Dice Roller" aria-expanded="false">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -625,6 +638,14 @@
       <button type="button" class="btn dialog-item" id="themeToggleBtn">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
                 <span id="themeToggleLabel">Parchment Theme</span>
+              </button>
+      <button type="button" class="btn dialog-item" id="lookToggleBtn" aria-pressed="true" title="Each game has its own look: wax, bone, brass, glass, fog or ink. Off is the plain look.">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M7 8.500l4 7M11 8.500l-4 7M13 8.500l4 7M17 8.500l-4 7"></path></svg>
+                <span id="lookToggleLabel">Game theme: On</span>
+              </button>
+      <button type="button" class="btn dialog-item" id="diceLookBtn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 21 9 18 20 6 20 3 9 12 2"></polygon></svg>
+                <span>Dice: design and throwing&hellip;</span>
               </button>
       <button type="button" class="btn dialog-item" id="compactToggleBtn">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" y1="6" x2="3" y2="6"></line><line x1="21" y1="12" x2="3" y2="12"></line><line x1="21" y1="18" x2="3" y2="18"></line></svg>

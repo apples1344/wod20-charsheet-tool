@@ -4,6 +4,8 @@
 //   const stage = createDiceStage(canvas);
 //   await stage.roll([{ value: 7, tone: 'success' }, ...]);
 
+import { DESIGNS } from './dice-designs.js';
+
 // ---------- small vector / quaternion helpers ----------
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -207,9 +209,11 @@ export function createDiceStage(canvas, opts = {}) {
 
     const world = D10.verts.map(v => add(qRot(d.q, v), pos));
     const screen = world.map(project);
+    const look = opts.design?.() , mine = look && look !== 'neutral' ? DESIGNS[look] : null; // neutral is the classic look of the box
+    const fades = mine && d.tone === 'miss' ? 1 - 0.5 * d.revealT : 1;
     const tone = d.revealT > 0 ? DICE_TONES[d.tone] || DICE_TONES.neutral : DICE_TONES.rolling;
     const body = mixRgb(DICE_TONES.rolling.body, tone.body, d.revealT);
-    const ink = d.revealT > 0.5 ? tone.ink : DICE_TONES.rolling.ink;
+    const ink = mine ? mine.ink : d.revealT > 0.5 ? tone.ink : DICE_TONES.rolling.ink;
 
     for (const f of D10.faces) {
       const n = qRot(d.q, f.normal);
@@ -218,14 +222,14 @@ export function createDiceStage(canvas, opts = {}) {
       if (dot(n, toCam) <= 0.02) continue;
       const shade = 0.42 + 0.58 * Math.max(0, dot(n, LIGHT));
       const rim = Math.pow(1 - Math.max(0, dot(n, toCam)), 3) * 0.25;
-      const col = body.map(ch => Math.min(255, Math.round(ch * shade + 255 * rim)));
+      const col = (mine ? (mine.faces ? mine.faces[D10.faces.indexOf(f) % mine.faces.length] : mine.body).map(ch => ch * fades) : body).map(ch => Math.min(255, Math.round(ch * shade + 255 * rim)));
       ctx.beginPath();
       f.idx.forEach((vi, i) => { const p = screen[vi]; if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]); });
       ctx.closePath();
       ctx.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
       ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = `rgba(0,0,0,0.35)`;
+      ctx.lineWidth = mine ? 1.6 : 1;
+      ctx.strokeStyle = mine ? mine.edge : `rgba(0,0,0,0.35)`;
       ctx.stroke();
 
       // number, drawn in the face plane with an affine fit of the projection
@@ -254,11 +258,11 @@ export function createDiceStage(canvas, opts = {}) {
       ctx.restore();
     }
 
-    if (d.revealT > 0 && (d.tone === 'one' || d.tone === 'ten')) {
+    if (d.revealT > 0 && (d.tone === 'one' || d.tone === 'ten' || (mine && d.tone === 'success'))) {
       const center = project(pos);
       ctx.save();
       ctx.globalAlpha = 0.55 * d.revealT;
-      ctx.strokeStyle = d.tone === 'ten' ? '#ffd56b' : '#ff5a5a';
+      ctx.strokeStyle = d.tone === 'ten' ? '#ffd56b' : d.tone === 'success' ? '#7fd996' : '#ff5a5a';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(center[0], center[1], 1.22 * focal / camDist, 0, Math.PI * 2);
@@ -381,3 +385,4 @@ export function createDiceStage(canvas, opts = {}) {
 
 // exported for tests
 export const __test = { D10, restingOrientation, qRot };
+export { D10, qRot, qMul, qAxis, qFromTo, cross, dot, norm, sub };

@@ -388,6 +388,7 @@ function panel(data) {
   return [rule(step?.rule), placedNote(data.st, step), askWarnings(data.st, data.c, cur), step?.stepper ? stepper(step.stepper, data) : null, sorcerer ? null : askSuits(data.st, cur, step?.groups), sorcerer ? null : listed, ...own, adviceBox(tips, data), ...fillRow(data)].filter(Boolean);
 }
 
+let seen = null; // what the last drawing was made from
 export function drawSteps() {
   if (!api) return;
   const on = api.guiding() && !api.playing() && !api.fresh() && !get();
@@ -398,8 +399,8 @@ export function drawSteps() {
   document.body.classList.toggle('mode-steps', on);
   byId('stepBar').hidden = byId('stepNav').hidden = !on;
   byId('stepPanel').hidden = true;
-  if (!on) { document.body.classList.remove('steps-bare'); shownFor = ''; if (was) api.relayout(); return; }
-  const data = list();
+  if (!on) { document.body.classList.remove('steps-bare'); shownFor = ''; if (was) api.relayout(); api.drawn(); return; }
+  const data = seen = list();
   if (shownFor !== api.slot()) { shownFor = api.slot(); const begun = data.c.attributes.started || !data.c.identity.length && api.hasList(); cur = (left().slot === api.slot() && left().step) || data.steps.find(s => !s.done && !(s.optional && begun))?.key || 'review'; }
   const all = [...data.steps, { key: 'review', label: 'Review', groups: ['Story'], done: false, need: 'A last look before you play.' }];
   if (!all.some(s => s.key === cur)) cur = all[0].key;
@@ -445,12 +446,21 @@ export function drawSteps() {
   markSuits(data.st, cur, now.groups);
   if (kept) document.querySelector(`#stepBar [data-step="${kept}"], [data-act="${kept}"]:not([hidden])`)?.focus({ preventScroll: true });
   byId('stepList').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  api.drawn();
 }
 
 /** Where this visitor was, so a reload comes back to the same question. */
 const LEFT_KEY = 'wod_sheet_step_v1';
 const left = () => { try { return JSON.parse(sessionStorage.getItem(LEFT_KEY) || '{}') || {}; } catch (e) { return {}; } };
 const keep = () => { try { sessionStorage.setItem(LEFT_KEY, JSON.stringify({ slot: api.slot(), step: cur })); } catch (e) { /* the first open step will do */ } };
+
+/** How far creation is, for the seal in the bar: { done, total, next }, without the steps nobody has to take. */
+export function progress() {
+  const data = inSteps() && seen ? seen : list();
+  if (!data.c) return null;
+  const must = data.steps.filter(s => !s.optional), next = must.find(s => !s.done);
+  return { done: must.filter(s => s.done).length, total: must.length, next: next && { key: next.key, label: next.label }, finished: !next };
+}
 
 export function goTo(key, focus = true) {
   if (key !== cur) newVisit();

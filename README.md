@@ -1,4 +1,4 @@
-# WoD 20th Anniversary Character Sheet
+# WoD20 Sheet
 
 A free, zero-dependency, client-side interactive character sheet and Storyteller dice roller web application for **World of Darkness 20th Anniversary Edition** tabletop roleplaying games.
 

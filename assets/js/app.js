@@ -6,7 +6,7 @@ import { missingIdentity } from './identity.js';
 import { computeCreation, nextStepText, nextStep, KNOWLEDGE_WITH_SKILL_ID } from './creation.js';
 import { SPLAT_GUIDES, DOT_SCALE_GUIDE_HTML } from './guide.js';
 import { resolveRoll, resolveInitiative } from './dice.js';
-import { createDiceStage, toneFor, bindDiceMotionToggle } from './dice3d.js';
+import { createDiceStage, toneFor, bindDiceMotionToggle, diceAnimate } from './dice3d.js';
 import { initUx, noteSaved, noteBackedUp } from './ux.js';
 import { initHints, renderGlossaryHtml, showDotMeaning, hideTip, showNote, explainTrait, helpFor } from './hints.js';
 import { initPlay, playModeOn, revealInPlay, refreshPlay, openView, setPlayMode, isBlank as rowIsBlank } from './play.js';
@@ -31,7 +31,10 @@ import { readConcept } from './concept.js';
 import { picksOf } from './skills.js';
 import { skillPicker } from './skill-picker.js';
 import { mindRole } from './suggest.js';
-import { initSteps, drawSteps, inSteps, begin, setRole, afterWho, revealInSteps, goTo } from './steps.js';
+import { initSteps, drawSteps, inSteps, begin, setRole, afterWho, revealInSteps, goTo, progress, whole } from './steps.js';
+import { initSeal, drawSeal, drawResultSeal, setLook, sealSvg } from './seal.js';
+import { diceStyle, setDice, designChoice, designFor, fastDice, diceSound, forgetDice } from './dice-designs.js';
+import { canThrow, throwDice, stopThrow } from './dice-throw.js';
 import { IDENTITY, follow } from './identity.js';
 import { initTidy, refreshTidy, showTab, currentTab } from './tidy.js';
 import { initSession, openSession, openMine } from './session.js';
@@ -56,7 +59,6 @@ const THEME_STORAGE_KEY = 'wod_sheet_theme_v1';
 const COMPACT_STORAGE_KEY = 'wod_sheet_compact_v1';
 const INIT_WOUND_STORAGE_KEY = 'wod_sheet_init_wound_v1';
 const ROLL_HISTORY_STORAGE_KEY = 'wod_sheet_roll_history_v1';
-const DICE3D_STORAGE_KEY = 'wod_sheet_dice3d_v1';
 const START_CARD_HIDDEN_KEY = 'wod_sheet_start_card_hidden_v1';
 const TALLY_OPEN_STORAGE_KEY = 'wod_sheet_creation_points_open_v1';
 const TALLY_FREEBIE_OPEN_KEY = 'wod_sheet_creation_freebies_open_v1';
@@ -314,6 +316,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
   document.getElementById('sheetForm').addEventListener('focusin', (e) => suggestSpecialty(e.target));
   initSteps({
+    drawn: () => drawSeal(),
     splat: () => currentSplat,
     slot: () => activeSlotId,
     capture: captureCurrentState,
@@ -357,6 +360,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     relayout: () => { window.dispatchEvent(new Event('scroll')); autoResizeTextareas(document.getElementById('splat-' + currentSplat) || undefined); },
     done: seeSheet,
     download: () => document.getElementById('saveJsonBtn').click()
+  });
+  initSeal({
+    splat: () => currentSplat,
+    fresh: () => document.body.matches('.is-fresh, .is-choosing'),
+    playing: playModeOn,
+    hasData: () => hasActiveSheetData(),
+    health: () => [...(activeSheet()?.querySelectorAll('.health-box') || [])].filter(b => !b.closest('tr')?.hidden && !/_chim_/.test(b.dataset.id)).map(b => b.dataset.state || 'empty'),
+    wound: () => getActiveWoundPenalty(currentSplat),
+    corpus: () => (currentSplat === 'wraith' ? poolList().find(p => /corpus/i.test(p.label)) : null),
+    progress: () => (isFinished() ? { finished: true } : progress()),
+    goNext: (key) => { startGuiding(activeSlotId); if (!inSteps()) whole(false); goTo(key); },
+    characters: openRosterModal,
+    create: () => document.getElementById('showStartTipsBtn').click(),
+    dice: () => { const b = document.getElementById('toggleDiceBtn'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); },
+    look: (on) => { setLook(on); drawSeal(); drawResultSeal(document.getElementById('diceOutcomeText').textContent); showToast(on ? 'Game theme is on' : 'Game theme is off'); },
+    closeOthers: () => { document.getElementById('moreOptionsMenu').classList.remove('show'); document.getElementById('moreOptionsBtn').setAttribute('aria-expanded', 'false'); }
   });
   bindClickAway();
   steadyWindows();
@@ -2189,24 +2208,20 @@ function cleanupCompactPrintRows() {
 
 function applyTheme(theme, persist = false) {
   currentTheme = theme === 'parchment' ? 'parchment' : 'dark';
-  if (currentTheme === 'parchment') {
-    document.body.dataset.theme = 'parchment';
-  } else {
-    delete document.body.dataset.theme;
-  }
-  const btn = document.getElementById('themeToggleBtn');
-  if (btn) {
-    const ttl = document.getElementById('themeToggleLabel'); if(ttl) ttl.textContent = currentTheme === 'parchment' ? 'Dark Theme' : 'Parchment Theme';
-  }
-  const metaTheme = document.querySelector('meta[name="theme-color"]');
-  if (metaTheme) {
-    metaTheme.setAttribute('content', currentTheme === 'parchment' ? '#ece3d0' : '#8b0000');
-  }
   if (persist) {
     try {
       localStorage.setItem(THEME_STORAGE_KEY, currentTheme);
     } catch (e) {}
   }
+  paintTheme();
+}
+
+function paintTheme() {
+  const theme = currentTheme;
+  if (theme === 'parchment') document.body.dataset.theme = 'parchment'; else delete document.body.dataset.theme;
+  const label = document.getElementById('themeToggleLabel');
+  if (label) label.textContent = theme === 'parchment' ? 'Dark Theme' : 'Parchment Theme';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'parchment' ? '#ece3d0' : '#8b0000');
 }
 
 function restoreSavedTheme() {
@@ -2969,6 +2984,9 @@ function hardResetWebsite() {
     [DAMAGED_STORE_KEY, 'wod_storyteller_v1', 'wod_sheet_history_v1', 'wod_sheet_guided_v1'].forEach(k => localStorage.removeItem(k));
   } catch (e) {}
 
+  setLook(true, false);
+  forgetDice(); drawDiceChoices();
+  try { localStorage.removeItem('wod_sheet_look_v1'); } catch (e) {}
   applyTheme('dark', false);
   applyCompactMode(false, false);
   lastSharedSnapshot = '';
@@ -3210,7 +3228,7 @@ function bindSaveControls() {
     applyHealth: changeHealth,
     closeDice: () => toggleDicePanel(false),
     spend,
-    healthDrawn: drawVitals,
+    healthDrawn: () => { drawVitals(); drawSeal(); },
     setUp: setUpRoll,
     traits: sheetTraits,
     setDot: (id, val) => { const c = activeSheet().querySelector(`.dots-container[data-id="${CSS.escape(id)}"]`); if (c) writeDotValue(c, 'dot', false, null, val); },
@@ -3653,7 +3671,7 @@ function updateDocumentTitle() {
   if (nameInput && nameInput.value.trim().length > 0) {
     document.title = nameInput.value.trim();
   } else {
-    document.title = "WoD 20th Character Sheet";
+    document.title = "WoD20 Sheet";
   }
 }
 
@@ -4565,6 +4583,7 @@ function executeWodRoll() {
   resultBox.style.display = 'block';
   outcomeEl.textContent = outcomeLabel;
   outcomeEl.className = 'dice-outcome ' + outcomeClass;
+  drawResultSeal(outcomeLabel);
 
   trayEl.innerHTML = dice.length
     ? dice.map(d => {
@@ -4644,6 +4663,7 @@ function executeInitiativeRoll() {
     const outcomeLabel = 'Incapacitated (Cannot Act)';
     outcomeEl.textContent = outcomeLabel;
     outcomeEl.className = 'dice-outcome outcome-botch';
+    drawResultSeal('');
     trayEl.innerHTML = '<span class="dice-empty">Incapacitated — cannot roll Initiative</span>';
     play3dRoll([]);
     const summary = `${prefix}Initiative: ${outcomeLabel}`;
@@ -4661,6 +4681,7 @@ function executeInitiativeRoll() {
   const outcomeClass = die === 10 ? 'outcome-phenomenal' : (die === 1 ? 'outcome-fail' : 'outcome-success');
   outcomeEl.textContent = outcomeLabel;
   outcomeEl.className = 'dice-outcome ' + outcomeClass;
+  drawResultSeal(outcomeLabel);
 
   const dieCls = die === 10 ? 'die-ten' : (die === 1 ? 'die-one' : 'die-success');
   trayEl.innerHTML = `<span class="die-badge ${dieCls}">${die}</span><span style="color:var(--ink-muted); align-self:center; margin-left:4px;">(${breakdown})</span>`;
@@ -4714,11 +4735,6 @@ function loadRollHistory() {
 let dice3dStage = null;
 let dice3dToken = 0;
 
-function dice3dEnabled() {
-  const t = document.getElementById('dice3dToggle');
-  return Boolean(t && t.checked);
-}
-
 // Animates the already-decided dice; the outcome text and badges appear when they land.
 // Used by the roll menu, search and quick buttons: select one trait and roll it at once.
 const PRINT_PREFS_KEY = 'wod_sheet_print_prefs_v1';
@@ -4758,6 +4774,7 @@ function updateStartCard() {
     const on = b.dataset.line === currentSplat;
     if (b.getAttribute('aria-pressed') !== String(on)) { b.setAttribute('aria-pressed', String(on)); drawStartSamples(); }
   });
+  drawSeal();
 }
 
 /** The ready-made characters of the chosen game line, as buttons. */
@@ -5051,44 +5068,127 @@ function rollFromSheetElement(el, { specialty = false, willpower = false } = {})
   document.getElementById('diceWillpowerToggle').checked = Boolean(willpower);
 }
 
+let throwTooSlow = false; // this device could not keep up, so the box takes over for this visit
+
+/** Where dice may fly: the page below the bar, beside the roller when it stands at the side. */
+function throwArea() {
+  const top = document.querySelector('.app-bar').getBoundingClientRect().bottom;
+  const panel = document.getElementById('dicePanel'), r = panel.getBoundingClientRect();
+  const beside = panel.classList.contains('open') && r.width > 0 && r.left > 520;
+  const words = innerHeight * 0.09 + 78; // the total stands below, so no die may end under it
+  return { left: 0, top, width: beside ? r.left : innerWidth, height: Math.max(260, innerHeight - top - words) };
+}
+
 function play3dRoll(values) {
   const canvas = document.getElementById('dice3dCanvas');
   const box = document.getElementById('diceResultBox');
   if (!canvas || !box) return;
-  const token = ++dice3dToken;
-  const small = document.getElementById('dicePanel').classList.contains('mini') && matchMedia('(max-width: 1199px)').matches;
-  if (!dice3dEnabled() || !values.length || small) {
+  const token = ++dice3dToken, style = diceStyle(), said = document.getElementById('throwResult');
+  stopThrow();
+  said.hidden = true;
+  box.classList.remove('is-rolling');
+  if (style === 'throw' && values.length && values.length <= 30 && diceAnimate() && !throwTooSlow && !document.querySelector('dialog[open]') && canThrow()) {
     canvas.hidden = true;
-    box.classList.remove('is-rolling');
+    box.classList.add('is-rolling');
+    const area = throwArea(), outcome = document.getElementById('diceOutcomeText'), words = outcome.textContent, tone = outcome.className.replace('dice-outcome', '').trim();
+    throwDice(values, {
+      design: designFor(currentSplat), fast: fastDice(), sound: diceSound(), area,
+      onLand: () => {
+        if (token !== dice3dToken) return;
+        box.classList.remove('is-rolling');
+        const n = /\d+/.exec(words), seal = document.createElement('span'), text = document.createElement('b');
+        seal.className = 'throw-seal';
+        if (n) seal.innerHTML = sealSvg(currentSplat, { number: Number(n[0]), id: 'throw' });
+        text.textContent = words; text.className = tone;
+        said.replaceChildren(...(n ? [seal] : []), text);
+        said.style.left = `${area.left + area.width / 2}px`;
+        said.hidden = false;
+      },
+      onGone: () => { if (token === dice3dToken) said.hidden = true; },
+      onSlow: () => { throwTooSlow = true; showToast('This device is slow with thrown dice, so they are in the box for now.'); }
+    });
+    return;
+  }
+  const small = document.getElementById('dicePanel').classList.contains('mini') && matchMedia('(max-width: 1199px)').matches;
+  if (style === 'off' || !values.length || small) {
+    canvas.hidden = true;
     return;
   }
   canvas.hidden = false;
-  if (!dice3dStage) dice3dStage = createDiceStage(canvas);
+  if (!dice3dStage) dice3dStage = createDiceStage(canvas, { design: () => designFor(currentSplat) });
   box.classList.add('is-rolling');
   dice3dStage.roll(values).then(() => {
     if (token === dice3dToken) box.classList.remove('is-rolling');
   });
 }
 
+/** The choices under "Dice and options": how dice roll, and which of the seven designs. */
+function drawDiceChoices() {
+  const style = diceStyle(), mine = designChoice();
+  document.getElementById('diceStyleSelect').value = style;
+  document.getElementById('diceFastToggle').checked = fastDice();
+  document.getElementById('diceSoundToggle').checked = diceSound();
+  document.querySelectorAll('[data-throw-only]').forEach(x => { x.hidden = style !== 'throw'; });
+  const host = document.getElementById('diceDesigns');
+  const btn = document.getElementById('diceDesignBtn'), now = host.querySelector(`[data-dice="${mine}"] span`).textContent;
+  btn.hidden = style === 'off';
+  if (btn.hidden) openDesigns(false);
+  btn.querySelector('.die-pic').dataset.pic = designFor(currentSplat);
+  btn.querySelector('span').textContent = mine === 'match' ? 'Match' : now;
+  btn.setAttribute('aria-label', `Dice design: ${now}. Press to change it.`);
+  host.querySelectorAll('[data-dice]').forEach(b => { const on = b.dataset.dice === mine; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
+  host.querySelector('[data-dice="match"] .die-pic').dataset.pic = currentSplat;
+}
+
+/** The designs stay folded behind their button until somebody wants another. */
+function openDesigns(on) {
+  document.getElementById('diceDesigns').hidden = !on;
+  document.getElementById('diceDesignBtn').setAttribute('aria-expanded', String(on));
+}
+
+/** Shows what a choice looks like, without rolling anything for the character. */
+function tryDice() {
+  const n = [3, 7, 10].map(() => 1 + Math.floor(Math.random() * 10));
+  if (diceStyle() !== 'throw' || !diceAnimate() || throwTooSlow || !canThrow()) return;
+  document.getElementById('throwResult').hidden = true;
+  throwDice(n.map(value => ({ value, tone: 'neutral' })), { design: designFor(currentSplat), fast: fastDice(), sound: diceSound(), area: throwArea() });
+}
+
 function bindDice3d() {
-  const toggle = document.getElementById('dice3dToggle');
-  if (toggle) {
-    try {
-      const saved = localStorage.getItem(DICE3D_STORAGE_KEY);
-      if (saved !== null) toggle.checked = saved === '1';
-    } catch (e) { /* storage unavailable: keep default (on) */ }
-    toggle.addEventListener('change', () => {
-      try { localStorage.setItem(DICE3D_STORAGE_KEY, toggle.checked ? '1' : '0'); } catch (e) { /* ignore */ }
-      if (!toggle.checked) play3dRoll([]);
-    });
-  }
+  document.getElementById('diceStyleSelect').addEventListener('change', (e) => { throwTooSlow = false; setDice({ style: e.target.value }); drawDiceChoices(); if (e.target.value === 'throw' && !canThrow()) showToast('This browser cannot draw thrown dice, so they stay in the box.'); else tryDice(); });
+  document.getElementById('diceFastToggle').addEventListener('change', (e) => { setDice({ fast: e.target.checked }); tryDice(); });
+  document.getElementById('diceSoundToggle').addEventListener('change', (e) => { setDice({ sound: e.target.checked }); tryDice(); });
+  const designs = document.getElementById('diceDesigns');
+  const btn = document.getElementById('diceDesignBtn'), shut = () => { openDesigns(false); btn.focus({ preventScroll: true }); };
+  btn.addEventListener('click', () => { const on = designs.hidden; openDesigns(on); if (on) designs.querySelector('[aria-checked="true"]').focus({ preventScroll: true }); });
+  designs.addEventListener('click', (e) => { const b = e.target.closest('[data-dice]'); if (b) { setDice({ design: b.dataset.dice }); drawDiceChoices(); shut(); tryDice(); } });
+  document.addEventListener('pointerdown', (e) => { if (!designs.hidden && !e.target.closest('.dice-look')) openDesigns(false); });
+  designs.addEventListener('keydown', (e) => {
+    const all = [...designs.querySelectorAll('[data-dice]')], step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); shut(); }
+    if (step) { e.preventDefault(); all[(all.indexOf(document.activeElement) + step + all.length) % all.length].focus(); }
+  });
+  document.getElementById('diceLookBtn').addEventListener('click', () => {
+    document.getElementById('settingsDialog').close();
+    const open = document.getElementById('toggleDiceBtn');
+    if (open.getAttribute('aria-expanded') !== 'true') open.click();
+    if (document.getElementById('dicePanel').classList.contains('mini')) document.getElementById('diceMoreBtn').click();
+    const more = document.getElementById('diceLookBox');
+    more.open = true;
+    more.scrollIntoView({ block: 'nearest' });
+    document.getElementById('diceStyleSelect').focus({ preventScroll: true });
+  });
+  document.addEventListener('wod:splatchange', drawDiceChoices);
+  document.getElementById('diceLookBox').addEventListener('toggle', drawDiceChoices);
+  drawDiceChoices();
   bindDiceMotionToggle(document.getElementById('dice3dMotionToggle'));
   const link = document.getElementById('dice3dPageLink');
   if (link) {
     link.addEventListener('click', () => {
       const params = new URLSearchParams({
         pool: String(Math.max(1, poolNow())),
-        diff: String(difficultyNow() || 6)
+        diff: String(difficultyNow() || 6),
+        dice: designFor(currentSplat)
       });
       if (document.getElementById('diceSpecialtyToggle').checked) params.set('spec', '1');
       if (document.getElementById('diceWillpowerToggle').checked) params.set('wp', '1');

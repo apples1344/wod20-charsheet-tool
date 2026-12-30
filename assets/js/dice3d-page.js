@@ -1,12 +1,14 @@
 // Standalone 3D roller page (dice3d.html). Same dice rules as the sheet (dice.js).
 import { resolveRoll } from './dice.js';
+import { DESIGNS, designFor } from './dice-designs.js';
 import { createDiceStage, toneFor, bindDiceMotionToggle, TONE_MARKS } from './dice3d.js';
 
 const HISTORY_KEY = 'wod_sheet_3d_history_v1';
 const $ = (id) => document.getElementById(id);
 const poolEl = $('d3Pool');
 const diffEl = $('d3Diff');
-const stage = createDiceStage($('d3Canvas'), { emptyText: 'Roll to throw the dice' });
+const from = new URLSearchParams(location.search).get('dice');
+const stage = createDiceStage($('d3Canvas'), { emptyText: 'Roll to throw the dice', design: () => (Object.hasOwn(DESIGNS, from || '') ? from : designFor('')) });
 let history = [];
 let rolling = false;
 

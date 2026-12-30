@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wod20-sheet-7ebc7f6089';
+const CACHE_NAME = 'wod20-sheet-905796ce8f';
 const CORE_ASSETS = [
   './',
   './index.html'
@@ -23,6 +23,10 @@ const OPTIONAL_ASSETS = [
   './assets/js/lists.js',
   './assets/js/find-roll.js',
   './assets/js/steps.js',
+  './assets/js/seal.js',
+  './assets/js/dice-designs.js',
+  './assets/js/dice-physics.js',
+  './assets/js/dice-throw.js',
   './assets/js/starting.js',
   './assets/js/course.js',
   './assets/js/words.js',
@@ -31,6 +35,7 @@ const OPTIONAL_ASSETS = [
   './manifest.json',
   './assets/css/style.css',
   './assets/css/refresh.css',
+  './assets/css/materials.css',
   './assets/css/print.css',
   './assets/css/dice3d.css',
   './assets/css/storyteller.css',
@@ -60,6 +65,14 @@ const OPTIONAL_ASSETS = [
   './assets/js/share-codec.js',
   './assets/js/sampleCharacters.js',
   './assets/img/dark_pack_logo.png',
+  './assets/img/back-changeling.webp',
+  './assets/img/back-mage.webp',
+  './assets/img/back-mortal.webp',
+  './assets/img/skyline.webp',
+  './assets/img/dice-designs.webp',
+  './assets/img/back-vampire.webp',
+  './assets/img/back-werewolf.webp',
+  './assets/img/back-wraith.webp',
   './assets/img/icon-192.png',
   './assets/img/icon-512.png',
   './assets/img/icon-maskable-512.png'
