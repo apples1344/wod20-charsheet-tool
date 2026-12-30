@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.35.1
+
+- Fixed: "One step at a time" opened a small window on the full sheet instead of the steps, for anybody who had once pressed "Whole sheet" or opened certain search results. That choice now belongs to the one character it was made for. A new character always starts in the steps, and so does Quick Start.
+- On the full sheet the way back is a real button: "Back to the steps".
+
 ## 1.35.0
 
 - **Choosing a clan puts its three Disciplines on the sheet**, one dot each. Move them if you like: V20 lets you stack them. Another clan swaps them, unless you changed something. Caitiff still choose their own.

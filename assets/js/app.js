@@ -27,7 +27,7 @@ import { initExtras, refreshExtras, raiseOffer, openDamage, canTakeDamage, pickA
 import { startingLimit } from './starting.js';
 import { fillStep, takeBack } from './fill.js';
 import { place } from './place.js';
-import { initSteps, drawSteps, inSteps, afterWho, revealInSteps, goTo } from './steps.js';
+import { initSteps, drawSteps, inSteps, begin, afterWho, revealInSteps, goTo } from './steps.js';
 import { IDENTITY, follow } from './identity.js';
 import { initTidy, refreshTidy, showTab, currentTab } from './tidy.js';
 import { initSession, openSession, openMine } from './session.js';
@@ -4844,6 +4844,7 @@ function bindStartCard() {
       hideCard();
       saveNow();
       startGuiding(activeSlotId);
+      begin();
       drawNextStep();
       refreshExtras();
       window.scrollTo({ top: 0 });
@@ -4990,6 +4991,7 @@ function applyQuickStart(roleKey, style) {
   startChosen = true;
   startCardForced = false;
   startGuiding(activeSlotId);
+  begin();
   updateStartCard();
   drawNextStep();
   refreshExtras();

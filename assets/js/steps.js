@@ -20,9 +20,14 @@ import { weakSpot } from './suggest.js';
 import { callIt } from './names.js';
 import { humanType } from './human.js';
 
-const WHOLE_KEY = 'wod_sheet_whole_v1'; // '1': the player prefers the whole sheet while creating
-const get = () => { try { return localStorage.getItem(WHOLE_KEY) === '1'; } catch (e) { return false; } };
-const set = (on) => { try { localStorage.setItem(WHOLE_KEY, on ? '1' : '0'); } catch (e) { /* this visit only */ } };
+const WHOLE_KEY = 'wod_sheet_whole_v2'; // [characters whose player wants the whole sheet while creating]; never a rule for the next one
+let wholeOnes = [];
+try { const l = JSON.parse(localStorage.getItem(WHOLE_KEY) || '[]'); if (Array.isArray(l)) wholeOnes = l; } catch (e) { /* this visit only */ }
+const get = () => wholeOnes.includes(api.slot());
+const set = (on) => {
+  wholeOnes = [...wholeOnes.filter(x => x !== api.slot()), ...(on ? [api.slot()] : [])].slice(-50);
+  try { localStorage.setItem(WHOLE_KEY, JSON.stringify(wholeOnes)); localStorage.removeItem('wod_sheet_whole_v1'); } catch (e) { /* this visit only */ }
+};
 const byId = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
 const button = (textContent, onclick, cls = '', act = '') => { const b = el('button', { type: 'button', className: `btn ${cls}`.trim(), textContent, onclick }); if (act) b.dataset.act = act; return b; };
@@ -473,6 +478,8 @@ export function revealInSteps(target) {
 }
 /** The list of steps, folded to one line on phones. */
 function openList(on) { document.body.classList.toggle('steps-open', on); byId('stepWhere').setAttribute('aria-expanded', String(on)); }
+/** A character begun with "One step at a time" or Quick Start always gets the steps. */
+export const begin = () => set(false);
 export function whole(on) { set(on); shownFor = ''; drawSteps(); api.changed(); }
 
 export function initSteps(options) {
