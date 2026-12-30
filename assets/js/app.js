@@ -5044,7 +5044,7 @@ function bindPrintDialog() {
   try {
     const prefs = JSON.parse(localStorage.getItem(PRINT_PREFS_KEY) || '{}');
     if (prefs.layout === 'compact') dlg.querySelector('input[value="compact"]').checked = true;
-    if (['light', 'dark'].includes(prefs.style)) dlg.querySelector(`input[name="printStyle"][value="${prefs.style}"]`).checked = true;
+    if (['game', 'dark'].includes(prefs.style)) dlg.querySelector('input[name="printStyle"][value="game"]').checked = true; // it was called dark for a day
     if (prefs.bio === false) document.getElementById('printIncludeBio').checked = false;
     if (prefs.portrait === false) document.getElementById('printIncludePortrait').checked = false;
   } catch (e) { /* defaults */ }
@@ -5062,14 +5062,14 @@ function bindPrintDialog() {
     if (active) autoResizeTextareas(active);
     document.body.classList.toggle('print-compact', layout === 'compact');
     document.body.classList.toggle('print-no-portrait', !portrait);
-    if (style !== 'plain') document.body.classList.add('print-game', `print-${style}`);
+    document.body.classList.toggle('print-game', style === 'game');
     const omitted = [];
     if (!bio && active) {
       const bioHeader = Array.from(active.querySelectorAll('.wod-header')).find(h => /description/i.test(h.textContent));
       for (let el = bioHeader; el; el = el.nextElementSibling) { el.classList.add('print-omit'); omitted.push(el); }
     }
     const cleanup = () => {
-      document.body.classList.remove('print-compact', 'print-no-portrait', 'print-game', 'print-light', 'print-dark');
+      document.body.classList.remove('print-compact', 'print-no-portrait', 'print-game');
       omitted.forEach(el => el.classList.remove('print-omit'));
       window.removeEventListener('afterprint', cleanup);
     };

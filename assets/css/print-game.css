@@ -1,19 +1,13 @@
-/* A printed sheet in the style of its game, dark or on light paper. Chosen in the print window; without it
+/* A printed sheet in the style of its game. Chosen in the print window; without it
    print.css alone decides, in black and white. Every page gets the background and a closed frame: what is
    fixed is repeated on each page. */
 @media print {
-  body.print-dark[data-splat="mortal"] { --p-page: #0b0c0f; --p-card: #131417; --p-ink: #f1eee9; --p-soft: #b9b4ab; --p-line: #47443f; --p-frame: #6b645a; --p-trim: #ffb347; --p-sub: #ffc477; --p-back: url("../img/back-mortal.webp"); }
-  body.print-light[data-splat="mortal"] { --p-page: #dfd6c3; --p-card: #fbf7ec; --p-ink: #241d15; --p-soft: #5c503e; --p-line: #cdbf9f; --p-frame: #a08a5c; --p-trim: #a8540f; --p-sub: #6e3608; --p-back: none; }
-  body.print-dark[data-splat="vampire"] { --p-page: #160a0d; --p-card: #14090c; --p-ink: #f3ecea; --p-soft: #c9b1b1; --p-line: #4f262c; --p-frame: #6b1f29; --p-trim: #a03540; --p-sub: #f0b4b0; --p-back: url("../img/back-vampire.webp"); }
-  body.print-light[data-splat="vampire"] { --p-page: #dfd6c3; --p-card: #fbf5ec; --p-ink: #241617; --p-soft: #5f4844; --p-line: #d6bfb8; --p-frame: #a77a7d; --p-trim: #7a1212; --p-sub: #6a1414; --p-back: none; }
-  body.print-dark[data-splat="werewolf"] { --p-page: #15100a; --p-card: #171109; --p-ink: #f1e8d8; --p-soft: #cbb894; --p-line: #54401f; --p-frame: #8a6535; --p-trim: #a87c42; --p-sub: #e9c78f; --p-back: url("../img/back-werewolf.webp"); }
-  body.print-light[data-splat="werewolf"] { --p-page: #dfd6c3; --p-card: #faf4e4; --p-ink: #241a0e; --p-soft: #5d4a30; --p-line: #d3bf96; --p-frame: #8a6535; --p-trim: #6e4518; --p-sub: #5a3711; --p-back: none; }
-  body.print-dark[data-splat="mage"] { --p-page: #110c16; --p-card: #150f1c; --p-ink: #f1ebe0; --p-soft: #c2b4cb; --p-line: #4d3a5c; --p-frame: #8c6a32; --p-trim: #c79a4b; --p-sub: #e8c983; --p-back: url("../img/back-mage.webp"); }
-  body.print-light[data-splat="mage"] { --p-page: #dfd6c3; --p-card: #fbf6ea; --p-ink: #221a28; --p-soft: #584a60; --p-line: #d6c6a6; --p-frame: #8c6a32; --p-trim: #8c6a32; --p-sub: #4c2270; --p-back: none; }
-  body.print-dark[data-splat="changeling"] { --p-page: #0b1312; --p-card: #0d1615; --p-ink: #eff5f2; --p-soft: #b4ccc5; --p-line: #2f514c; --p-frame: #5f7f79; --p-trim: #1f8f80; --p-sub: #f0c469; --p-back: url("../img/back-changeling.webp"); }
-  body.print-light[data-splat="changeling"] { --p-page: #dfd6c3; --p-card: #f8f6ea; --p-ink: #14211e; --p-soft: #44574f; --p-line: #b9cbbf; --p-frame: #5f7f79; --p-trim: #135c52; --p-sub: #0f4a42; --p-back: none; }
-  body.print-dark[data-splat="wraith"] { --p-page: #0f1316; --p-card: #171d21; --p-ink: #e9eef0; --p-soft: #b0bfc7; --p-line: #46565f; --p-frame: #aeb6b8; --p-trim: #9db0b9; --p-sub: #c6dbe5; --p-back: url("../img/back-wraith.webp"); }
-  body.print-light[data-splat="wraith"] { --p-page: #d9dad6; --p-card: #f8f8f4; --p-ink: #182026; --p-soft: #4b5960; --p-line: #c3cbcc; --p-frame: #8c979b; --p-trim: #2b4454; --p-sub: #2b4454; --p-back: none; }
+  body.print-game[data-splat="mortal"] { --p-page: #0b0c0f; --p-card: #131417; --p-ink: #f1eee9; --p-soft: #b9b4ab; --p-line: #47443f; --p-frame: #6b645a; --p-trim: #ffb347; --p-sub: #ffc477; --p-back: url("../img/back-mortal.webp"); }
+  body.print-game[data-splat="vampire"] { --p-page: #160a0d; --p-card: #14090c; --p-ink: #f3ecea; --p-soft: #c9b1b1; --p-line: #4f262c; --p-frame: #6b1f29; --p-trim: #a03540; --p-sub: #f0b4b0; --p-back: url("../img/back-vampire.webp"); }
+  body.print-game[data-splat="werewolf"] { --p-page: #15100a; --p-card: #171109; --p-ink: #f1e8d8; --p-soft: #cbb894; --p-line: #54401f; --p-frame: #8a6535; --p-trim: #a87c42; --p-sub: #e9c78f; --p-back: url("../img/back-werewolf.webp"); }
+  body.print-game[data-splat="mage"] { --p-page: #110c16; --p-card: #150f1c; --p-ink: #f1ebe0; --p-soft: #c2b4cb; --p-line: #4d3a5c; --p-frame: #8c6a32; --p-trim: #c79a4b; --p-sub: #e8c983; --p-back: url("../img/back-mage.webp"); }
+  body.print-game[data-splat="changeling"] { --p-page: #0b1312; --p-card: #0d1615; --p-ink: #eff5f2; --p-soft: #b4ccc5; --p-line: #2f514c; --p-frame: #5f7f79; --p-trim: #1f8f80; --p-sub: #f0c469; --p-back: url("../img/back-changeling.webp"); }
+  body.print-game[data-splat="wraith"] { --p-page: #0f1316; --p-card: #171d21; --p-ink: #e9eef0; --p-soft: #b0bfc7; --p-line: #46565f; --p-frame: #aeb6b8; --p-trim: #9db0b9; --p-sub: #c6dbe5; --p-back: url("../img/back-wraith.webp"); }
 
   html:has(body.print-game) { background: none !important; }
   html body.print-game { background: var(--p-page) !important; color: var(--p-ink) !important; }
@@ -25,13 +19,12 @@
   body.print-game[data-splat="mage"]::after { box-shadow: inset 0 0 0 1mm var(--p-card), inset 0 0 0 1.25mm var(--p-frame); }
   body.print-game[data-splat="changeling"]::after { border-width: 1.2mm; border-color: #0c1514; outline: 0.35mm solid var(--p-frame); border-radius: 1mm; }
   body.print-game[data-splat="wraith"]::after { border-width: 1.2mm 1.2mm 3mm; }
-  body.print-light[data-splat="changeling"]::after { border-color: #33443f; }
   html body.print-game .sheet-wrapper { background: none !important; padding: 11mm 14mm 9mm !important; }
 
   /* ink, lines and headings in the colours of the game */
   html body.print-game .sheet-wrapper :is(div, span, p, td, th, h2, h3, h4, a, label, strong, small, b, input, textarea) { color: var(--p-ink) !important; border-color: var(--p-line) !important; }
   html body.print-game .sheet-wrapper :is(.wod-header h2, .section-title) { color: var(--p-ink) !important; }
-  html body.print-game .sheet-wrapper :is(.sub-col-title, .section-title-sm, .pool-title, .mage-wheel-title) { color: var(--p-sub) !important; }
+  html body.print-game .sheet-wrapper :is(.sub-col-title, .section-title-sm, .pool-title, .pool-title > span, .section-title-sm > span, .mage-wheel-title) { color: var(--p-sub) !important; }
   html body.print-game .sheet-wrapper :is(.pm-spec, .sheet-table th) { color: var(--p-soft) !important; }
   html body.print-game .sheet-wrapper .wod-divider { background: linear-gradient(90deg, transparent, var(--p-trim) 20%, var(--p-trim) 80%, transparent) !important; }
   html body.print-game .sheet-wrapper .wod-divider::after { background: var(--p-card) !important; color: var(--p-trim) !important; }
@@ -49,31 +42,19 @@
   html body.print-game .sheet-wrapper .mage-wheel-box.filled-collision { background: var(--p-frame) !important; }
   html body.print-game .sheet-wrapper .dot.filled { box-shadow: none !important; }
   html body.print-game[data-splat="mortal"] .sheet-wrapper .dot { border-radius: 2px !important; }
-  html body.print-dark[data-splat="mortal"] .sheet-wrapper .dot { border-color: #8f8a83 !important; }
-  html body.print-dark[data-splat="mortal"] .sheet-wrapper .dot.filled { background: linear-gradient(#fff0c9,#ffb347) !important; }
-  html body.print-light[data-splat="mortal"] .sheet-wrapper .dot { border-color: #6b5b43 !important; }
-  html body.print-light[data-splat="mortal"] .sheet-wrapper .dot.filled { background: linear-gradient(#e08a35,#a8540f) !important; }
-  html body.print-dark[data-splat="vampire"] .sheet-wrapper .dot { border-color: #a4787c !important; }
-  html body.print-dark[data-splat="vampire"] .sheet-wrapper .dot.filled { background: radial-gradient(circle at 35% 30%,#ffa49c 0 10%,#d02a35 36%,#7d0d16 100%) !important; }
-  html body.print-light[data-splat="vampire"] .sheet-wrapper .dot { border-color: #8d6468 !important; }
-  html body.print-light[data-splat="vampire"] .sheet-wrapper .dot.filled { background: radial-gradient(circle at 35% 30%,#ffa49c 0 10%,#c0202b 36%,#7d0d16 100%) !important; }
-  html body.print-dark[data-splat="werewolf"] .sheet-wrapper .dot { border-color: #b3966a !important; }
-  html body.print-dark[data-splat="werewolf"] .sheet-wrapper .dot.filled { background: radial-gradient(circle at 38% 30%,#fffaf0,#dcc79c 55%,#96794c) !important; }
-  html body.print-light[data-splat="werewolf"] .sheet-wrapper .dot { border-color: #6b5b43 !important; }
-  html body.print-light[data-splat="werewolf"] .sheet-wrapper .dot.filled { background: radial-gradient(circle at 38% 30%,#a5794a,#5a3a19 60%,#3a2510) !important; }
-  html body.print-dark[data-splat="mage"] .sheet-wrapper .dot { border-color: #b8944f !important; }
-  html body.print-dark[data-splat="mage"] .sheet-wrapper .dot.filled { background: radial-gradient(circle at 35% 30%,#fff3cf,#d6a94f 50%,#80591d) !important; }
-  html body.print-light[data-splat="mage"] .sheet-wrapper .dot { border-color: #7d6a45 !important; }
-  html body.print-light[data-splat="mage"] .sheet-wrapper .dot.filled { background: radial-gradient(circle at 35% 30%,#e6bd66,#9a6d22 55%,#5b3e12) !important; }
+  html body.print-game[data-splat="mortal"] .sheet-wrapper .dot { border-color: #8f8a83 !important; }
+  html body.print-game[data-splat="mortal"] .sheet-wrapper .dot.filled { background: linear-gradient(#fff0c9,#ffb347) !important; }
+  html body.print-game[data-splat="vampire"] .sheet-wrapper .dot { border-color: #a4787c !important; }
+  html body.print-game[data-splat="vampire"] .sheet-wrapper .dot.filled { background: radial-gradient(circle at 35% 30%,#ffa49c 0 10%,#d02a35 36%,#7d0d16 100%) !important; }
+  html body.print-game[data-splat="werewolf"] .sheet-wrapper .dot { border-color: #b3966a !important; }
+  html body.print-game[data-splat="werewolf"] .sheet-wrapper .dot.filled { background: radial-gradient(circle at 38% 30%,#fffaf0,#dcc79c 55%,#96794c) !important; }
+  html body.print-game[data-splat="mage"] .sheet-wrapper .dot { border-color: #b8944f !important; }
+  html body.print-game[data-splat="mage"] .sheet-wrapper .dot.filled { background: radial-gradient(circle at 35% 30%,#fff3cf,#d6a94f 50%,#80591d) !important; }
   html body.print-game[data-splat="changeling"] .sheet-wrapper .dot { rotate: 45deg; scale: 0.8; border-radius: 1.5px !important; }
-  html body.print-dark[data-splat="changeling"] .sheet-wrapper .dot { border-color: #8fbab1 !important; }
-  html body.print-dark[data-splat="changeling"] .sheet-wrapper .dot.filled { background: linear-gradient(135deg,#d5fff5 0 18%,#2fc4ae 19% 55%,#128070 56%) !important; }
-  html body.print-light[data-splat="changeling"] .sheet-wrapper .dot { border-color: #4c7069 !important; }
-  html body.print-light[data-splat="changeling"] .sheet-wrapper .dot.filled { background: linear-gradient(135deg,#7fd9ca 0 18%,#15796b 19% 55%,#0b4b42 56%) !important; }
-  html body.print-dark[data-splat="wraith"] .sheet-wrapper .dot { border-color: #8fa2ab !important; }
-  html body.print-dark[data-splat="wraith"] .sheet-wrapper .dot.filled { background: radial-gradient(circle at 40% 35%,#fff,#b7c6cd 60%,#7b8d96) !important; }
-  html body.print-light[data-splat="wraith"] .sheet-wrapper .dot { border-color: #6c7d86 !important; }
-  html body.print-light[data-splat="wraith"] .sheet-wrapper .dot.filled { background: radial-gradient(circle at 40% 35%,#8fa8b5,#37566b 60%,#1f3340) !important; }
+  html body.print-game[data-splat="changeling"] .sheet-wrapper .dot { border-color: #8fbab1 !important; }
+  html body.print-game[data-splat="changeling"] .sheet-wrapper .dot.filled { background: linear-gradient(135deg,#d5fff5 0 18%,#2fc4ae 19% 55%,#128070 56%) !important; }
+  html body.print-game[data-splat="wraith"] .sheet-wrapper .dot { border-color: #8fa2ab !important; }
+  html body.print-game[data-splat="wraith"] .sheet-wrapper .dot.filled { background: radial-gradient(circle at 40% 35%,#fff,#b7c6cd 60%,#7b8d96) !important; }
 
   /* the link back and the licence notice */
   html body.print-game .sheet-wrapper .pdf-share-btn { color: var(--p-ink) !important; border-color: var(--p-trim) !important; }

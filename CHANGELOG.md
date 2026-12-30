@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.41.2
+
+- Printing has two styles: black and white, or the full style of the game. The light one is gone.
+
+## 1.41.1
+
+- Fixed: in a game-style PDF, headings such as Arete, Willpower and Health were not in the colour of the others.
+
 ## 1.41.0
 
 - **Print or save a PDF in the style of your game.** The print window asks for the colours: black and white as before, the game's style on a light page, or the dark one like the site. Every page gets the background and its own frame. The site remembers your choice.
