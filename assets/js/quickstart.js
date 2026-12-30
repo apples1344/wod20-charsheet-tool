@@ -14,55 +14,80 @@ const norm = (s) => String(s).toLowerCase().replace(/[^a-z]/g, '');
  *  priority (0 Talents, 1 Skills, 2 Knowledges), Abilities in order of preference (names are
  *  matched on every game line; ones a line doesn't have are skipped), and Virtue order. */
 export const QUICK_ROLES = [
-  { key: 'bruiser', label: 'Bruiser', blurb: 'Hits hard and takes a hit.',
+  { key: 'bruiser', label: 'Bruiser', good: 'Fighting', blurb: 'Fists, muscle, and not backing down.',
     attr: ['physical', 'social', 'mental'], attrOrder: { physical: ['str', 'sta', 'dex'], social: ['cha', 'man', 'app'], mental: ['wit', 'per', 'int'] },
     abil: [0, 1, 2], picks: ['brawl', 'athletics', 'intimidation', 'alertness', 'primalurge', 'streetwise', 'melee', 'martialarts', 'drive', 'firearms', 'medicine', 'investigation', 'law'],
     virtues: ['courage', 'selfcontrol', 'conscience'] },
-  { key: 'face', label: 'Face', blurb: 'Talks, charms and lies for a living.',
+  { key: 'face', label: 'Face', good: 'Talking', blurb: 'Charm, lies and getting a yes.',
     attr: ['social', 'mental', 'physical'], attrOrder: { social: ['man', 'cha', 'app'], mental: ['wit', 'per', 'int'], physical: ['dex', 'sta', 'str'] },
     abil: [0, 1, 2], picks: ['subterfuge', 'empathy', 'persuasion', 'expression', 'leadership', 'kenning', 'etiquette', 'performance', 'drive', 'politics', 'finance', 'law', 'bureaucracy'],
     virtues: ['selfcontrol', 'conscience', 'courage'] },
-  { key: 'sneak', label: 'Sneak', blurb: 'Gets in and out unseen.',
+  { key: 'sneak', label: 'Sneak', good: 'Sneaking', blurb: 'In and out, and nobody saw.',
     attr: ['physical', 'mental', 'social'], attrOrder: { physical: ['dex', 'sta', 'str'], mental: ['wit', 'per', 'int'], social: ['man', 'app', 'cha'] },
     abil: [1, 0, 2], picks: ['stealth', 'larceny', 'alertness', 'athletics', 'subterfuge', 'streetwise', 'drive', 'firearms', 'technology', 'computer', 'investigation', 'law'],
     virtues: ['selfcontrol', 'courage', 'conscience'] },
-  { key: 'scholar', label: 'Scholar', blurb: 'Knows things; reads everything.',
+  { key: 'scholar', label: 'Scholar', good: 'Studying', blurb: 'Reads everything, remembers most of it.',
     attr: ['mental', 'social', 'physical'], attrOrder: { mental: ['int', 'wit', 'per'], social: ['cha', 'man', 'app'], physical: ['sta', 'dex', 'str'] },
     abil: [2, 0, 1], picks: ['academics', 'occult', 'investigation', 'science', 'enigmas', 'cosmology', 'esoterica', 'gremayre', 'rituals', 'bureaucracy', 'law', 'awareness', 'empathy', 'expression', 'research', 'meditation', 'etiquette', 'crafts'],
     virtues: ['conscience', 'selfcontrol', 'courage'] },
-  { key: 'investigator', label: 'Investigator', blurb: 'Notices, asks, follows the trail.',
+  { key: 'investigator', label: 'Investigator', good: 'Investigating', blurb: 'Notices, asks, follows the trail.',
     attr: ['mental', 'physical', 'social'], attrOrder: { mental: ['per', 'wit', 'int'], physical: ['dex', 'sta', 'str'], social: ['man', 'cha', 'app'] },
     abil: [2, 0, 1], picks: ['investigation', 'computer', 'law', 'medicine', 'alertness', 'streetwise', 'empathy', 'research', 'firearms', 'drive', 'stealth'],
     virtues: ['conscience', 'courage', 'selfcontrol'] },
-  { key: 'survivor', label: 'Survivor', blurb: 'Tough, wary, lives off the land.',
+  { key: 'survivor', label: 'Survivor', good: 'Surviving', blurb: 'Tough, wary, at home outdoors.',
     attr: ['physical', 'mental', 'social'], attrOrder: { physical: ['sta', 'dex', 'str'], mental: ['per', 'wit', 'int'], social: ['cha', 'man', 'app'] },
     abil: [1, 0, 2], picks: ['survival', 'animalken', 'stealth', 'melee', 'alertness', 'athletics', 'awareness', 'primalurge', 'brawl', 'medicine', 'occult', 'enigmas'],
     virtues: ['courage', 'selfcontrol', 'conscience'] },
-  { key: 'soldier', label: 'Soldier', blurb: 'Trained, armed and disciplined.',
+  { key: 'soldier', label: 'Soldier', good: 'Weapons', blurb: 'Guns, blades and training.',
     attr: ['physical', 'mental', 'social'], attrOrder: { physical: ['dex', 'sta', 'str'], mental: ['wit', 'per', 'int'], social: ['man', 'cha', 'app'] },
     abil: [1, 0, 2], picks: ['firearms', 'melee', 'martialarts', 'drive', 'stealth', 'leadership', 'athletics', 'alertness', 'brawl', 'intimidation', 'medicine', 'technology', 'computer'],
     virtues: ['courage', 'selfcontrol', 'conscience'] },
-  { key: 'mystic', label: 'Mystic', blurb: 'Senses what others miss.',
+  { key: 'mystic', label: 'Mystic', good: 'The occult', blurb: 'Senses what others miss.',
     attr: ['mental', 'social', 'physical'], attrOrder: { mental: ['per', 'wit', 'int'], social: ['cha', 'app', 'man'], physical: ['sta', 'dex', 'str'] },
     abil: [0, 2, 1], picks: ['awareness', 'empathy', 'kenning', 'primalurge', 'art', 'expression', 'alertness', 'occult', 'enigmas', 'cosmology', 'esoterica', 'gremayre', 'rituals', 'meditation', 'crafts', 'research'],
     virtues: ['conscience', 'selfcontrol', 'courage'] },
-  { key: 'artist', label: 'Artist', blurb: 'Makes things people feel.',
-    attr: ['social', 'mental', 'physical'], attrOrder: { social: ['app', 'cha', 'man'], mental: ['per', 'wit', 'int'], physical: ['dex', 'sta', 'str'] },
+  { key: 'artist', label: 'Artist', good: 'Art', blurb: 'Makes things people feel.',
+    attr: ['social', 'mental', 'physical'], attrOrder: { social: ['cha', 'app', 'man'], mental: ['per', 'wit', 'int'], physical: ['dex', 'sta', 'str'] },
     abil: [0, 1, 2], picks: ['expression', 'art', 'empathy', 'kenning', 'subterfuge', 'streetwise', 'performance', 'crafts', 'etiquette', 'academics', 'gremayre', 'politics'],
     virtues: ['conscience', 'courage', 'selfcontrol'] },
-  { key: 'leader', label: 'Leader', blurb: 'Gives orders others follow.',
+  { key: 'leader', label: 'Leader', good: 'Leading', blurb: 'People follow when they speak.',
     attr: ['social', 'mental', 'physical'], attrOrder: { social: ['cha', 'man', 'app'], mental: ['wit', 'per', 'int'], physical: ['sta', 'dex', 'str'] },
     abil: [0, 2, 1], picks: ['leadership', 'expression', 'intimidation', 'empathy', 'persuasion', 'alertness', 'politics', 'law', 'bureaucracy', 'finance', 'investigation', 'etiquette', 'firearms', 'drive'],
     virtues: ['courage', 'conscience', 'selfcontrol'] },
-  { key: 'healer', label: 'Healer', blurb: 'Patches up bodies and minds.',
+  { key: 'healer', label: 'Healer', good: 'Healing', blurb: 'Patches up bodies and minds.',
     attr: ['mental', 'social', 'physical'], attrOrder: { mental: ['int', 'per', 'wit'], social: ['cha', 'man', 'app'], physical: ['dex', 'sta', 'str'] },
     abil: [2, 0, 1], picks: ['medicine', 'science', 'academics', 'occult', 'investigation', 'empathy', 'awareness', 'alertness', 'kenning', 'crafts', 'drive', 'survival', 'meditation', 'animalken'],
     virtues: ['conscience', 'selfcontrol', 'courage'] },
-  { key: 'tech', label: 'Tech', blurb: 'Machines, code and gadgets.',
+  { key: 'tech', label: 'Tech', good: 'Machines', blurb: 'Engines, code and gadgets.',
     attr: ['mental', 'physical', 'social'], attrOrder: { mental: ['int', 'wit', 'per'], physical: ['dex', 'sta', 'str'], social: ['man', 'cha', 'app'] },
     abil: [2, 1, 0], picks: ['computer', 'science', 'technology', 'investigation', 'academics', 'crafts', 'drive', 'research', 'firearms', 'larceny', 'alertness', 'athletics'],
     virtues: ['selfcontrol', 'conscience', 'courage'] }
 ];
+
+/** 'scholar+artist' as a list of known keys, the one that counts most first. */
+export const keysOf = (key) => [...new Set((Array.isArray(key) ? key : String(key || '').split('+')).filter(k => QUICK_ROLES.some(r => r.key === k)))];
+const blends = {};
+/** Several things somebody is good at as one role. The first decides what comes first; the others colour the rest. */
+export function roleOf(key) {
+  const keys = keysOf(key), all = keys.map(k => QUICK_ROLES.find(r => r.key === k)), name = keys.join('+');
+  if (all.length < 2) return all[0] || null;
+  if (blends[name]) return blends[name];
+  const [first] = all, weight = (i) => 3 / (i + 1);
+  const sorted = (items, score, top) => [top, ...items.filter(x => x !== top).sort((a, b) => score(b) - score(a) || items.indexOf(a) - items.indexOf(b))];
+  const sum = (f) => all.reduce((s, r, i) => s + weight(i) * f(r), 0);
+  const attr = sorted(first.attr, (c) => sum(r => 2 - r.attr.indexOf(c)), first.attr[0]);
+  const attrOrder = Object.fromEntries(first.attr.map((c, i) => { const score = (a) => sum(r => (3 - r.attr.indexOf(c)) ** 2 * (2 - r.attrOrder[c].indexOf(a))), l = [...first.attrOrder[c]].sort((a, b) => score(b) - score(a)); return [c, i ? l : sorted(l, score, first.attrOrder[c][0])]; }));
+  const abil = sorted(first.abil, (c) => sum(r => 2 - r.abil.indexOf(c)), first.abil[0]);
+  const at = {};
+  all.forEach((r, i) => r.picks.forEach((p, n) => { const place = n * (1 + i * 0.4) + i * 1.3; at[p] = Math.min(at[p] ?? 99, place); }));
+  return (blends[name] = { key: name, label: all.map(r => r.label).join(', '), good: all.map(r => r.good).join(', '), blurb: '', attr, attrOrder, abil, picks: Object.keys(at).sort((a, b) => at[a] - at[b]), virtues: first.virtues });
+}
+/** One list out of a table with a list for each key: a turn for each, the first key first. */
+export function mixed(table, key) {
+  const lists = keysOf(key).map(k => table[k] || []), out = [];
+  for (let i = 0; i < Math.max(0, ...lists.map(l => l.length)); i += 1) for (const l of lists) if (i < l.length && !out.includes(l[i])) out.push(l[i]);
+  return out;
+}
 
 export const QUICK_STYLES = [
   { key: 'generalist', label: 'Jack of all trades', blurb: 'A little of everything, mostly 1 dot.' },
@@ -111,7 +136,7 @@ function shapeFor(table, budget, n, cap) {
 export function buildQuickStart({ splat, roleKey, style = 'rounded', abilities, virtueIds = [], type = '' }) {
   const key = rulesKey({ splat, inputs: { mortal_char_type: type } });
   const limits = CREATION_LIMITS[key];
-  const role = QUICK_ROLES.find(r => r.key === roleKey) || QUICK_ROLES[0];
+  const role = roleOf(roleKey) || QUICK_ROLES[0];
   const st = ABIL_SHAPES[style] ? style : 'rounded';
   if (!limits) throw new Error('Unknown game line: ' + splat);
   const dots = {};

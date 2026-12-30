@@ -33,11 +33,14 @@ test('no reason, no idea', () => {
   assert.equal(kindOf(make('mortal')), null);
   assert.equal(lean(make('mortal'), undefined), null);
 });
-test('the type comes first, then the job, and both say so', () => {
+test('the concept comes first, then what was picked, and both say so', () => {
   const nurse = make('mortal', { inputs: { char_concept: 'Night nurse' } });
   assert.equal(jobOf(nurse).role, 'healer');
   assert.equal(kindOf(nurse).why, 'fits a nurse');
-  assert.equal(kindOf(nurse, 'artist').why, 'fits an Artist');
+  const both = kindOf(nurse, 'artist');
+  assert.deepEqual(both.keys, ['healer', 'artist']);
+  assert.equal(both.whyOf('artist'), 'you picked Art');
+  assert.equal(kindOf(make('mortal', { inputs: { char_concept: 'Zxcv of the Deep' } }), 'artist').why, 'you picked Art');
 });
 test('Backgrounds: what a tribe can\u2019t or shouldn\u2019t have is left out, what it needs comes first', () => {
   for (const tribe of ['Silver Fangs', 'Bone Gnawers', 'Red Talons', 'Glass Walkers', 'Wendigo']) for (const r of QUICK_ROLES) {

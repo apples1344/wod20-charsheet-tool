@@ -12,11 +12,11 @@ import { settled, asPlaced } from './place.js';
 import { course, courseGaps, kithDots, noLooks, startingRenown, whoRule, advice, lookAhead, warnings } from './course.js';
 import { specialtyIdeas, goodSpecialty } from './starters.js';
 import { initAsk, askSuits, markSuits, newVisit, askMerits, suitsOn, askPerson, askMore, askRows, askPaths, askGifts, askFocus, askBirthright, askWeakness, askTies, askBlood, askWarnings, askTeacher, askKin, askMageAbilities, drawSheetWarnings, drawBloodPaths, askNames, drawNames } from './ask.js';
-import { QUICK_ROLES } from './quickstart.js';
+import { keysOf } from './quickstart.js';
 import { listsOn } from './lists.js';
 import { askFor } from './words.js';
 import { bloodOf } from './identity.js';
-import { weakSpot } from './suggest.js';
+import { weakSpot, kindOf } from './suggest.js';
 import { callIt } from './names.js';
 import { humanType } from './human.js';
 
@@ -70,11 +70,13 @@ export function guidedSteps(c, { affordable = true, name = '', xp = null, state 
 let api = null;
 let cur = 'concept';
 let shownFor = '';
-const ROLE_KEY = 'wod_sheet_role_v1'; // { character: type }: what "Fill the rest" works from; none goes by the dots already there
+const ROLE_KEY = 'wod_sheet_role_v1'; // { character: 'scholar+artist' }: what they are good at; the concept comes before it, the dots after
 let roles = {};
 try { roles = JSON.parse(localStorage.getItem(ROLE_KEY) || '{}') || {}; } catch (e) { /* this visit only */ }
-const role = () => roles[api.slot()] || '';
-function setRole(key) {
+const role = () => keysOf(roles[api.slot()]).slice(0, 3).join('+');
+/** Up to three things somebody is good at, the most important first. */
+export function setRole(key) {
+  key = keysOf(key).slice(0, 3).join('+');
   roles = Object.fromEntries([...Object.entries(roles).filter(([k]) => k !== api.slot()).slice(-49), [api.slot(), key]]);
   try { localStorage.setItem(ROLE_KEY, JSON.stringify(roles)); } catch (e) { /* this visit only */ }
 }
@@ -305,7 +307,7 @@ const noSpecialty = () => api.traits().filter(t => /_(attr|abi)_/.test(t.id) && 
 /** The few purchases that help this character most, one press each. The full list is a press away. */
 function worthBuying(data) {
   if (data.c.freebies.left <= 0) return [];
-  const { offers } = freebieOffers(data.st, api.traits()), type = QUICK_ROLES.find(r => r.key === role()), norm = (n) => String(n).toLowerCase().replace(/[^a-z]/g, '');
+  const { offers } = freebieOffers(data.st, api.traits()), type = kindOf(data.st, role())?.role, norm = (n) => String(n).toLowerCase().replace(/[^a-z]/g, '');
   const dex = data.st.dots[`${data.st.splat}_attr_dex`] || 0, out = [], add = (o, why) => { if (o && o.cost <= data.c.freebies.left && !out.some(x => x[0].id === o.id)) out.push([o, why]); };
   const at = (test) => offers.filter(test).sort((a, b) => b.from - a.from)[0];
   if (humanType(data.st)?.key === 'True Faith') add(at(o => o.group === 'True Faith' && !o.from), 'what this person is about');
@@ -350,11 +352,8 @@ function panel(data) {
     return [el('p', { textContent: ready ? 'Raise anything you can afford. Each purchase is written in your XP log.' : 'Spend your Freebie Points first: the two have different prices.' }), ready ? button('Spend XP', () => api.openXp(), 'btn-accent') : button('Go to Freebies', () => goTo('freebies'), 'btn-accent')];
   }
   if (cur === 'concept') {
-    const chosen = QUICK_ROLES.find(r => r.key === role()), asked = ['char_concept', 'char_name', 'char_nature', 'char_demeanor', 'char_essence', 'char_court', 'char_legacies', 'char_life', 'char_death', ...identityOf(data.st).map(f => f.key)];
+    const asked = ['char_concept', 'char_name', 'char_nature', 'char_demeanor', 'char_essence', 'char_court', 'char_legacies', 'char_life', 'char_death', ...identityOf(data.st).map(f => f.key)];
     return [
-      el('p', { className: 'chip-title', textContent: 'Start with a type. It guides everything the site suggests, and limits nothing.' }),
-      el('div', { className: 'role-chips' }, ...QUICK_ROLES.map(r => { const b = button(r.label, () => { setRole(role() === r.key ? '' : r.key); drawSteps(); }, 'btn-sm', `role-${r.key}`); b.title = r.blurb; b.setAttribute('aria-pressed', String(r.key === role())); return b; })),
-      el('p', { className: 'helper-note', textContent: chosen ? chosen.blurb : 'Skip this if none fits.' }),
       askPerson(data.st), askMore(data.st, asked),
       data.steps[0].done ? null : button('Do the rest for me', () => { api.fill('concept', role()); drawSteps(); byId('stepNext').focus({ preventScroll: true }); }, '', 'fill')
     ].filter(Boolean);
@@ -485,7 +484,7 @@ export function whole(on) { set(on); shownFor = ''; drawSteps(); api.changed(); 
 export function initSteps(options) {
   api = options;
   document.querySelectorAll('.splat-container').forEach(tag);
-  initAsk({ ...options, role, redraw: () => drawSteps() });
+  initAsk({ ...options, role, good: (keys) => { setRole(keys); const at = document.activeElement; if (at?.matches('input, textarea')) at.blur(); drawSteps(); }, redraw: () => drawSteps() });
   document.querySelectorAll('[data-act="whole"]').forEach(b => b.addEventListener('click', () => { whole(true); scrollTo({ top: 0 }); }));
   byId('stepWhere').addEventListener('click', () => openList(!document.body.classList.contains('steps-open')));
   byId('nextStepOne').addEventListener('click', () => whole(false));

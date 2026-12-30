@@ -5,7 +5,7 @@
  */
 import { agreements } from './paths.js';
 import { sensible } from './sense.js';
-import { QUICK_ROLES } from './quickstart.js';
+import { QUICK_ROLES, keysOf, roleOf, mixed } from './quickstart.js';
 import { computeCreation } from './creation.js';
 import { groupOf } from './starting.js';
 import { freebieOffers } from './buy.js';
@@ -15,7 +15,7 @@ import { CLAN_DISCIPLINES, clanOf, choices, rowsOn, rowFor, setRow } from './lis
 import { BACKGROUNDS, leanings, meansOf, powerNeeds, suitPowers, suitBackgrounds, suitDisciplines, likedSpheres, likedArts, likedRealms } from './suggest.js';
 import { place, settled, asPlaced } from './place.js';
 import { addonOf, familyCap, familyOf, kinTribe, typeOf } from './addons.js';
-import { ATTRIBUTES, jobOf } from './suggest.js';
+import { ATTRIBUTES, jobOf, mindRole } from './suggest.js';
 import { fillPerson, fillWho, fillWeakness, fillBirthright, fillFocus, fillGifts, fillNumina, fillTouched, fillGhost, fillBloodPaths, fixVirtues, clearOdd, planRituals } from './people.js';
 
 const WRITTEN = ['Numina', 'Powers', 'Bestowments', 'Gifts', 'Focus', 'Birthright', 'Arcanoi', 'Passions'];
@@ -105,7 +105,9 @@ function attributes(st, role, rng, traits, kept) {
 function abilities(st, role, traits, rng, kept) {
   const lean = leanings(st, role.key, traits).abis, job = (jobOf(st)?.abis || []).map(norm);
   const c = computeCreation(st), names = ['Talents', 'Skills', 'Knowledges'];
-  const slots = slotsFor(c.abilities.groups.map(g => g.spent), c.abilities.priorities, [...role.abil].sort((a, b) => (c.abilities.groups[b].spent > 2 ? c.abilities.groups[b].spent : 0) - (c.abilities.groups[a].spent > 2 ? c.abilities.groups[a].spent : 0)));
+  const first = traits.find(t => /_abi_/.test(t.id) && norm(t.name) === job.find(id => traits.some(x => /_abi_/.test(x.id) && norm(x.name) === id))), col = first ? names.indexOf(groupOf(st, first.id)?.label) : -1;
+  const columns = [...new Set([...(col < 0 ? [] : [col]), ...role.abil])]; // where the work's own Ability is comes first
+  const slots = slotsFor(c.abilities.groups.map(g => g.spent), c.abilities.priorities, columns.sort((a, b) => (c.abilities.groups[b].spent > 2 ? c.abilities.groups[b].spent : 0) - (c.abilities.groups[a].spent > 2 ? c.abilities.groups[a].spent : 0)));
   if (st.inputs?.mortal_char_type === 'Sorcerer') { // Paths can't go above the Ability they are based on: one has to be able to carry them
     const all = traits.filter(t => MAGIC_ABILITIES.includes(t.name)), had = Math.max(0, ...all.map(t => val(st, t.id))), able = had < 2 ? all.filter(t => !kept.has(t.id)) : all, best = Math.max(0, ...able.map(t => val(st, t.id)));
     const one = pick(able.map(t => { const at = role.picks.indexOf(norm(t.name)); return [t, val(st, t.id) === best ? (at < 0 ? 0 : (at < 3 ? 4 : (at < 6 ? 1 : 0.3))) + (t.name === 'Occult' ? 5 : 0) + (job.includes(norm(t.name)) ? 3 : 0) + (best ? 0.1 : 0) : 0]; }), rng);
@@ -117,6 +119,7 @@ function abilities(st, role, traits, rng, kept) {
   const raise = (id, to) => { const t = at(id), g = t ? names.indexOf(groupOf(st, t.id)?.label) : -1; if (g < 0) return false; const add = Math.max(0, to - val(st, t.id)); if (add > room[g] || (add && kept.has(t.id))) return false; st.dots[t.id] = val(st, t.id) + add; room[g] -= add; return true; };
   const has = (ids, to) => ids.some(id => at(id) && val(st, at(id).id) >= to), rank = (id) => { const i = role.picks.indexOf(id); return i < 0 ? 98 - Math.min(9, lean[id] || 0) : i; }, liked = (ids) => ids.map(id => [id, rank(id) + (id === 'stealth' ? -0.3 : 0) + rng() * 0.6]).sort((a, b) => a[1] - b[1]).map(x => x[0]); // somebody who is no fighter hides rather than brawls
   job.filter(at).slice(0, 2).forEach((id, i) => raise(id, 2 - i)); // the work comes first
+  for (const k of keysOf(role.key)) { const l = roleOf(k).picks.filter(p => role.picks.includes(p)).slice(0, 4).filter(at); if (l.length && !has(l, 2)) l.some(id => raise(id, 2)) || l.some(id => raise(id, 1)); } // everything they are good at shows somewhere
   if (!has(NOTICE, 1)) raise('alertness', 1);
   if (val(st, `${st.splat}_attr_dex`) < 3 && !has(['athletics'], 1)) raise('athletics', 1);
   if (!has(FIGHT_OR_HIDE, 2)) liked(FIGHT_OR_HIDE).some(id => raise(id, 2));
@@ -187,7 +190,7 @@ function powers(st, role, traits, rng, groups, kept) {
       }
       if (kinTribe(st) === 'Silver Fangs' && !rowFor(st, part, 'Pure Breed')) { setRow(st, part, 'Pure Breed', 1); left -= 1; }
       if (typeOf(st) === 'Consor' && !rowFor(st, part, 'Mentor')) { setRow(st, part, 'Mentor', 1); left -= 1; }
-      const ideas = suitBackgrounds(st, { role: role.key }).map(x => norm(x.name)), liked = [...ideas, ...(sp === 'werewolf' ? PACK : []), ...BACKGROUNDS[role.key]].filter((n, i, l) => l.indexOf(n) === i);
+      const ideas = suitBackgrounds(st, { role: role.key }).map(x => norm(x.name)), liked = [...ideas, ...(sp === 'werewolf' ? PACK : []), ...mixed(BACKGROUNDS, role.key)].filter((n, i, l) => l.indexOf(n) === i);
       const mine = own(part), have = new Set(mine.map(([n]) => norm(n)));
       const more = offered.filter(n => !have.has(norm(n)) && !(sp === 'mage' && n === 'Avatar') && (liked.includes(norm(n)) || ANY_BACKGROUND.includes(norm(n)))).map(n => [n, liked.includes(norm(n)) ? 6 - Math.min(4, liked.indexOf(norm(n))) : 0.7]);
       const single = mine.map(([n, w]) => [n, kept.has(rowFor(st, part, n)?.id) ? 0.001 : w]).filter(([n]) => !(sp === 'mage' && /sanctum|laborator|enhancement|totem/i.test(n)) && !/^generation/i.test(n));
@@ -308,7 +311,7 @@ export function needMentor(st, yes = agreements(st), kept = new Set()) {
  */
 export function fillStep(state, step, { role: roleKey = '', traits, rng = Math.random, groups = FILLS }) {
   const st = copy(state), kept = setBefore(state);
-  const role = QUICK_ROLES.find(r => r.key === roleKey) || guessRole(state, traits, rng);
+  const role = mindRole(state, roleKey) || guessRole(state, traits, rng); // the concept first, then what was picked, then the dots
   let notes = [];
   if (step === 'concept') fillPerson(st, role.key, rng);
   else if (step === 'who') { fillWho(st, role.key, rng); Object.assign(st.dots, follow(state, st)); place(state, st); }

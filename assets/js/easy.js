@@ -13,12 +13,11 @@ import { followText, magicAbility, planRituals, fixAffinity, affinityChoices, mi
 import { ruleLimit, backgroundNote, blockedNote, tribeRules, affinityOf, kithDots, pathParts, TABLE, tableOn, ritualList } from './course.js';
 import { wordsFor } from './words.js';
 import { sensible } from './sense.js';
-import { suitPowers, suitBackgrounds } from './suggest.js';
+import { suitPowers, suitBackgrounds, kindOf } from './suggest.js';
 import { place } from './place.js';
 import { suitsOn } from './ask.js';
 import { callIt, alsoCalled } from './names.js';
-import { LIKELY } from './people.js';
-import { QUICK_ROLES } from './quickstart.js';
+import { likelyFor } from './people.js';
 import { humanType, HUMAN_TYPES } from './human.js';
 import { addonOf, FAMILIES, GHOUL_CLANS, KITH_REALM, KIN_TRIBES, ADDONS } from './addons.js';
 import { LISTS, listsOn, CLAN_DISCIPLINES, choices, giftSources, giftNames, giftPage, rowsOn, rowFor, setRow } from './lists.js';
@@ -184,8 +183,8 @@ function kinFacts(v) {
 
 /** One fold per choice. The first one still open is unfolded; a choice made folds away and shows what it was. */
 export function identityCards(role = '') {
-  const likely = suitsOn() ? (LIKELY[role] || '').split(',') : [], kind = QUICK_ROLES.find(r => r.key === role)?.label;
-  const sp = api.splat(), st = api.capture(), fields = identityOf(st).filter(f => !f.asked);
+  const sp = api.splat(), st = api.capture(), kind = suitsOn() ? kindOf({ ...st, dots: {} }, role) : null, likely = kind ? likelyFor(kind.key) : [], whyFor = (v) => { const s = kind.whyOf(kind.keys.find(k => likelyFor(k).includes(v))); return s.replace(/^./, c => c.toUpperCase()); };
+  const fields = identityOf(st).filter(f => !f.asked);
   const read = (key) => String(st.inputs[`${sp}_${key}`] || '').trim();
   const next = fields.find(f => !read(f.key))?.key;
   const card = (label, line, fact, on, run, act, suits = '') => {
@@ -201,7 +200,7 @@ export function identityCards(role = '') {
     own.dataset.act = `own-${f.key}`;
     own.addEventListener('change', () => { if (own.value.trim() !== (known ? '' : now)) setIdentity(f.key, own.value.trim()); });
     const box = el('details', { className: 'choice-fold', open: f.key === next }, el('summary', {}, el('b', { textContent: f.label }), el('span', { textContent: now || 'Choose one' })),
-      el('div', { className: 'choice-grid' }, ...f.options.flatMap(([v, shown], n) => [gameHead(f, n), card(f.key === 'char_gen' ? shown.split(',')[0] : v, f.key === 'char_gen' ? shown.split(', ')[1] : wordsFor(f.key, v), facts(sp, f.key, v), v === now, () => setIdentity(f.key, v), `${f.key}-${v}`, !now && kind && likely.includes(v) ? `Suits ${/^[AEIOU]/.test(kind) ? 'an' : 'a'} ${kind}` : '')].filter(Boolean))),
+      el('div', { className: 'choice-grid' }, ...f.options.flatMap(([v, shown], n) => [gameHead(f, n), card(f.key === 'char_gen' ? shown.split(',')[0] : v, f.key === 'char_gen' ? shown.split(', ')[1] : wordsFor(f.key, v), facts(sp, f.key, v), v === now, () => setIdentity(f.key, v), `${f.key}-${v}`, !now && likely.includes(v) ? whyFor(v) : '')].filter(Boolean))),
       f.closed ? null : own);
     box.dataset.field = f.key;
     box.firstChild.dataset.act = `fold-${f.key}`;

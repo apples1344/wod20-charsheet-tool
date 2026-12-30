@@ -4,7 +4,7 @@
  * The one die a vampire rolls for Blood stays the player's to roll.
  */
 import { fillStep, needMentor, dropOdd } from './fill.js';
-import { QUICK_ROLES } from './quickstart.js';
+import { mindRole } from './suggest.js';
 import { computeCreation } from './creation.js';
 import { course, courseGaps, warnings, tribeRules, pathParts, scattered, ritualList, ritualDots, sphereCap, isBatini, startingRenown, affinityOf } from './course.js';
 import { agreements, bloodPath, magicOf, readPaths, writePaths, pathProblems, BLOOD_PATHS } from './paths.js';
@@ -128,7 +128,7 @@ export function finishAll(state, { role = '', traits, rng = Math.random, freebie
     Object.assign(next.dots, follow(st, next));
     Object.assign(next.inputs, followText(st, next));
     st = next;
-    if (!key) key = f.role.key;
+    if (!key && !mindRole(st, '')) key = f.role.key; // nobody said who this is: the first guess stays the same to the end
   };
   ['adv_0', 'adv_1', 'adv_2'].forEach(part => clearOdd(st, part));
   run('concept'); run('who');
@@ -168,7 +168,7 @@ export function mend(state, { role = '', traits, only = '', kept = new Set() } =
   if (!c.abilities.started) return { state: st, moved: [] };
   const by = (id) => all.find(t => norm(t.name) === id), v = (id) => (by(id) ? val(st, by(id).id) : 0), top = (ids) => Math.max(0, ...ids.map(v));
   const magic = new Set(rowsOn(st, 'adv_0').map(r => norm(pathParts(r.name).ability)).filter(Boolean));
-  const liked = new Set(QUICK_ROLES.find(r => r.key === role)?.picks || []);
+  const liked = new Set(mindRole(state, role)?.picks || []);
   const needed = new Set();
   const lift = (id, to) => {
     const t = by(id);

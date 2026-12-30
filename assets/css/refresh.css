@@ -1488,6 +1488,15 @@ body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }
   .choice-table input[type="checkbox"] { width: 20px; height: 20px; margin: 0; }
   .role-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
   .role-chips .btn { min-height: 40px; }
+  .good-at { gap: 4px; }
+  .good-at > small, .ask-reading { color: var(--ink-muted); font-size: var(--t-14); }
+  .good-at .role-chips { margin-top: 6px; }
+  .ask-reading:empty { display: none; }
+  .good-at .btn:has(.good-rank) { gap: 6px; }
+  .good-rank { font-weight: 700; color: var(--ink-muted); }
+  .quickstart-concept { text-align: left; display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; font-size: var(--t-14); font-weight: 600; }
+  .quickstart-concept[hidden] { display: none; }
+  .quickstart-concept input { min-height: 44px; padding: 8px 12px; background: var(--surface-1); color: var(--text-color); border: 1px solid var(--hairline-strong); border-radius: var(--r-sm); font: 400 var(--t-16)/1.3 var(--font-sans); }
   .role-chips .btn[aria-pressed="true"] { border-color: var(--accent-border); box-shadow: inset 0 0 0 1px var(--accent-border); background: color-mix(in srgb, var(--accent-color) 30%, var(--surface-1)); }
   .step-panel .chip-title { margin: 16px 0 8px; font-weight: 600; }
   .step-choose { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }

@@ -6,6 +6,7 @@
  */
 
 import { pathFacts } from './paths.js';
+import { mixed } from './quickstart.js';
 
 /* ---------- level 1 Gifts ---------- */
 
@@ -171,7 +172,7 @@ const PLAYABLE = { // the ones a new player can bring to any table: what "Sugges
   soldier: ['Soldier', 'Survivor', 'Idealist'], mystic: ['Visionary', 'Idealist', 'Survivor'], artist: ['Visionary', 'Bon Vivant', 'Rebel'], leader: ['Architect', 'Autocrat', 'Judge'], healer: ['Caregiver', 'Idealist', 'Martyr'], tech: ['Perfectionist', 'Rebel', 'Visionary']
 };
 const M20_SAME = { Soldier: 'Crusader', Perfectionist: 'Innovator', Chameleon: 'Rogue', 'Bon Vivant': 'Sensualist', Judge: 'Crusader', Architect: 'Innovator', Autocrat: 'Traditionalist', Caregiver: 'Benefactor', Rebel: 'Contrary' };
-export const natureFor = (role, splat) => (PLAYABLE[role] || PLAYABLE.survivor).map(n => (splat === 'mage' ? M20_SAME[n] || n : n));
+export const natureFor = (role, splat) => (mixed(PLAYABLE, role).length ? mixed(PLAYABLE, role) : PLAYABLE.survivor).map(n => (splat === 'mage' ? M20_SAME[n] || n : n));
 export const ESSENCES = { Dynamic: 'You need change and can’t sit still.', Static: 'You hold on and keep things steady.', Primordial: 'Something old and dark moves in you.', Questing: 'You are always looking for something.' };
 export const COURTS = { Seelie: 'Honor, love and tradition.', Unseelie: 'Freedom, change and no masters.' };
 export const LEGACIES = {
@@ -196,7 +197,7 @@ const IDEAS = {
   tech: same('Freelance Hacker, Elevator Mechanic, Sound Engineer, Phone Repairman, Basement Inventor, Lab Technician, Game Developer, Robotics Engineer')
 };
 const DEATHS = same('House Fire, River Drowning, Hit-and-Run, Heart Attack, Mugging Gone Wrong, Plane Crash');
-export const ideasFor = (role) => IDEAS[role] || Object.values(IDEAS).map(l => l[0]).slice(0, 8);
+export const ideasFor = (role) => { const l = mixed(IDEAS, role); return (l.length ? l : Object.values(IDEAS).map(x => x[0])).slice(0, 8); };
 export const deathIdeas = () => DEATHS;
 const FIRST_NAMES = same('Maya, Tomas, Ines, Bram, Sari, Declan, Noor, Viktor, Lucia, Omar, Hana, Felix, Dewi, Callum, Rosa, Idris, Greta, Mateo, Ayu, Silas, Nadia, Kofi, Elsa, Rafi, Marta, Joon, Tessa, Bagas, Vera, Emil');
 const LAST_NAMES = same('Halloran, Santoso, Okafor, Vance, Lindqvist, Moreau, Pratama, Reyes, Kessler, Whitlock, Nakano, Bellamy, Duarte, Farrow, Hidayat, Novak, Mercer, Osei, Castellan, Thorne, Wijaya, Harker, Sokolov, Adeyemi, Quill, Marsh, Delgado, Voss, Lestari, Crane');

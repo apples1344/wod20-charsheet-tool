@@ -5,6 +5,7 @@
 import { sensible } from './sense.js';
 import { humanType, psychicCap, noVirtues } from './human.js';
 import { identityOf, potenceRow } from './identity.js';
+import { mixed } from './quickstart.js';
 import { addonOf, typeOf, hasVitae, hasPower, kinText, isOurKinText, heritageOf, birthrightLine, KITH_BIRTHRIGHTS, KITH_REALM, FOMOR_COMMON, FOMOR_POWERS, DELIRIUM, BESTOWMENTS, INDEPENDENT, isRealm } from './addons.js';
 import { computeCreation } from './creation.js';
 import { giftSources, giftNames, rowsOn, setRow, rowFor, clanOf, choices } from './lists.js';
@@ -43,13 +44,15 @@ export const LIKELY = { // choices a type sits well with; anything else is as go
   investigator: 'Malkavian,Homid,Philodox,Glass Walkers,Virtual Adepts,Sluagh', survivor: 'Gangrel,Lupus,Ragabash,Bone Gnawers,Orphan,Redcap', soldier: 'Brujah,Homid,Ahroun,Shadow Lords,Akashayana,Troll', mystic: 'Malkavian,Lupus,Theurge,Stargazers,Dreamspeakers,Selkie',
   artist: 'Toreador,Homid,Galliard,Fianna,Celestial Chorus,Satyr', leader: 'Ventrue,Homid,Philodox,Shadow Lords,Order of Hermes,Autumn Sidhe', healer: 'Toreador,Homid,Theurge,Children of Gaia,Verbena,Boggan', tech: 'Nosferatu,Homid,Ragabash,Glass Walkers,Virtual Adepts,Nocker'
 };
+const LISTS_ = Object.fromEntries(Object.entries(LIKELY).map(([k, v]) => [k, v.split(',')]));
+export const likelyFor = (role) => mixed(LISTS_, role);
 /** Chooses what is still open in the second step. */
 export function fillWho(st, role, rng) {
   const first = identityOf(st).length;
   for (const f of identityOf(st)) {
     const now = text(st, f.key);
     if (now && (sensible(now) || /^\d+th/.test(now))) continue;
-    const names = f.options.map(o => o[0]).filter(n => !(n === 'Nosferatu' && val(st, 'vampire_attr_app') > 1)), likely = names.filter(n => (LIKELY[role] || '').split(',').includes(n));
+    const names = f.options.map(o => o[0]).filter(n => !(n === 'Nosferatu' && val(st, 'vampire_attr_app') > 1)), likely = names.filter(n => likelyFor(role).includes(n));
     put(st, f.key, f.key === 'char_type' ? 'Ordinary' : (f.key === 'char_gen' ? names[0] : (f.key === 'char_seeming' ? 'Wilder' : f.key === 'char_affiliation' && st.splat === 'mortal' ? ON_YOUR_OWN : f.key === 'char_kin' && names[0] === INDEPENDENT ? names[1 + Math.floor(rng() * (names.length - 1))] : one(likely.length ? likely : names, rng))));
   }
   if (identityOf(st).length > first) fillWho(st, role, rng); // the type just chosen brings a question of its own
@@ -168,11 +171,11 @@ export function fillTouched(st, rng, ideas, role = '') {
     for (let i = 0; i < 6 && left('Disciplines') > 0; i += 1) { const l = [...ideas(st), ...own].filter(n => n !== 'Potence' && !hasPower(st, n)); if (!l.length) break; add(l[0]); }
   }
   if (type === 'Fomor') {
-    if (left('Powers') && !FOMOR_COMMON.some(n => hasPower(st, n))) add(['bruiser', 'soldier'].includes(role) ? one(['Armored Skin', 'Berserker'], rng) : 'Armored Skin');
+    if (left('Powers') && !FOMOR_COMMON.some(n => hasPower(st, n))) add(/bruiser|soldier/.test(role) ? one(['Armored Skin', 'Berserker'], rng) : 'Armored Skin');
     if (left('Powers') && !hasPower(st, DELIRIUM)) add(DELIRIUM);
-    for (let i = 0; i < 9 && left('Powers') > 0; i += 1) add([...[...(FREAKS[role] || [])].sort(() => rng() - 0.6), ...ideas(st), one(['Darksight', 'Extra Speed', 'Regeneration', 'Numbing'], rng)].find(n => !hasPower(st, n) && n !== 'Hazardous Heave') || one(FOMOR_POWERS.map(p => p[0]).filter(n => !hasPower(st, n) && n !== 'Hazardous Heave'), rng));
+    for (let i = 0; i < 9 && left('Powers') > 0; i += 1) add([...[...mixed(FREAKS, role)].sort(() => rng() - 0.6), ...ideas(st), one(['Darksight', 'Extra Speed', 'Regeneration', 'Numbing'], rng)].find(n => !hasPower(st, n) && n !== 'Hazardous Heave') || one(FOMOR_POWERS.map(p => p[0]).filter(n => !hasPower(st, n) && n !== 'Hazardous Heave'), rng));
   }
-  if (type === 'Enchanted' && left('Bestowments')) add([one(BOONS[role] || ideas(st), rng), ...ideas(st), one(BESTOWMENTS.map(b => b[0]), rng)][0]);
+  if (type === 'Enchanted' && left('Bestowments')) add([one(mixed(BOONS, role), rng), ...ideas(st), one(BESTOWMENTS.map(b => b[0]), rng)].find(Boolean));
   if (type === 'Kinain') {
     if (left('Arts')) add([...ideas(st).filter(n => !isRealm(n)), 'Chicanery'][0]);
     const h = heritageOf(st);
@@ -202,7 +205,7 @@ export function fillNumina(st, role, rng, kept = new Set()) {
       continue;
     }
     const has = new Set(mine.map(r => plain(pathParts(r.name).path)));
-    const wanted = [...(who ? [...who[3].filter(p => EASY.Sorcerer.includes(p)), ...who[3]] : []), ...((type === 'Psychic' ? LIKED_PHENOMENA : LIKED_PATHS)[role] || []).filter(n => type === 'Psychic' || (pathFacts(n).spells && pathFacts(n).rituals)), ...(SUITS[role] || []).filter(n => EASY[type].includes(n) || (type === 'Psychic' && /Psychic|Cyber/.test(n))), ...goesWith(st, 'Numina', EASY[type]).slice(0, 2).map(x => x.name), ...[...EASY[type]].sort(() => rng() - 0.5)];
+    const wanted = [...(who ? [...who[3].filter(p => EASY.Sorcerer.includes(p)), ...who[3]] : []), ...mixed(type === 'Psychic' ? LIKED_PHENOMENA : LIKED_PATHS, role).filter(n => type === 'Psychic' || (pathFacts(n).spells && pathFacts(n).rituals)), ...mixed(SUITS, role).filter(n => EASY[type].includes(n) || (type === 'Psychic' && /Psychic|Cyber/.test(n))), ...goesWith(st, 'Numina', EASY[type]).slice(0, 2).map(x => x.name), ...[...EASY[type]].sort(() => rng() - 0.5)];
     const next = wanted.find(n => !has.has(plain(n)));
     if (!next) { if (!open.length) break; st.dots[open[0].id] += 1; continue; }
     setRow(st, 'adv_0', type === 'Sorcerer' ? `${next} (${magicAbility(st, next)?.name || 'Occult'})` : next, 1);
@@ -290,7 +293,7 @@ export function fillGhost(st, role, rng, groups, kept = new Set()) {
     clearOdd(st, 'adv_1');
     for (let i = 0; left('Arcanoi') > 0 && i < 20; i += 1) {
       const mine = rowsOn(st, 'adv_1'), open = mine.filter(r => r.dots < 3).sort((a, b) => b.dots - a.dots), free = open.filter(r => !kept.has(r.id)), room = free.length ? free : open;
-      const next = (GHOSTS[role] || GHOSTS.survivor).find(n => !rowFor(st, 'adv_1', n));
+      const next = (mixed(GHOSTS, role).length ? mixed(GHOSTS, role) : GHOSTS.survivor).find(n => !rowFor(st, 'adv_1', n));
       if (mine.length < 2 && next) setRow(st, 'adv_1', next, 1); else if (room.length) st.dots[room[0].id] += 1; else break;
     }
   }

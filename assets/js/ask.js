@@ -12,8 +12,10 @@ import { typeOf, hasVitae, donorClan, heritageOf, KITH_BIRTHRIGHTS, birthrightLi
 import { pathParts, abilitiesOf, findAbility, MAGIC_ABILITIES, ritualList, ritualLine, joinRituals, instrumentList, ritualDots, liveWarnings } from './course.js';
 import { PRACTICE_ABILITIES, practices, practiceOf, withPractice, withUsual, suits, pathFacts, EFFECTS, effectsIn, effectCost, BLOOD_PATHS, ASSAMITE_PATHS, magicOf, isAssamite, readPaths, writePaths, agree, MAGE_ABILITIES, abilityKey } from './paths.js';
 import { ownName, callIt, setName, groupNames, usesGroupNames, setGroupNames } from './names.js';
+import { readConcept } from './concept.js';
+import { QUICK_ROLES, keysOf } from './quickstart.js';
 import { ideaFor, focusFor, affinityChoices, fixAffinity, planRituals, magicAbility } from './people.js';
-import { suitAttributes, suitAbilities, suitBackgrounds, suitPowers, suitGifts, suitSpheres, suitRealms, suitSocieties, suitPractices, suitMerits } from './suggest.js';
+import { suitAttributes, suitAbilities, suitBackgrounds, suitPowers, suitGifts, suitSpheres, suitRealms, suitSocieties, suitPractices, suitMerits, mindOf } from './suggest.js';
 import { ARCHETYPES, ESSENCES, COURTS, LEGACIES, GOOD_LEGACIES, DARK_LEGACIES, PARADIGMS, PRACTICES, INSTRUMENTS, FELLOWSHIPS, fellowshipOf, ON_YOUR_OWN, CAST_ATTRIBUTES, ritualsFor, ANTITHESES, ANIMALS, FEELINGS, PASSION_IDEAS, FETTER_IDEAS, weakPicks, weaknessText, ideasFor } from './starters.js';
 
 let api = null;
@@ -39,17 +41,17 @@ const ODD = 'That is not an answer yet. A few real words are enough, or pick one
 const typing = new Set(); // lines whose player chose to write their own
 
 /** A typed line. It says so when what is there is not an answer. */
-function typed({ key, label, placeholder = '', least = 3, idea, optional = false, sub, wide = false }) {
+function typed({ key, label, placeholder = '', least = 3, idea, optional = false, sub, wide = false, live = null }) {
   const st = api.capture(), field = byId(`${st.splat}_${key}`);
   if (!field) return null;
   const odd = el('small', { className: 'ask-odd', textContent: ODD });
   const n = act(el('input', { type: 'text', value: field.value, placeholder, maxLength: 80, autocomplete: 'off' }), `mirror-${key}`);
   const check = () => { odd.hidden = !n.value.trim() || sensible(n.value, least); };
-  n.addEventListener('input', () => { field.value = n.value; field.dispatchEvent(new Event('input', { bubbles: true })); odd.hidden = odd.hidden || sensible(n.value, least); });
+  n.addEventListener('input', () => { field.value = n.value; field.dispatchEvent(new Event('input', { bubbles: true })); odd.hidden = odd.hidden || sensible(n.value, least); live?.(n.value); });
   n.addEventListener('blur', check);
   check();
   const line = el('label', { className: 'ask-line' }, el('span', { textContent: optional ? `${label} (optional)` : label }), n);
-  return el('div', { className: `ask-field${wide ? ' ask-wide' : ''}` }, line, idea ? button('Suggest', () => { if (/char_(concept|life)$/.test(key)) thoughts = api.slot(); setText(key, ideaFor(api.capture(), key, api.role())); }, 'btn-sm ask-idea', `idea-${key}`) : null, odd, sub || null);
+  return el('div', { className: `ask-field${wide ? ' ask-wide' : ''}` }, line, idea ? button('Suggest', () => { if (/char_(concept|life)$/.test(key)) { thoughts = thoughts === api.slot() ? '' : api.slot(); document.activeElement?.blur(); api.redraw(); return; } setText(key, ideaFor(api.capture(), key, api.role())); }, 'btn-sm ask-idea', `idea-${key}`) : null, odd, sub || null);
 }
 
 /** One choice from a list, with its line underneath, and a way to write something else. */
@@ -150,11 +152,36 @@ export function askMerits(st) {
 
 const lines = (o) => Object.entries(o);
 let thoughts = ''; // the character whose player asked for example concepts
+/** How the concept was read, said out loud: a wrong reading is seen, and an unknown one is never quietly ignored. */
+function readingOf(st, value) {
+  if (!sensible(value)) return '';
+  const job = readConcept(value, text(st, 'char_occupation'));
+  if (job) return `Read as \u201c${job.word}\u201d: ${job.attrs[0]} and ${job.abis[0]} come first.`;
+  return api.role() ? 'The site doesn\u2019t know this one, so it goes by what you picked below.' : 'The site doesn\u2019t know this one yet. Pick what they are good at below, and it goes by that.';
+}
+/** "What are they good at?": up to three, the first one first. Never needed. */
+function goodAt(st, hasConcept) {
+  const now = keysOf(api.role()), full = now.length >= 3;
+  return el('div', { className: 'ask-field ask-wide good-at' }, el('b', { textContent: 'What are they good at?' }), el('small', { textContent: `Pick up to three, or skip it. The first counts most${hasConcept ? ', after your concept' : ''}. It guides the ideas and limits nothing.` }),
+    el('div', { className: 'role-chips' }, ...QUICK_ROLES.map(r => {
+      const at = now.indexOf(r.key), b = button(r.good, () => api.good(at < 0 ? [...now, r.key] : now.filter(k => k !== r.key)), 'btn-sm', `role-${r.key}`);
+      b.title = r.blurb; b.disabled = at < 0 && full; b.setAttribute('aria-pressed', String(at >= 0));
+      if (at >= 0 && now.length > 1) b.prepend(el('span', { className: 'good-rank', textContent: String(at + 1) }));
+      return b;
+    })));
+}
 /** Name, concept and the rest of the first page. */
 export function askPerson(st) {
   const sp = st.splat, role = api.role(), out = [];
   const idea = { vampire: 'char_concept', mortal: 'char_concept', werewolf: 'char_concept', mage: 'char_concept', wraith: 'char_life' }[sp];
-  if (idea) out.push(typed({ key: idea, label: sp === 'wraith' ? 'Who you were' : 'Concept, in one to three words', placeholder: `Like \u201c${example(sp)}\u201d`, idea: true, wide: true, sub: thoughts === api.slot() ? chips(ideasFor(role).map(v => [v]), v => v === text(st, idea), v => setText(idea, v), 'thought') : null }));
+  if (idea) {
+    const word = el('small', { className: 'ask-reading', textContent: readingOf(st, text(st, idea)) });
+    word.setAttribute('role', 'status');
+    const ideas_ = thoughts === api.slot() ? chips(ideasFor(role || mindOf(st)).map(v => [v]), v => v === text(st, idea), v => setText(idea, v), 'thought') : null;
+    const live = (value) => { word.textContent = readingOf(st, value); ideas_?.querySelectorAll('.btn').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === value.trim()))); };
+    out.push(typed({ key: idea, label: sp === 'wraith' ? 'Who you were' : 'Concept, in one to three words', placeholder: `Like \u201c${example(sp)}\u201d`, idea: true, wide: true, live, sub: el('div', { className: 'ask-with' }, word, ideas_) }));
+  }
+  out.push(goodAt(st, Boolean(idea)));
   out.push(typed({ key: 'char_name', label: 'Name', least: 2, idea: true }));
   if (sp === 'wraith') out.push(typed({ key: 'char_death', label: 'How you died', idea: true }));
   const names = TYPE_AHEAD[sp] || {};

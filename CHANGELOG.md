@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.36.0
+
+- **The concept leads.** "Do the rest for me" and "Suits you" now go by what you wrote first. Before, a chosen type overruled it, and a concept the site did not know was ignored without a word.
+- **About 330 English and 320 Indonesian jobs and ways of life** are understood, in longer phrases too: "Mahasiswa Semester Akhir", "Mantan Polisi", "Guru Olahraga", "Medical Student". The page says how it read yours, or that it does not know it.
+- **"What are they good at?" replaces the twelve types.** Pick up to three, or none. The first counts most, after your concept. Characters you already have keep their type as their first pick. Quick Start asks the same, and takes a concept.
+- Fixed: a "factory worker" was read as an actor, and a "firefighter" as a brawler.
+- Fixed: the suggested concept stayed lit after you wrote your own. "Suggest" no longer replaces what you wrote: it shows the ideas, and you tap one.
+- Resources follow the work: 1 for a student, up to 3 for a lawyer.
+
 ## 1.35.1
 
 - Fixed: "One step at a time" opened a small window on the full sheet instead of the steps, for anybody who had once pressed "Whole sheet" or opened certain search results. That choice now belongs to the one character it was made for. A new character always starts in the steps, and so does Quick Start.

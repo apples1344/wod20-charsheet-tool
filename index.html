@@ -192,7 +192,7 @@
             <option value="wraith_oracle">[Legendary] Ione of Delphi (Oracle)</option>
           </optgroup>
         </select>
-        <button type="button" class="btn action-btn" hidden id="quickStartBtn" title="Fill a new sheet's dots from a role in a few clicks">Quick Start</button>
+        <button type="button" class="btn action-btn" hidden id="quickStartBtn" title="Fill a new sheet's dots in a few clicks">Quick Start</button>
       </div>
       </div>
 
@@ -236,7 +236,7 @@
     <p class="start-step" data-in="make">How do you want to begin?</p>
     <div class="start-card-options" data-in="make">
       <button type="button" class="start-option" data-start="scratch"><strong>One step at a time</strong><span>A question on each page, with ideas that suit you.</span></button>
-      <button type="button" class="start-option" data-start="quick"><strong>Quick Start</strong><span>Pick a role. The dots are filled in for you.</span></button>
+      <button type="button" class="start-option" data-start="quick"><strong>Quick Start</strong><span>Say what they are good at. The dots are filled in for you.</span></button>
       <button type="button" class="start-option" data-start="copy"><strong>I have one on paper</strong><span>Copy it in. No steps, no reminders.</span></button>
     </div>
     <div class="start-samples" id="startSamples" data-in="sample"></div>
@@ -695,19 +695,21 @@
   <dialog id="quickStartDialog" class="modal-overlay no-print" aria-labelledby="quickStartTitle">
     <div class="modal-content quickstart-content">
       <h3 id="quickStartTitle">Quick Start</h3>
-      <p class="quickstart-intro">Pick a role and a style. The sheet places every Attribute and Ability dot for you. You still choose the powers, Backgrounds and Freebie Points that make the character yours.</p>
+      <p class="quickstart-intro">Say who they are or what they are good at. The sheet places every Attribute and Ability dot for you. You still choose the powers, Backgrounds and Freebie Points that make the character yours.</p>
       <fieldset class="quickstart-roles" id="quickHuman" hidden>
         <legend>Type of human</legend>
         <div class="quickstart-role-grid" id="quickHumanTypes"></div>
       </fieldset>
+      <label class="quickstart-concept" id="quickConceptRow">Concept <input type="text" id="quickConcept" maxlength="80" autocomplete="off" placeholder="Such as: Night Nurse"></label>
       <fieldset class="quickstart-roles">
-        <legend>Role</legend>
+        <legend>What are they good at? Up to three, the first counts most</legend>
         <div class="quickstart-role-grid" id="quickStartRoles"></div>
       </fieldset>
       <fieldset class="print-options quickstart-styles">
         <legend>Style</legend>
         <div id="quickStartStyles"></div>
       </fieldset>
+      <p class="ask-odd" id="quickStartOdd" role="alert" hidden>Pick at least one thing they are good at, or write a concept the site knows.</p>
       <p class="print-note" id="quickStartNote"></p>
       <div class="modal-actions">
         <button type="button" class="btn" id="quickStartCancelBtn">Cancel</button>

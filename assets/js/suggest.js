@@ -12,7 +12,8 @@ import { abilitiesOf, affinityOf, backgroundNote, blockedNote, isBatini, pathPar
 import { computeCreation } from './creation.js';
 import { startingLimit } from './starting.js';
 import { humanType, rulesKey } from './human.js';
-import { QUICK_ROLES } from './quickstart.js';
+import { QUICK_ROLES, keysOf, roleOf, mixed } from './quickstart.js';
+import { readConcept, isPoor } from './concept.js';
 import { FELLOWSHIPS, fellowshipOf } from './starters.js';
 import { PRACTICE_ABILITIES, suits, practices } from './paths.js';
 import { MAGIC_ABILITIES } from './course.js';
@@ -23,7 +24,6 @@ const val = (st, id) => Number(st.dots?.[id]) || 0;
 const text = (st, key) => String(st.inputs?.[`${st.splat}_${key}`] || '').trim();
 const split = (s) => s.split(',').map(x => x.trim()).filter(Boolean);
 const list = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0] || '');
-const an = (word) => `${/^[aeiou]/i.test(word) ? 'an' : 'a'} ${word}`;
 
 export const ATTRIBUTES = { Strength: 'str', Dexterity: 'dex', Stamina: 'sta', Charisma: 'cha', Manipulation: 'man', Appearance: 'app', Perception: 'per', Intelligence: 'int', Wits: 'wit' };
 const GROUPS = { Physical: ['Strength', 'Dexterity', 'Stamina'], Social: ['Charisma', 'Manipulation', 'Appearance'], Mental: ['Perception', 'Intelligence', 'Wits'] };
@@ -166,24 +166,8 @@ const REALM = KITH_REALM;
 
 /* ---------- who somebody is: the type they chose, their job, or what their dots look like ---------- */
 
-/** [words in the concept, type, Abilities, Backgrounds, Attributes the work needs]. This project's own. */
-const JOBS = [
-  [/con[ -]?artist/i, 'face', 'Subterfuge, Etiquette, Law', 'Contacts, Influence, Resources', 'Manipulation, Wits'],
-  [/journalist|reporter|blogger|photographer/i, 'investigator', 'Investigation, Subterfuge, Expression', 'Contacts, Fame', 'Perception, Manipulation'], [/detective|police|\bcop\b|sheriff|inspector|investigator|private eye/i, 'investigator', 'Investigation, Firearms, Law', 'Contacts, Backup, Allies', 'Perception, Wits'],
-  [/doctor|nurse|medic\b|paramedic|surgeon|vet\b|midwife|healer|pharmacist|counselor/i, 'healer', 'Medicine, Science, Empathy', 'Contacts, Resources', 'Intelligence, Dexterity'], [/soldier|marine|veteran|\bguard|mercenary|sniper|reservist/i, 'soldier', 'Firearms, Alertness, Melee', 'Allies, Backup, Contacts', 'Stamina, Dexterity'],
-  [/thief|burglar|smuggler|spy|assassin|pickpocket|locksmith|runaway/i, 'sneak', 'Stealth, Larceny, Alertness', 'Contacts, Alternate Identity', 'Dexterity, Wits'], [/hacker|programmer|developer|engineer|mechanic|technician|inventor|repairer|repairman/i, 'tech', 'Computer, Crafts, Technology, Science', 'Resources, Contacts', 'Intelligence, Dexterity'],
-  [/professor|teacher|student|scholar|librarian|historian|scientist|researcher|archaeologist|curator/i, 'scholar', 'Academics, Science, Occult', 'Library, Mentor, Contacts', 'Intelligence, Perception'],
-  [/painter|sculptor|illustrator|designer|tattoo artist|potter|\bartist\b/i, 'artist', 'Expression, Crafts, Art', 'Fame, Contacts, Dreamers', 'Perception, Dexterity'], [/poet|writer|novelist|author/i, 'artist', 'Expression, Academics, Empathy', 'Fame, Contacts, Dreamers', 'Intelligence, Perception'], [/dancer/i, 'artist', 'Performance, Athletics, Expression', 'Fame, Contacts, Dreamers', 'Dexterity, Stamina'],
-  [/singer|musician|pianist|guitarist|actor|actress|bard/i, 'artist', 'Performance, Expression, Art', 'Fame, Contacts, Dreamers', 'Charisma, Manipulation'],
-  [/priest|nun\b|monk|pastor|preacher|cultist|prophet|chaplain/i, 'mystic', 'Occult, Empathy, Expression', 'Allies, Mentor', 'Charisma, Wits'], [/fortune.?teller|medium|witch|occultist|mystic|shaman|tarot reader|psychic/i, 'mystic', 'Occult, Awareness, Empathy', 'Mentor, Contacts', 'Perception, Manipulation'],
-  [/farmer|ranger|trapper|sailor|fisherman|drifter|homeless|scavenger|hitchhiker|storm chaser|prepper/i, 'survivor', 'Survival, Animal Ken, Alertness', 'Allies, Contacts', 'Stamina, Perception'], [/lawyer|judge|diplomat|politician|con ?artist|gambler|salesman|car dealer|bartender|radio host|publicist|promoter|socialite/i, 'face', 'Subterfuge, Etiquette, Law', 'Contacts, Influence, Resources', 'Manipulation, Wits'],
-  [/manager|\bceo\b|banker|captain|mayor|noble|boss|organizer|coach|owner|activist/i, 'leader', 'Leadership, Politics, Finance', 'Resources, Influence, Retainers', 'Charisma, Manipulation'], [/boxer|bouncer|thug|brawler|gangster|fighter|wrestler|biker|dock worker|bodyguard|vigilante/i, 'bruiser', 'Brawl, Intimidation, Streetwise', 'Contacts, Allies', 'Strength, Stamina'], [/driver|courier|pilot|racer/i, 'sneak', 'Drive, Streetwise, Alertness', 'Contacts, Resources', 'Dexterity, Wits']
-];
-export function jobOf(st) {
-  const said = `${text(st, 'char_concept')} ${text(st, 'char_occupation')} ${text(st, 'char_life')}`;
-  for (const [re, role, abis, backs, attrs] of JOBS) { const m = re.exec(said); if (m) return { word: m[0].toLowerCase().replace('ceo', 'CEO'), role, attrs: split(attrs), abis: split(abis), backs: split(backs) }; }
-  return null;
-}
+/** The work or way of life in what somebody wrote about themselves, or null. */
+export const jobOf = (st) => readConcept(text(st, 'char_concept'), text(st, 'char_occupation'), text(st, 'char_life'));
 /** What the dots look like, once enough of them are placed to say so. */
 function looksLike(st) {
   const c = computeCreation(st);
@@ -191,15 +175,27 @@ function looksLike(st) {
   const l = abilitiesOf(st), score = (r) => r.attr.reduce((s, g, i) => s + r.attrOrder[g].reduce((t, a, j) => t + Math.max(0, val(st, `${st.splat}_attr_${a}`) - 1) * (3 - i) * (3 - j), 0) / 3, 0) + r.picks.slice(0, 6).reduce((s, p, i) => s + (l.find(a => plain(a.name) === p)?.dots || 0) * (6 - i), 0);
   return [...QUICK_ROLES].map(r => [r, score(r)]).sort((a, b) => b[1] - a[1])[0][0].key;
 }
-/** { key, why }: the chosen type first, then the job, then the dots. */
-export function kindOf(st, role = '') {
-  const label = (k) => QUICK_ROLES.find(r => r.key === k)?.label;
-  if (label(role)) return { key: role, why: `fits ${an(label(role))}` };
-  const job = jobOf(st);
-  if (job) return { key: job.role, why: `fits ${an(job.word)}` };
-  const like = looksLike(st);
-  return like ? { key: like, why: `your dots look like ${an(label(like))}` } : null;
+/** What a character goes by, most important first: the concept in their own words, then what they are said to be good at. */
+export const mindOf = (st, role = '') => { const job = jobOf(st); return keysOf([job?.role, ...(job?.more || []), ...keysOf(role)]); };
+const GROUP_OF = { str: 'physical', dex: 'physical', sta: 'physical', cha: 'social', man: 'social', app: 'social', per: 'mental', int: 'mental', wit: 'mental' };
+/** What "Do the rest for me" and the ideas work with. The concept says which Attributes and Abilities lead; a janitor is no brawler. */
+export function mindRole(st, role = '') {
+  const base = roleOf(mindOf(st, role)), job = jobOf(st);
+  if (!base || !job) return base;
+  const lead = job.attrs.map(a => ATTRIBUTES[a]), groups = lead.map(a => GROUP_OF[a]);
+  const own = [...job.abis.map(plain), ...base.picks.filter(p => !job.less.includes(p) || keysOf(role).includes(job.role))];
+  return { ...base, attr: [...new Set([...groups, ...base.attr])], attrOrder: Object.fromEntries(Object.entries(base.attrOrder).map(([g, l]) => [g, [...new Set([...lead.filter(a => GROUP_OF[a] === g), ...l])]])), picks: [...new Set(own)] };
 }
+/** { key, keys, role, whyOf(key), why }, or null. The dots only speak when nobody said anything. */
+export function kindOf(st, role = '') {
+  const job = jobOf(st), said = mindOf(st, role), like = said.length ? '' : looksLike(st), keys = like ? [like] : said;
+  if (!keys.length) return null;
+  const good = (k) => QUICK_ROLES.find(r => r.key === k).good;
+  const whyOf = (k) => (like ? `your dots lean to ${good(k)}` : (job && [job.role, ...job.more].includes(k) ? `fits ${job.said}` : `you picked ${good(k)}`));
+  return { key: keys.join('+'), keys, role: like ? roleOf(keys) : mindRole(st, role), whyOf, why: whyOf(keys[0]) };
+}
+/** What a table holds for this character: [{ name, why }], each with the reason of the key it came from. */
+const likes_ = (kind, table) => (kind ? mixed(table, kind.keys).map(name => ({ name, why: kind.whyOf(kind.keys.find(k => (table[k] || []).includes(name))) })) : []);
 
 const byRole = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, split(v.replace('Summoning, Binding, and Warding', 'Summoning')).map(x => (x === 'Summoning' ? 'Summoning, Binding, and Warding' : x))]));
 export const PATHS = byRole({ healer: 'Healing, Alchemy, Divination', bruiser: 'Hellfire, Shapeshifting', soldier: 'Hellfire, Conjuration', sneak: 'Illusion, Shadows, Conveyance', face: 'Fascination, Illusion', leader: 'Fascination, Fortune', investigator: 'Divination, Ephemera', mystic: 'Divination, Ephemera, Oneiromancy', tech: 'Enchantment, Conjuration, Necronics', artist: 'Illusion, Fascination', scholar: 'Alchemy, Summoning, Binding, and Warding, Fortune, Divination', survivor: 'Healing, Weather Control, Shapeshifting' });
@@ -241,7 +237,7 @@ const expand = (names) => names.flatMap(n => GROUPS[n] || [n]);
 const OWN = (st) => (st.splat === 'vampire' ? CLAN_DISCIPLINES[clanOf(st)] || [] : (hasVitae(st) ? ownDisciplines(st).filter(d => DISCIPLINE[d]) : []));
 /** Attributes and Abilities by what this character is, in the order the reasons count. The type comes last. */
 function attributeIdeas(st, role) {
-  const kind = kindOf({ ...st, dots: {} }, role), type = QUICK_ROLES.find(r => r.key === kind?.key), home = kin(st), job = jobOf(st);
+  const kind = kindOf({ ...st, dots: {} }, role), type = kind?.role, home = kin(st), job = jobOf(st);
   const word = Object.fromEntries(Object.entries(ATTRIBUTES).map(([n, k]) => [k, n])), order = type ? type.attr.flatMap(g => type.attrOrder[g].map(a => word[a])) : Object.keys(ATTRIBUTES);
   const sorted = (l) => [...l].sort((a, b) => order.indexOf(a) - order.indexOf(b));
   const uses = {}; // Attribute: the powers that lean on it
@@ -255,10 +251,11 @@ function attributeIdeas(st, role) {
   const w = waysOf(st), ways = w ? leanedOn(wayAbilities(st, type?.picks).slice(0, 6).map(a => a.name)).map(x => ({ name: x.name, why: `${uses_(x.by)}, and your ${w.own ? 'practice' : 'group'} needs ${x.by.length > 1 ? 'them' : 'it'} (${w.page})` })) : [];
   const good = abilitiesOf(st).filter(a => a.dots >= 3), dots = leanedOn(good.map(a => a.name)).map(x => ({ name: x.name, why: `your ${uses_(x.by)}` }));
   const mine = typeOf(st) === 'Sorcerer' && !casts.length ? sorted(['Intelligence', 'Wits', 'Perception', 'Charisma', 'Manipulation']).slice(0, 1).map(name => ({ name, why: 'you can cast with it, so one high one is worth a lot' })) : [];
-  return { type: type ? order.slice(0, 3).map(name => ({ name, why: kind.why })) : [], own: [casts, home ? sorted(expand(home.attrs)).map(name => ({ name, why: home.why })) : [], powers, ways, mine, (job?.attrs || []).map(name => ({ name, why: `${an(job.word)} needs it` })), dots] };
+  const whose = (name) => kind.whyOf(kind.keys.find(k => { const q = roleOf(k); return q.attrOrder[q.attr[0]].slice(0, 2).includes(ATTRIBUTES[name]); }) || kind.keys[0]);
+  return { type: type ? order.slice(0, 3).map(name => ({ name, why: whose(name) })) : [], own: [casts, (job?.attrs || []).map(name => ({ name, why: `${job.said} needs it` })), home ? sorted(expand(home.attrs)).map(name => ({ name, why: home.why })) : [], powers, ways, mine, dots] };
 }
 function abilityIdeas(st, role, sheet, traits) {
-  const kind = kindOf(st, role), type = QUICK_ROLES.find(r => r.key === kind?.key), job = jobOf(st), home = kin(st), likes = type?.picks || [], uses = {};
+  const kind = kindOf(st, role), type = kind?.role, job = jobOf(st), home = kin(st), likes = type?.picks || [], uses = {};
   OWN(st).forEach(d => DISCIPLINE[d].filter(p => p[1] && attr(st, p[0]) >= 2).forEach(p => { if (!uses[p[1]]?.includes(d)) (uses[p[1]] ||= []).push(d); }));
   if (st.splat === 'werewolf') [...new Set(giftSources(st).flatMap(giftNames))].forEach(g => (GIFT[g] || []).filter(p => p[1] && (!p[0] || attr(st, p[0]) >= 3)).forEach(p => (uses[p[1]] ||= []).push(g)));
   const powers = Object.entries(uses).sort((a, b) => b[1].length - a[1].length).map(([name, l]) => ({ name, why: `${uses_(l.slice(0, 2))}${st.splat === 'werewolf' && l.length > 2 ? `, and ${l.length - 2} more` : ''}` }));
@@ -269,7 +266,7 @@ function abilityIdeas(st, role, sheet, traits) {
   const faith = typeOf(st) === 'Kinain' ? [{ name: 'Awareness', why: 'you see things others can\u2019t' }] : (typeOf(st) === 'Ghoul' ? [{ name: 'Occult', why: 'you have to know what feeds you' }] : []);
   const kenning = st.splat === 'changeling' ? [{ name: 'Kenning', why: 'without it you miss most things fae' }] : [];
   const spot = computeCreation(st).abilities.left <= 12 ? weakSpot(st, traits) : null; // half way, and still nothing to notice or dodge with
-  return { type: type ? type.picks.slice(0, 6).map((name, i) => ({ name, why: kind.why, most: i ? 2 : 3 })) : [], own: [spot ? [spot] : [], magic, wayAbilities(st, likes), (job?.abis || []).map((name, i) => ({ name, why: `${an(job.word)} needs it`, most: i ? 2 : 3 })), powers, (home?.abis || []).map(name => ({ name, why: home.why })), kenning, faith, dots] };
+  return { type: type ? type.picks.slice(0, 6).map((name, i) => ({ name, why: kind.whyOf(kind.keys.find(k => roleOf(k).picks.slice(0, 6).includes(name)) || kind.keys[0]), most: i ? 2 : 3 })) : [], own: [spot ? [spot] : [], magic, (job?.abis || []).map((name, i) => ({ name, why: `${job.said} needs it`, most: i ? 2 : 3 })), wayAbilities(st, likes), powers, (home?.abis || []).map(name => ({ name, why: home.why })), kenning, faith, dots] };
 }
 /** What this character leans to, for "Do the rest for me": { attrs: { str: weight }, abis: { plainname: weight } }. */
 export function leanings(st, role = '', traits = []) {
@@ -305,9 +302,9 @@ export function suitBackgrounds(st, { role = '' } = {}) {
   if (!part || !left(st, 'Backgrounds')) return [];
   const offered = choices(st, part).flatMap(g => g.items), kind = kindOf(st, role), job = jobOf(st), home = kin(st), needs = tribeRules(st)?.needs || { 'Silver Fangs': ['Pure Breed', 1] }[kinTribe(st)];
   const extra = { mage: ['Avatar', 'raises the Quintessence you start with'], wraith: ['Memoriam', 'raises the Pathos you start with'], Consor: ['Mentor', 'a consor needs 1: the mage you work with'], Kinain: ['Faerie Blood', 'lets you learn more Arts later'], Ghoul: ['Domitor', 'says who feeds you'] }[typeOf(st) || st.splat];
-  const own = [needs ? [{ name: needs[0], why: `your tribe needs ${needs[1]}`, need: needs[1] }] : [], (home?.backs || []).map(name => ({ name, why: home.why })), extra ? [{ name: extra[0], why: extra[1] }] : [], (job?.backs || []).map(name => ({ name, why: `${an(job.word)} would have it` })), goesWith(st, 'Backgrounds', offered.map(o => o.name))];
+  const own = [needs ? [{ name: needs[0], why: `your tribe needs ${needs[1]}`, need: needs[1] }] : [], (home?.backs || []).map(name => ({ name, why: home.why })), extra ? [{ name: extra[0], why: extra[1] }] : [], (job?.backs || []).map(name => ({ name, why: `${job.said} would have it` })), goesWith(st, 'Backgrounds', offered.map(o => o.name))];
   const able = (l) => l.map(x => ({ ...x, name: offered.find(o => plain(o.name) === plain(x.name))?.name })).filter(x => x.name && (rowFor(st, part, x.name)?.dots || 0) < (x.need || 2) && !blockedNote(backgroundNote(st, x.name)) && !/discouraged|double|serve|animals/.test(backgroundNote(st, x.name)) && fitsRow(st, part, x.name));
-  return blend(own.map(able), able(kind ? BACKGROUNDS[kind.key].map(name => ({ name, why: kind.why })) : [])).map(x => ({ name: x.name, why: x.why, part }));
+  return blend(own.map(able), able(likes_(kind, BACKGROUNDS))).map(x => ({ name: x.name, why: x.why, part }));
 }
 
 /** Disciplines, Numina, Arts and Arcanoi. Somebody with two of them sees both ways on: raise one, or start another. */
@@ -319,7 +316,7 @@ export function suitPowers(st, part, { role = '' } = {}) {
   if (!left(st, label)) return [];
   const mine = rowsOn(st, part).filter(r => r.dots && !(kindName === 'Arts' && isRealm(r.name)));
   const name = (n) => offered.find(o => plain(o.replace(/\s*\(Hunters Hunted II\)$/, '')) === plain(n)), dice = (table) => offered.map(n => ({ name: n, ...lean(st, table[n.replace(/\s*\(Hunters Hunted II\)$/, '')]) })).filter(x => x.why).sort((a, b) => b.score - a.score);
-  const taste = (table) => (kind ? table[kind.key].map(n => ({ name: name(n), why: kind.why })) : []), goes = () => goesWith(st, kindName, offered.map(o => o));
+  const taste = (table) => likes_(kind, table).map(x => ({ ...x, name: name(x.name) })), goes = () => goesWith(st, kindName, offered.map(o => o));
   let own = [], typed = [], most = 3;
   if (kindName === 'Disciplines') { own = [dice(DISCIPLINE)]; most = st.splat === 'vampire' && offered.length <= 3 ? 1 : 2; if (addonOf(st)) own[0] = own[0].filter(x => plain(x.name) !== 'potence' && (ownDisciplines(st).length || PHYSICAL.includes(x.name))); if (!own[0].length && addonOf(st)) own = [[{ name: 'Fortitude', why: 'any ghoul can learn it, and it keeps you alive' }, { name: 'Celerity', why: 'any ghoul can learn it' }].filter(x => offered.includes(x.name))]; }
   else if (kindName === 'Powers') { own = [FOMOR_COMMON.some(n => hasPower(st, n)) ? [] : [{ name: 'Armored Skin', why: 'you need one of three, and this one is always useful (W20 p.429)' }], hasPower(st, DELIRIUM) ? [] : [{ name: DELIRIUM, why: 'nearly every fomor has it (W20 p.429)' }], goes()]; typed = taste(FREAKS); }
@@ -346,32 +343,28 @@ export function suitPowers(st, part, { role = '' } = {}) {
 function kinainRealms(st, part, kind) {
   if (!left(st, 'Realms')) return [];
   const h = heritageOf(st), has = h && hasPower(st, REALM[h][0]);
-  return mix([h && !has ? [{ name: REALM[h][0], why: `your heritage\u2019s own, so it needs your first dot (C20 p.${REALM[h][1]})` }] : [], has || !h ? (kind ? REALMS[kind.key].map(n => ({ name: n, why: kind.why })) : [{ name: 'Actor', why: 'reaches people, so your Art works on them' }]) : []].map(l => l.filter(x => fitsRow(st, part, x.name)))).map(x => ({ name: x.name, why: x.why, part }));
+  return mix([h && !has ? [{ name: REALM[h][0], why: `your heritage\u2019s own, so it needs your first dot (C20 p.${REALM[h][1]})` }] : [], has || !h ? (kind ? likes_(kind, REALMS) : [{ name: 'Actor', why: 'reaches people, so your Art works on them' }]) : []].map(l => l.filter(x => fitsRow(st, part, x.name)))).map(x => ({ name: x.name, why: x.why, part }));
 }
 
 /* ---------- what "Do the rest for me" leans on ---------- */
 
 const DISCIPLINES = byRole({ healer: 'Auspex, Presence, Fortitude', bruiser: 'Potence, Fortitude, Celerity', soldier: 'Celerity, Fortitude, Potence', sneak: 'Obfuscate, Celerity, Auspex', face: 'Presence, Dominate, Auspex', leader: 'Dominate, Presence, Fortitude', investigator: 'Auspex, Obfuscate, Dominate', mystic: 'Auspex, Obfuscate, Animalism', tech: 'Auspex, Obfuscate, Fortitude', artist: 'Presence, Auspex, Celerity', scholar: 'Auspex, Dominate, Fortitude', survivor: 'Fortitude, Animalism, Protean' });
 /** Three Disciplines that go with a type, best first. */
-export const suitDisciplines = (st, role) => DISCIPLINES[kindOf(st, role)?.key] || ['Celerity', 'Fortitude', 'Auspex'];
+export const suitDisciplines = (st, role) => { const l = mixed(DISCIPLINES, kindOf(st, role)?.key); return l.length ? l : ['Celerity', 'Fortitude', 'Auspex']; };
 /** Arts that go with a type first, then with the Abilities. */
-export const likedArts = (st, role) => [...new Set([...(kindOf(st, role) ? ARTS[kindOf(st, role).key] : []), ...goesWith(st, 'Arts').slice(0, 2).map(x => x.name)])];
+export const likedArts = (st, role) => [...new Set([...mixed(ARTS, kindOf(st, role)?.key), ...goesWith(st, 'Arts').slice(0, 2).map(x => x.name)])];
 /** Spheres by the group's own, the type, and what goes with the Abilities: plain names, best first, without repeats. */
 export function likedSpheres(st, role) {
-  const aff = affinityOf(st), kind = kindOf(st, role), by = kind ? SPHERES[kind.key] : [];
+  const aff = affinityOf(st), kind = kindOf(st, role), by = mixed(SPHERES, kind?.key);
   return [...new Set([...(Array.isArray(aff) ? by.filter(n => aff.includes(plain(n))) : []), ...by, ...goesWith(st, 'Spheres').slice(0, 2).map(x => x.name)].map(plain))];
 }
 /** The kith's own Realm, Actor, and what the type works on. */
 export function likedRealms(st, role) {
   const kith = Object.keys(REALM).find(k => plain(text(st, 'char_kith')) === plain(k)), kind = kindOf(st, role);
-  return [...new Set([...(kith ? [REALM[kith][0]] : []), 'Actor', ...(kind ? REALMS[kind.key] : [])])].slice(0, 3);
+  return [...new Set([...(kith ? [REALM[kith][0]] : []), 'Actor', ...mixed(REALMS, kind?.key)])].slice(0, 3);
 }
 /** The most Resources somebody's work explains: 3 for the well paid, 1 for people with next to nothing, otherwise 2. */
-export function meansOf(st) {
-  const said = `${text(st, 'char_concept')} ${text(st, 'char_occupation')} ${text(st, 'char_life')}`;
-  if (/runaway|drifter|homeless|scavenger|hitchhiker|street|struggling|starving|student|squatter|refugee|fallen|crooked|monk|\bnun\b/i.test(said)) return 1;
-  return /\bceo\b|banker|lawyer|judge|surgeon|doctor|socialite|politician|diplomat|noble|mayor|owner|publicist|architect|executive|dealer|celebrity|gangster|boss|heir|collector/i.test(said) ? 3 : 2;
-}
+export const meansOf = (st) => { const job = jobOf(st); return job ? job.means : (isPoor(text(st, 'char_concept'), text(st, 'char_occupation'), text(st, 'char_life')) ? 1 : 2); };
 /** Abilities the first powers are rolled with: [{ power, any: [plain names] }]. Vampires only, who have theirs before they place Abilities. */
 export function powerNeeds(st) {
   if (st.splat !== 'vampire') return [];
@@ -390,25 +383,25 @@ export function suitSpheres(st, { role = '' } = {}) {
   const own = Array.isArray(aff) ? aff.map(n => ({ name: high(n), why: 'an Affinity Sphere of your group, and you need a dot in one' })) : [];
   const need = own.length > 0 && !own.some(x => val(st, id(x.name)));
   const able = (l) => l.filter(x => id(x.name) in st.dots && val(st, id(x.name)) < 3 && !(isBatini(st) && x.name === 'Entropy') && fitsDot(st, id(x.name), x.name));
-  return (need ? mix([able(own)]) : blend([able(own.filter(x => val(st, id(x.name)))).map(x => ({ ...x, why: 'your group\u2019s Affinity, and you have a start in it' })), able(goesWith(st, 'Spheres'))], able(kind ? SPHERES[kind.key].map(n => ({ name: n, why: kind.why })) : []))).map(x => ({ name: x.name, why: x.why, id: id(x.name) }));
+  return (need ? mix([able(own)]) : blend([able(own.filter(x => val(st, id(x.name)))).map(x => ({ ...x, why: 'your group\u2019s Affinity, and you have a start in it' })), able(goesWith(st, 'Spheres'))], able(likes_(kind, SPHERES)))).map(x => ({ name: x.name, why: x.why, id: id(x.name) }));
 }
 export function suitRealms(st, { role = '' } = {}) {
   if (st.splat !== 'changeling' || !left(st, 'Realms')) return [];
   const kith = Object.keys(REALM).find(k => plain(text(st, 'char_kith')) === plain(k)), kind = kindOf(st, role), id = (n) => `changeling_adv_2_${plain(n)}`;
-  return mix([kith ? [{ name: REALM[kith][0], why: `your kith\u2019s own, so it is easier for you (C20 p.${REALM[kith][1]})` }] : [], val(st, id('actor')) + val(st, id('fae')) ? [] : [{ name: 'Actor', why: 'without Actor or Fae your magic can\u2019t touch people' }], kind ? REALMS[kind.key].map(n => ({ name: n, why: kind.why })) : []].map(l => l.filter(x => id(x.name) in st.dots && val(st, id(x.name)) < 3 && fitsDot(st, id(x.name), x.name)))).map(x => ({ ...x, id: id(x.name) }));
+  return mix([kith ? [{ name: REALM[kith][0], why: `your kith\u2019s own, so it is easier for you (C20 p.${REALM[kith][1]})` }] : [], val(st, id('actor')) + val(st, id('fae')) ? [] : [{ name: 'Actor', why: 'without Actor or Fae your magic can\u2019t touch people' }], likes_(kind, REALMS)].map(l => l.filter(x => id(x.name) in st.dots && val(st, id(x.name)) < 3 && fitsDot(st, id(x.name), x.name)))).map(x => ({ ...x, id: id(x.name) }));
 }
 
 /** Societies that cast with what somebody is best at (M20 Sorcerer p.80-95). */
 export function suitSocieties(st, { role = '' } = {}) {
   if (text(st, 'char_affiliation')) return [];
-  const best = Math.max(...Object.keys(ATTRIBUTES).map(a => attr(st, a))), kind = kindOf(st, role), likes = kind ? PATHS[kind.key] : [];
+  const best = Math.max(...Object.keys(ATTRIBUTES).map(a => attr(st, a))), kind = kindOf(st, role), likes = mixed(PATHS, kind?.key);
   if (best < 3) return FELLOWSHIPS.map(f => [f, likes.filter(p => f[3].includes(p))]).filter(([, l]) => l.length).sort((a, b) => b[1].length - a[1].length).slice(0, 3).map(([f, l]) => ({ name: f[0], why: `teaches ${list(l.slice(0, 2))}, and that ${kind.why}` }));
   return FELLOWSHIPS.map(f => { const own = f[2].filter(a => attr(st, a) === best), paths = likes.filter(p => f[3].includes(p)); return { name: f[0], own, paths, score: own.length * 2 + paths.length * 1.5 }; }).filter(x => x.own.length).sort((a, b) => b.score - a.score).slice(0, 3)
     .map(x => ({ name: x.name, why: `casts with ${list(x.own)}, your best${x.paths.length ? `, and teaches ${x.paths[0]}` : ''}` }));
 }
 /** Practices whose Abilities somebody really has. A long list in the book earns no extra points. */
 export function suitPractices(st, { role = '', most = 3 } = {}) {
-  const likes = QUICK_ROLES.find(r => r.key === kindOf(st, role)?.key)?.picks || [], at = (a) => { const i = likes.indexOf(plain(a.name)); return i < 0 ? 99 : i; };
+  const likes = kindOf(st, role)?.role.picks || [], at = (a) => { const i = likes.indexOf(plain(a.name)); return i < 0 ? 99 : i; };
   const strong = abilitiesOf(st).filter(a => a.dots >= 2).sort((a, b) => b.dots - a.dots || at(a) - at(b));
   return Object.keys(PRACTICE_ABILITIES).map(name => { const mine = strong.filter(a => suits(name, a.name)); return { name, mine, score: mine.reduce((s, a) => s + a.dots * (at(a) < 3 ? 2 : 1), 0) / Math.sqrt(PRACTICE_ABILITIES[name][1].length) }; })
     .filter(x => x.mine.length > 1 || x.mine[0]?.dots >= 3).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)).slice(0, most).map(x => ({ name: x.name, why: `uses your ${list(x.mine.slice(0, 2).map(a => a.name))}` }));
@@ -441,7 +434,7 @@ export function suitMerits(st, { role = '' } = {}) {
   const strong = MERITS[book].filter(m => free(m) && m.cost <= c.freebies.left).map(m => { const t = [...m.tags].sort((a, b) => level(b) - level(a))[0]; return { m, t, score: level(t) }; }).filter(x => x.score >= 2).sort((a, b) => b.score - a.score).slice(0, 2).map(({ m, t }) => ({ name: m.name, cost: m.cost, why: `builds on your ${t}`, page: page(m) }));
   const sense = MERITS[book].find(m => m.tags[0] === 'new' && free(m) && m.cost <= c.freebies.left);
   const flawed = Object.keys(st.inputs).filter(k => /_flaw_\d+_cost$/.test(k)).reduce((s, k) => s + (parseInt(st.inputs[k], 10) || 0), 0);
-  const flaw = FLAWS[book].filter(f => free(f) && f.cost + flawed <= 7).find(f => (f.tags[0] === 'weak' ? attr(st, 'Charisma') === 1 : kind && f.tags.includes(kind.key)));
+  const flaw = FLAWS[book].filter(f => free(f) && f.cost + flawed <= 7).find(f => (f.tags[0] === 'weak' ? attr(st, 'Charisma') === 1 : kind && kind.keys.some(k => f.tags.includes(k))));
   return [...strong, ...(sense ? [{ name: sense.name, cost: sense.cost, why: 'kind to a new player', page: page(sense) }] : []), ...(flaw ? [{ name: flaw.name, cost: flaw.cost, why: flaw.tags[0] === 'weak' ? 'goes with your low Charisma' : kind.why, page: page(flaw), flaw: true }] : [])];
 }
 /** The Ability somebody will miss at the table. */
