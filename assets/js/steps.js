@@ -2,6 +2,7 @@
  * steps.js: guided creation. The real sheet, one part at a time, with a bar that says what is left.
  * It has no copy of the character: hiding the other parts is all it does, so leaving it loses nothing.
  */
+import { ORDERED, RANKS, choose } from './order.js';
 import { computeCreation, nextStep } from './creation.js';
 import { freebieOffers } from './buy.js';
 import { freebieNote, groupOf } from './starting.js';
@@ -42,8 +43,16 @@ export function guidedSteps(c, { affordable = true, name = '', xp = null, state 
   const more = (n, what) => `${n} more ${n === 1 ? what : `${what}s`}`;
   const paid = freebieNote(c);
   const say = (...parts) => parts.filter(Boolean).join(' ');
-  const block = (b, first, always = '') => (!b.started ? `Put ${b.priorities[0]} dots in your best group, ${b.priorities[1]} in the second and ${b.priorities[2]} in the third. ${first}`
-    : say(b.left ? `${b.groups.map(g => `${g.name}: ${g.over ? `${g.over} from Freebies` : (g.left ? `${g.left} more` : 'done')}`).join(', ')}.` : 'All placed.', b.left ? always : '', paid));
+  const block = (b, first, always = '') => {
+    const [hi, mid, lo] = b.priorities, names = b.groups.map(g => g.name);
+    if (!b.decided) { // no "9 more" before somebody has said nine of what
+      const top = b.ranks.indexOf(0), some = b.ranks.some(r => r !== null);
+      return say(some ? (top >= 0 ? `${names[top]}: ${hi}. Which group comes next, with ${mid}?` : 'Which group gets the most?') : `${andList(names)} get ${hi}, ${mid} and ${lo} dots, in the order you like. Which one gets the most?`, b.started ? `Placed so far: ${b.groups.map(g => `${g.name} ${g.spent}`).join(', ')}.` : '');
+    }
+    if (!b.left) return say('All placed.', paid);
+    const order = [...b.groups].sort((x, y) => y.slot - x.slot);
+    return say(`${order.map(g => `${g.name} ${g.spent} of ${g.slot}`).join(', ')}.`, always || first);
+  };
   const beyond = Boolean(c.xp?.beyond);
   const st = state || { splat: c.splat, inputs: {}, dots: {} };
   const gaps = state ? courseGaps(st, c) : {};
@@ -116,6 +125,54 @@ function tag(root) {
   root.querySelector('.human-type')?.classList.add('not-in-steps');
   const focus = root.querySelector('.mage-focus');
   if (focus) { focus.dataset.step = 'groups'; focus.children[0].dataset.group = 'Focus'; }
+}
+
+/* ---------- which group gets the most ---------- */
+
+let gate = ''; // this step was opened without choosing
+let told = null; // { key, at }: a dot was pressed too early, in this column
+const here = () => `${api.slot()}|${cur}`;
+const columnsOf = (step) => [...(document.querySelectorAll(`#splat-${api.splat()} > .row[data-step="${step}"] > .col`) || [])];
+/** A dot pressed before the choice places nothing: the page says what comes first, and only then shows the way round. */
+export function fenced(box) {
+  if (!inSteps() || !ORDERED.includes(cur) || gate === here()) return false;
+  const at = columnsOf(cur).findIndex(c => c.contains(box));
+  if (at < 0) return false;
+  const b = computeCreation(api.capture())[cur];
+  if (b.decided || b.started) return false;
+  told = { key: here(), at };
+  drawSteps();
+  const col = columnsOf(cur)[at], pick = col.querySelector('.rank-pick');
+  pick.scrollIntoView({ block: 'center' });
+  pick.querySelector('button').focus({ preventScroll: true });
+  return true;
+}
+let ranksDrawn = '';
+function drawRanks(data) {
+  const on = data && ORDERED.includes(cur) ? data.c[cur] : null, closed = Boolean(on) && !on.decided && !on.started && gate !== here();
+  document.body.classList.toggle('steps-fenced', closed);
+  const said = on && told?.key === here() && closed ? told.at : -1;
+  // drawn again only when it says something else: taking a button away from under the focus starts another drawing
+  const now = on ? JSON.stringify([here(), on.groups.map(g => [g.spent, g.slot, g.over]), on.ranks, on.decided, on.left, closed, said]) : '';
+  if (now === ranksDrawn && document.querySelectorAll('.rank-pick').length === (on ? columnsOf(cur).length : 0)) return;
+  ranksDrawn = now;
+  const focus = document.activeElement?.closest('.rank-pick') ? document.activeElement.dataset.rank : '';
+  document.querySelectorAll('.rank-pick').forEach(n => n.remove());
+  if (!on) return;
+  columnsOf(cur).forEach((col, at) => {
+    const g = on.groups[at], rank = on.ranks[at];
+    if (!g) return;
+    const pick = el('div', { className: `rank-pick no-print${closed ? ' is-first' : ''}${said >= 0 ? ' is-asked' : ''}` },
+      el('div', { className: 'rank-row', role: 'group', ariaLabel: `Dots for ${g.name}` }, ...on.priorities.map((n, r) => {
+        const b = el('button', { type: 'button', onclick: () => { told = null; api.order(cur, choose(on.ranks, at, r)); } }, el('b', { textContent: String(n) }), el('small', { textContent: RANKS[r] }));
+        b.dataset.rank = `${at}${r}`; b.setAttribute('aria-pressed', String(rank === r)); b.setAttribute('aria-label', `${g.name}: ${RANKS[r].toLowerCase()}, ${n} dots`);
+        return b;
+      })),
+      el('p', { className: `rank-now${on.decided && g.over && on.left ? ' is-over' : ''}`, textContent: on.decided ? (g.over ? (on.left ? `${g.over} too many` : `All ${g.slot} placed, ${g.over} from Freebies`) : (g.left ? `${g.spent} of ${g.slot} placed` : `All ${g.slot} placed`)) : (rank !== null ? `${g.spent} of ${on.priorities[rank]} placed` : (on.started ? `${g.spent} placed. Not chosen yet.` : '')) }),
+      said === at ? el('p', { className: 'rank-told', role: 'alert' }, 'First choose which group gets the most. ', button('Place dots without choosing', () => { gate = here(); told = null; drawSteps(); }, 'link-btn', 'gate')) : null);
+    (col.querySelector(':scope > .section-header-flex, :scope > .sub-col-title') || col.firstElementChild).after(pick);
+  });
+  if (focus) document.querySelector(`.rank-pick [data-rank="${focus}"]`)?.focus({ preventScroll: true });
 }
 
 export const inSteps = () => document.body.classList.contains('mode-steps');
@@ -399,7 +456,7 @@ export function drawSteps() {
   document.body.classList.toggle('mode-steps', on);
   byId('stepBar').hidden = byId('stepNav').hidden = !on;
   byId('stepPanel').hidden = true;
-  if (!on) { document.body.classList.remove('steps-bare'); shownFor = ''; if (was) api.relayout(); api.drawn(); return; }
+  if (!on) { drawRanks(null); document.body.classList.remove('steps-bare'); shownFor = ''; if (was) api.relayout(); api.drawn(); return; }
   const data = seen = list();
   if (shownFor !== api.slot()) { shownFor = api.slot(); const begun = data.c.attributes.started || !data.c.identity.length && api.hasList(); cur = (left().slot === api.slot() && left().step) || data.steps.find(s => !s.done && !(s.optional && begun))?.key || 'review'; }
   const all = [...data.steps, { key: 'review', label: 'Review', groups: ['Story'], done: false, need: 'A last look before you play.' }];
@@ -444,6 +501,7 @@ export function drawSteps() {
   shownStep = cur;
   if (!typing && !(cur === 'freebies' && askingXp && byId('stepPanel').querySelector('.step-xp') && byId('stepPanel').contains(document.activeElement))) byId('stepPanel').replaceChildren(...kids);
   markSuits(data.st, cur, now.groups);
+  drawRanks(data);
   if (kept) document.querySelector(`#stepBar [data-step="${kept}"], [data-act="${kept}"]:not([hidden])`)?.focus({ preventScroll: true });
   byId('stepList').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   api.drawn();

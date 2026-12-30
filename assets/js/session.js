@@ -89,13 +89,21 @@ export function openOwnRoll() {
   const d = windowFor('ownRollWindow', 'Build a roll'), traits = api.traits();
   const kinds = [['Attributes', /_attr_/], ['Abilities', /_(custom_)?abi_/], ['Powers and the rest', /./]], used = new Set();
   const groups = kinds.map(([label, re]) => [label, traits.filter(t => re.test(t.id) && !used.has(t.id) && (t.val > 0 || /_(attr|abi)_/.test(t.id)) && used.add(t.id))]).filter(([, l]) => l.length);
-  const pick = (first) => el('select', {}, el('option', { value: '', textContent: first }), ...groups.map(([label, l]) => el('optgroup', { label }, ...l.map(t => el('option', { value: t.id, textContent: `${t.name.replace(/\s*\?$/, '')} ${t.val}` })))));
+  const listed = (ls) => ls.map(([label, l]) => el('optgroup', { label }, ...l.map(t => el('option', { value: t.id, textContent: `${t.name.replace(/\s*\?$/, '')} ${t.val}` }))));
+  const pick = (first) => el('select', {}, el('option', { value: '', textContent: first }), ...listed(groups));
+  /** A pool is one Attribute and one Ability at most: what one list has taken is not in the other. */
+  const lock = (from, to) => {
+    const kind = groups.find(([, l]) => l.some(t => t.id === from.value))?.[0], was = to.value;
+    to.replaceChildren(to.options[0], ...listed(groups.filter(([label]) => label !== kind || kind === kinds[2][0]).map(([label, l]) => [label, l.filter(t => t.id !== from.value)])));
+    to.value = was;
+  };
   const name = el('input', { type: 'text', maxLength: 40, placeholder: 'Such as Pick the vault', autocomplete: 'off' }), a = pick('Choose one'), b = pick('None');
   const extra = el('input', { type: 'number', min: -10, max: 20, value: 0, inputMode: 'numeric' }), diff = el('select', {}, ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => el('option', { value: n, textContent: n, selected: n === 6 })));
   const total = el('p', { className: 'helper-note' });
   const spec = () => { const list = [a, b].map(s => traits.find(t => t.id === s.value)).filter(Boolean); return { list, mod: Math.trunc(Number(extra.value)) || 0 }; };
   const say = () => { const { list, mod } = spec(), n = Math.max(0, list.reduce((s, t) => s + t.val, 0) + mod); total.textContent = list.length ? `${n} ${n === 1 ? 'die' : 'dice'}` : 'Pick at least one trait.'; };
   [a, b, extra].forEach(x => x.addEventListener('input', say));
+  a.addEventListener('change', () => lock(a, b)); b.addEventListener('change', () => lock(b, a));
   say();
   const save = () => {
     const { list, mod } = spec(), rolls = api.rolls();

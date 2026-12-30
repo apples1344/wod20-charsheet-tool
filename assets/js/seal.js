@@ -88,9 +88,30 @@ function stateOf() {
   return { ...p, words: `${p.done} of ${p.total} steps done`, short: `${p.done} of ${p.total} done` };
 }
 
+/** The mark in the browser tab, in the material of the game in view. Drawn to a picture, because not every browser takes an SVG there. */
+let tabFor = '';
+function drawTab(splat) {
+  const key = `${splat}|${look}`;
+  if (key === tabFor) return;
+  tabFor = key;
+  const [shape, xx] = lookOn() ? MADE_OF[splat] || MADE_OF.mortal : PLAIN;
+  const accent = getComputedStyle(document.body).getPropertyValue('--accent-color').trim() || '#8b0000';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="4 4 112 112">${shape}<g transform="translate(-9 -9) scale(1.15)">${xx}</g></svg>`.replaceAll('var(--accent-color)', accent);
+  const img = new Image();
+  img.onload = () => {
+    if (key !== tabFor) return; // another game was chosen meanwhile
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    c.getContext('2d').drawImage(img, 0, 0, 64, 64);
+    document.querySelector('link[rel="icon"]').href = c.toDataURL('image/png');
+  };
+  img.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
 let drawn = '', now = null;
 export function drawSeal() {
   if (!api) return;
+  drawTab(api.splat());
   now = stateOf();
   const key = [api.splat(), look, now.done, now.total, now.words, now.hurt].join('|');
   if (key === drawn) return;

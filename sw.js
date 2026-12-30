@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wod20-sheet-22dadc1c29';
+const CACHE_NAME = 'wod20-sheet-b09e8e7416';
 const CORE_ASSETS = [
   './',
   './index.html'
@@ -23,6 +23,7 @@ const OPTIONAL_ASSETS = [
   './assets/js/lists.js',
   './assets/js/find-roll.js',
   './assets/js/steps.js',
+  './assets/js/order.js',
   './assets/js/seal.js',
   './assets/js/dice-designs.js',
   './assets/js/dice-physics.js',
@@ -37,6 +38,7 @@ const OPTIONAL_ASSETS = [
   './assets/css/refresh.css',
   './assets/css/materials.css',
   './assets/css/print.css',
+  './assets/css/print-game.css',
   './assets/css/dice3d.css',
   './assets/css/storyteller.css',
   './assets/js/app.js',

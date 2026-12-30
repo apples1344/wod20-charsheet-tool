@@ -141,7 +141,7 @@ test('one next step at a time, and none on finished samples', () => {
 test('the next step names the group that still needs dots', () => {
   const at = (p, s, m) => ({ splat: 'vampire', inputs: { vampire_char_clan: 'Brujah', vampire_char_gen: '13th' }, health: {}, dots: Object.fromEntries([['str', p[0]], ['dex', p[1]], ['sta', p[2]], ['cha', s[0]], ['man', s[1]], ['app', s[2]], ['per', m[0]], ['int', m[1]], ['wit', m[2]]].map(([k, v]) => [`vampire_attr_${k}`, v])) });
   const notes = (st) => nextStep(computeCreation(st)).parts.map(x => `${x.name} ${x.note}`);
-  assert.deepEqual(notes(at([3, 1, 1], [1, 1, 1], [1, 1, 1])), ['Physical 5 more', 'Social 5 more', 'Mental 3 more']);
+  assert.deepEqual(notes(at([3, 1, 1], [1, 1, 1], [1, 1, 1])), ['Physical 2 placed', 'Social 0 placed', 'Mental 0 placed'], 'nobody has said which group gets the most');
   const last = at([4, 4, 1], [1, 4, 1], [1, 4, 3]);
   assert.deepEqual(notes(last), ['Physical 1 more', 'Social done', 'Mental done']);
   assert.equal(nextStep(computeCreation(last)).group, 'Physical');

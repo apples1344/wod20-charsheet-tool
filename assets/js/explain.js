@@ -70,23 +70,39 @@ export function explainResult(result, { specialty = false, willpower = false } =
 
 /* ---------- the same roll somewhere else ---------- */
 
-/** One-time setup for Avrae: a custom command that counts successes the Storyteller way. */
+/**
+ * One-time setup for Avrae: a custom command that counts successes the Storyteller way, and says what was
+ * rolled, with what, and how it got to the total. No indented lines: Discord loses them.
+ */
 export const AVRAE_SETUP = `!servalias wod echo <drac2>
 a = &ARGS&
 n = min(max(int(a[0]), 1), 50)
 d = min(max(int(a[1]), 2), 10) if len(a) > 1 else 6
-spec = "spec" in a
-wp = "wp" in a
+spec = "spec" in a[2:]
+wp = "wp" in a[2:]
+name = " ".join([x for x in a[2:] if x != "spec" and x != "wp"])
 r = [randint(1, 11) for i in range(n)]
 ones = len([x for x in r if x == 1])
 hits = len([x for x in r if x >= d])
 tens = len([x for x in r if x == 10]) if spec else 0
-net = hits + tens - ones
-net = max(net, 0) + 1 if wp else net
+lost = min(ones, hits + tens)
+net = hits + tens - lost + (1 if wp else 0)
 botch = hits == 0 and ones > 0 and not wp
-out = "BOTCH" if botch else ("Failure" if net <= 0 else "Successes: " + str(net))
-return str(n) + "d10, difficulty " + str(d) + ": " + str(r) + " **" + out + "**"
+top = ("**" + name + "**\\n" if name else "") + str(n) + (" die" if n == 1 else " dice") + ", difficulty " + str(d)
+top = top + (", **Specialty** (10s count twice)" if spec else "") + (", **Willpower** (+1 success)" if wp else "")
+show = ", ".join(["**" + str(x) + "**" if x >= d else ("~~1~~" if x == 1 else str(x)) for x in r])
+how = str(hits) + " reached " + str(d)
+how = how + (", +" + str(tens) + " for 10s" if tens else "") + (", -" + str(lost) + " for 1s" if lost else "") + (", +1 Willpower" if wp else "")
+out = "BOTCH" if botch else ("Failure" if net == 0 else str(net) + (" success" if net == 1 else " successes"))
+return top + "\\n" + show + "\\n" + how + " = **" + out + "**"
 </drac2>`;
+
+/** What the roll is for, in words that no chat program reads as a command: "Amos: Dance (Dexterity + Performance)". */
+export function rollLabel(r) {
+  const parts = (r.parts || []).map(([n]) => n).filter(n => n !== 'Situation').join(' + '), title = r.title || r.label || '';
+  const what = title && parts && title !== parts ? `${title} (${parts})` : title || parts;
+  return [r.who, what].filter(Boolean).join(': ').replace(/[^\p{L}\p{N} .,:;'\u2019()+\/&!?-]/gu, '').replace(/&/g, 'and').replace(/\s+/g, ' ').trim().slice(0, 120);
+}
 
 export const ROLL_SITES = {
   plain: { label: 'Plain words' },
@@ -116,11 +132,12 @@ export function rollFor(site, r, { avraeCommand = false } = {}) {
     else byHand.push(`if the total is 0 or less, look at the dice: it is a botch only when none shows ${need} and a 1 does`);
     return { text: `/roll ${count}d10>${difficulty}f1`, check: `Roll20 counts successes and takes off the 1s. By hand: ${byHand.join('; ')}.` };
   }
+  const label = rollLabel(r);
   if (avraeCommand) {
-    return { text: `!wod ${count} ${difficulty}${r.specialty ? ' spec' : ''}${r.willpower ? ' wp' : ''}`, check: 'Counts everything for you, botches included.' };
+    return { text: `!wod ${count} ${difficulty}${r.specialty ? ' spec' : ''}${r.willpower ? ' wp' : ''}${label ? ` "${label}"` : ''}`, check: 'Counts everything for you, botches included, and says what was rolled.' };
   }
   return {
-    text: `!r ${count}d10`,
+    text: `!r ${count}d10${label ? ` ${label}, difficulty ${difficulty}${r.specialty ? ', Specialty' : ''}${r.willpower ? ', Willpower' : ''}` : ''}`,
     check: `Ignore the total Avrae shows and read the dice: count each ${need}${r.specialty ? ' (a 10 counts as two)' : ''}, take off one for each 1${r.willpower ? ', then add 1 for Willpower.' : `. A 1 showing and no die at ${need} is a botch.`}`
   };
 }

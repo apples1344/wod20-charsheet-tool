@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.41.0
+
+- **Print or save a PDF in the style of your game.** The print window asks for the colours: black and white as before, the game's style on a light page, or the dark one like the site. Every page gets the background and its own frame. The site remembers your choice.
+
+## 1.40.0
+
+- **You choose which group gets the most dots.** Attributes and Abilities start with one question, with every trait in view: give each group the most, the middle or the least. A taken number swaps. Until you choose, a dot is not placed and the page says why; "Place dots without choosing" is the way round.
+- The page no longer says "9 more" for an order nobody chose. It counts what you decided: "Skills 3 of 13". "Do the rest for me" obeys your order, and shows the one it took if you had none.
+- **Your own rolls live under Mine only**, not in the dice roller as well. Remove one with "+ Add a roll".
+- **Build a roll** takes one Attribute and one Ability at most: a kind that one list has taken is gone from the other. Tapping a second Attribute or Ability on the sheet replaces the first.
+- **Avrae's !wod says what was rolled:** who and what, Specialty, Willpower, every die, and how it counted. Set it up once more to get it.
+- **The icon in the browser tab** follows the game in view.
+- Dice sound is on until you turn it off.
+
 ## 1.39.2
 
 - When you change a dice option, the sample throw is marked "Preview, not a roll".

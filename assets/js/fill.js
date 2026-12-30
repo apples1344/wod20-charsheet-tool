@@ -4,6 +4,7 @@
  * The types are this project's own (quickstart.js).
  */
 import { agreements } from './paths.js';
+import { ordersFor, withOrder } from './order.js';
 import { sensible } from './sense.js';
 import { QUICK_ROLES, keysOf, roleOf, mixed } from './quickstart.js';
 import { computeCreation } from './creation.js';
@@ -55,8 +56,8 @@ export function guessRole(state, traits, rng = Math.random) {
 }
 
 /** The split of a step's three amounts over its groups that keeps every dot already placed, nearest to what the type wants. */
-function slotsFor(spents, amounts, wanted, small = -1) { // `small`: a group with too few traits to take the most
-  const orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]; // orders[k][group] = which amount it gets
+function slotsFor(spents, amounts, wanted, small = -1, ranks = undefined) { // `small`: a group with too few traits to take the most
+  const orders = ordersFor(ranks); // orders[k][group] = which amount it gets; what the player chose stays
   const cost = (o) => o.reduce((s, a, g) => s + 100 * Math.max(0, spents[g] - amounts[a]) + Math.abs(a - wanted.indexOf(g)) + (g === small && a === 0 ? 9 : 0), 0);
   return [...orders].sort((a, b) => cost(a) - cost(b))[0].map(a => amounts[a]);
 }
@@ -96,7 +97,8 @@ function attributes(st, role, rng, traits, kept, picks) {
   const lean = leanings(st, role.key, traits).attrs, job = ATTRIBUTES[jobOf(st)?.attrs?.[0]]; // clan, group, job and the like
   const c = computeCreation(st), names = Object.keys(CATS), mine = (g) => CATS[names[g]].reduce((s, a) => s + (kept.has(`${st.splat}_attr_${a}`) ? val(st, `${st.splat}_attr_${a}`) - 1 : 0), 0);
   const wanted = role.attr.map(k => names.findIndex(n => n.toLowerCase() === k)).sort((a, b) => mine(b) - mine(a)); // where the player put dots comes first
-  const slots = slotsFor(c.attributes.groups.map(g => g.spent), c.attributes.priorities, wanted, noLooks(st) ? 1 : -1);
+  const slots = slotsFor(c.attributes.groups.map(g => g.spent), c.attributes.priorities, wanted, noLooks(st) ? 1 : -1, c.attributes.chosen);
+  st.inputs[`${st.splat}_agreed`] = withOrder(st, 'attributes', slots.map(s => c.attributes.priorities.indexOf(s)));
   names.forEach((n, g) => {
     const order = role.attrOrder[n.toLowerCase()];
     CATS[n].forEach(a => { const id = `${st.splat}_attr_${a}`; const free = 1 + (kithDots(st)[a] || 0); if (val(st, id) < free && !(a === 'app' && noLooks(st))) st.dots[id] = free; }); // the dots everybody or this kith gets for nothing
@@ -120,7 +122,8 @@ function abilities(st, role, traits, rng, kept, picks) {
   const asked = wishes(st, picks, traits), need = names.map((n, g) => asked.reduce((s, [id, dots]) => s + (names.indexOf(groupOf(st, traits.find(t => /_abi_/.test(t.id) && norm(t.name) === id).id)?.label) === g ? dots : 0), 0));
   const columns = [...new Set([...(col < 0 ? [] : [col]), ...role.abil])]; // where the work's own Ability is comes first
   if (picks.some(p => !p.type)) columns.sort((a, b) => need[b] - need[a]); // unless what they are good at needs more room
-  const slots = slotsFor(c.abilities.groups.map(g => g.spent), c.abilities.priorities, columns.sort((a, b) => (c.abilities.groups[b].spent > 2 ? c.abilities.groups[b].spent : 0) - (c.abilities.groups[a].spent > 2 ? c.abilities.groups[a].spent : 0)));
+  const slots = slotsFor(c.abilities.groups.map(g => g.spent), c.abilities.priorities, columns.sort((a, b) => (c.abilities.groups[b].spent > 2 ? c.abilities.groups[b].spent : 0) - (c.abilities.groups[a].spent > 2 ? c.abilities.groups[a].spent : 0)), -1, c.abilities.chosen);
+  st.inputs[`${st.splat}_agreed`] = withOrder(st, 'abilities', slots.map(s => c.abilities.priorities.indexOf(s)));
   if (st.inputs?.mortal_char_type === 'Sorcerer') { // Paths can't go above the Ability they are based on: one has to be able to carry them
     const all = traits.filter(t => MAGIC_ABILITIES.includes(t.name)), had = Math.max(0, ...all.map(t => val(st, t.id))), able = had < 2 ? all.filter(t => !kept.has(t.id)) : all, best = Math.max(0, ...able.map(t => val(st, t.id)));
     const one = pick(able.map(t => { const at = role.picks.indexOf(norm(t.name)); return [t, val(st, t.id) === best ? (at < 0 ? 0 : (at < 3 ? 4 : (at < 6 ? 1 : 0.3))) + (t.name === 'Occult' ? 5 : 0) + (job.includes(norm(t.name)) ? 3 : 0) + (best ? 0.1 : 0) : 0]; }), rng);

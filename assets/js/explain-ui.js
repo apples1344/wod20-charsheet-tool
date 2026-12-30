@@ -89,7 +89,7 @@ export function initRollHelp(options) {
       el('details', {}, el('summary', { textContent: 'Set up !wod (once per server)' }),
         el('p', { textContent: 'Avrae is built for D&D and can\'t count these successes by itself. This message teaches it to. Someone allowed to manage Avrae\'s server aliases pastes it once; to keep it to yourself, change !servalias to !alias.' }),
         setupBtn,
-        el('p', { textContent: 'Then anyone can type !wod 5 6 for five dice at difficulty 6. Add spec for a Specialty and wp for Willpower.' }))));
+        el('p', { textContent: 'Then anyone can type !wod 5 6 for five dice at difficulty 6. Add spec for a Specialty, wp for Willpower, and what it is for in quotes: !wod 5 6 spec "Pick the lock".' }), el('p', { textContent: 'Did you set it up before version 1.40? Paste it again. Now it says what was rolled, with what, and how it counted.' }))));
   host.append(how, else_);
   drawElsewhere();
 }

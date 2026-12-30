@@ -35,11 +35,13 @@ test('reads results back', () => {
 
 test('writes the roll for other tools', () => {
   assert.equal(rollFor('roll20', base).text, '/roll 5d10>6f1');
-  assert.equal(rollFor('avrae', base).text, '!r 5d10');
-  assert.equal(rollFor('avrae', { ...base, specialty: true, willpower: true }, { avraeCommand: true }).text, '!wod 5 6 spec wp');
+  assert.equal(rollFor('avrae', base).text, '!r 5d10 Dexterity + Firearms, difficulty 6');
+  assert.equal(rollFor('avrae', { ...base, specialty: true, willpower: true }, { avraeCommand: true }).text, '!wod 5 6 spec wp "Dexterity + Firearms"');
+  const odd = rollFor('avrae', { ...base, who: 'A "B" @everyone `x`', title: 'Mother\'s Touch' }, { avraeCommand: true }).text;
+  assert.equal(odd, '!wod 5 6 "A B everyone x: Mother\'s Touch (Dexterity + Firearms)"', 'nothing Discord or Avrae would act on');
   assert.match(rollFor('plain', { ...base, specialty: true }).text, /^Roll 5d10\. Each 6 or more is a success, and each 10 counts as two\./);
   assert.equal(rollFor('plain', { ...base, pool: 0 }).text, '');
-  assert.ok(AVRAE_SETUP.length < 2000, 'fits one Discord message');
+  assert.ok(AVRAE_SETUP.length < 1950, 'fits one Discord message');
   assert.ok(!/^\s+\S/m.test(AVRAE_SETUP), 'no indented lines to lose when pasting');
 });
 

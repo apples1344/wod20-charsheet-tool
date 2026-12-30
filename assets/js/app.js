@@ -31,7 +31,8 @@ import { readConcept } from './concept.js';
 import { picksOf } from './skills.js';
 import { skillPicker } from './skill-picker.js';
 import { mindRole } from './suggest.js';
-import { initSteps, drawSteps, inSteps, begin, setRole, afterWho, revealInSteps, goTo, progress, whole } from './steps.js';
+import { initSteps, drawSteps, inSteps, begin, setRole, afterWho, revealInSteps, goTo, progress, whole, fenced } from './steps.js';
+import { withOrder } from './order.js';
 import { initSeal, drawSeal, drawResultSeal, setLook, sealSvg } from './seal.js';
 import { diceStyle, setDice, designChoice, designFor, fastDice, diceSound, forgetDice } from './dice-designs.js';
 import { canThrow, throwDice, stopThrow } from './dice-throw.js';
@@ -317,6 +318,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('sheetForm').addEventListener('focusin', (e) => suggestSpecialty(e.target));
   initSteps({
     drawn: () => drawSeal(),
+    order: keepOrder,
     splat: () => currentSplat,
     slot: () => activeSlotId,
     capture: captureCurrentState,
@@ -990,6 +992,14 @@ function replaceSheet(state, before) {
   pushUndo({ run: () => { put(before); return 'Dots are back as they were'; } });
 }
 
+/** Writes which group gets the most, the middle and the least. Undo takes it back. */
+function keepOrder(step, ranks) {
+  const field = document.getElementById(`${currentSplat}_agreed`), was = field.value;
+  const put = (v) => { field.value = v; isSheetDirty = true; saveNow(); updateGuideTally(); refreshExtras(); drawSteps(); };
+  put(withOrder(captureCurrentState(), step, ranks));
+  pushUndo({ run: () => { put(was); return 'The order is back as it was'; } });
+}
+
 /** "Tap a trait to roll it", until the first roll. */
 function drawTapTip() {
   document.getElementById('tapTip').hidden = hasRolled || !playModeOn() || inSteps() || isFreshVisit() || creating() || !hasActiveSheetData();
@@ -1069,6 +1079,7 @@ function bindDotContainer(container) {
     const prev = currentValue();
     if (next === prev) return;
     if (!isSquare && playModeOn()) return; // locked: a tap on the row rolls it instead
+    if (!isSquare && next > prev && fenced(container)) return; // first which group gets the most
     if (!isSquare && next > prev && inSteps()) { // starting dots only, until the Freebies step
       const nameInput = container.closest('.trait-flex-row')?.querySelector('.trait-name-input');
       const { to, note, key } = startingLimit(captureCurrentState(), container.dataset.id, next, nameInput?.value || '');
@@ -3720,6 +3731,7 @@ function renderCreationPoints(c) {
     const pr = block.priorities;
     const rows = block.groups.map(g => {
       let tag = '<span class="tally-slot is-empty">not started</span>';
+      if (!block.decided && !beyond) return `<div class="guide-tally-row"><span class="guide-tally-label">${g.name}</span><span class="guide-tally-val"><b>${g.spent}</b> placed</span></div>`; // nobody has said yet which group gets what
       if (g.spent > 0) tag = `<span class="tally-slot" title="Counted as the group that gets ${g.slot}">your ${g.slot} group</span>`;
       let status;
       if (g.spent === 0) status = '';
@@ -3737,7 +3749,7 @@ function renderCreationPoints(c) {
     return `
       <div class="tally-block">
         <div class="guide-tally-group"><span>${title}</span><span class="tally-block-sum">${block.spent} / ${block.budget} · ${summary}</span></div>
-        <p class="tally-how"><b>Any order you like:</b> ${pr[0]} · ${pr[1]} · ${pr[2]} across ${groupNames}. Your biggest group counts as the ${pr[0]}.</p>
+        <p class="tally-how"><b>Any order you like:</b> ${pr[0]} · ${pr[1]} · ${pr[2]} across ${groupNames}.</p>
         ${rows}
         ${extraHtml}
       </div>`;
@@ -3959,6 +3971,8 @@ function toggleGuide() {
 }
 
 let selectedDiceTraits = [];
+/** Both Attributes, or both Abilities: no pool adds two of a kind. */
+const samePart = (a, b) => [/_attr_/, /_(custom_)?abi_/].some(k => k.test(a.id) && k.test(b.id));
 let rollContext = null; // where a helper's pool came from
 let situation = {}; // cover, aiming and so on for this one roll
 let longTask = null; // successes counted so far on something that takes several rolls
@@ -4032,6 +4046,7 @@ function currentRoll() {
   return {
     parts: [...selectedDiceTraits.map(t => [`${t.name}${t.formTag || ''}`, t.val]), ...(selectedDiceTraits.length && situationNow().dice ? [['Situation', situationNow().dice]] : [])],
     ...(rollContext || {}),
+    who: document.getElementById(`${currentSplat}_char_name`)?.value.trim() || '',
     pool: String(poolNow()), difficulty: String(difficultyNow()),
     specialty: on('diceSpecialtyToggle'), willpower: on('diceWillpowerToggle'),
     wound: getActiveWoundPenalty(currentSplat), applyWound: on('diceWoundToggle')
@@ -4516,6 +4531,8 @@ function selectTraitForDice(traitObj) {
       updateEffectivePoolNote();
       return;
     }
+  } else if (!traitObj.isSinglePool && selectedDiceTraits.some(t => !t.isSinglePool && samePart(t, traitObj))) {
+    selectedDiceTraits = selectedDiceTraits.map(t => (samePart(t, traitObj) ? traitObj : t)); // another Attribute takes the place of the first, and so does another Ability
   } else if (traitObj.isSinglePool || selectedDiceTraits.some(t => t.isSinglePool) || selectedDiceTraits.length >= 2) {
     selectedDiceTraits = [traitObj];
     askDifficulty();
@@ -5027,6 +5044,7 @@ function bindPrintDialog() {
   try {
     const prefs = JSON.parse(localStorage.getItem(PRINT_PREFS_KEY) || '{}');
     if (prefs.layout === 'compact') dlg.querySelector('input[value="compact"]').checked = true;
+    if (['light', 'dark'].includes(prefs.style)) dlg.querySelector(`input[name="printStyle"][value="${prefs.style}"]`).checked = true;
     if (prefs.bio === false) document.getElementById('printIncludeBio').checked = false;
     if (prefs.portrait === false) document.getElementById('printIncludePortrait').checked = false;
   } catch (e) { /* defaults */ }
@@ -5034,22 +5052,24 @@ function bindPrintDialog() {
   dlg.addEventListener('click', (e) => { if (e.target === dlg) closeModal(dlg); });
   document.getElementById('printGoBtn').addEventListener('click', async () => {
     const layout = dlg.querySelector('input[name="printLayout"]:checked')?.value || 'full';
+    const style = dlg.querySelector('input[name="printStyle"]:checked')?.value || 'plain';
     const bio = document.getElementById('printIncludeBio').checked;
     const portrait = document.getElementById('printIncludePortrait').checked;
-    try { localStorage.setItem(PRINT_PREFS_KEY, JSON.stringify({ layout, bio, portrait })); } catch (e) { /* ignore */ }
+    try { localStorage.setItem(PRINT_PREFS_KEY, JSON.stringify({ layout, style, bio, portrait })); } catch (e) { /* ignore */ }
     closeModal(dlg);
 
     const active = document.getElementById('splat-' + currentSplat);
     if (active) autoResizeTextareas(active);
     document.body.classList.toggle('print-compact', layout === 'compact');
     document.body.classList.toggle('print-no-portrait', !portrait);
+    if (style !== 'plain') document.body.classList.add('print-game', `print-${style}`);
     const omitted = [];
     if (!bio && active) {
       const bioHeader = Array.from(active.querySelectorAll('.wod-header')).find(h => /description/i.test(h.textContent));
       for (let el = bioHeader; el; el = el.nextElementSibling) { el.classList.add('print-omit'); omitted.push(el); }
     }
     const cleanup = () => {
-      document.body.classList.remove('print-compact', 'print-no-portrait');
+      document.body.classList.remove('print-compact', 'print-no-portrait', 'print-game', 'print-light', 'print-dark');
       omitted.forEach(el => el.classList.remove('print-omit'));
       window.removeEventListener('afterprint', cleanup);
     };

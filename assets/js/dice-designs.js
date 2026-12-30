@@ -28,7 +28,7 @@ export function diceStyle() {
 export const designChoice = () => (DESIGNS[mine.design] ? mine.design : MATCH);
 export const designFor = (splat) => (DESIGNS[mine.design] ? mine.design : DESIGNS[splat] ? splat : 'neutral');
 export const fastDice = () => Boolean(mine.fast);
-export const diceSound = () => Boolean(mine.sound);
+export const diceSound = () => mine.sound !== false; // on until somebody turns it off
 export function setDice(change) {
   mine = { ...mine, ...change };
   try { localStorage.setItem(KEY, JSON.stringify(mine)); } catch (e) { /* this visit only */ }

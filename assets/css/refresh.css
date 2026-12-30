@@ -897,7 +897,6 @@ body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }
   .play-btn { font-weight: 600; }
   .play-btn[aria-pressed="true"] { background: var(--accent-color); color: #fff; }
 
-  .saved-rolls-title { margin: 0 0 8px; font: 600 var(--t-14)/1.25 var(--font-sans); }
   .saved-rolls-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
   [data-saved-rolls="play"] .saved-rolls-list { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
   .saved-roll { display: flex; align-items: center; min-width: 0; background: var(--surface-2); border: 1px solid var(--hairline); border-radius: var(--r-sm); }
@@ -1859,4 +1858,26 @@ body.mode-play #bloodPathsBody, body.mode-play .sheet-warnings { display: none; 
   .quickstart-skills .skill-group { display: none; }
   .quickstart-skills .skill-group.is-open { display: block; }
   .quickstart-skills .skill-group > b { display: none; }
+}
+
+/* which group gets the most dots: asked at the top of each list, before any dot */
+@media screen {
+  .rank-pick { margin: 4px 0 10px; }
+  .rank-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .rank-row button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 46px; padding: 4px 2px; border: 1px solid var(--hairline-strong); border-radius: var(--r-sm); background: var(--surface-1); color: var(--text-color); font: 400 var(--t-14)/1.15 var(--font-sans); cursor: pointer; }
+  .rank-row b { font-size: var(--t-16); }
+  .rank-row small { font-size: var(--t-12); color: var(--ink-muted); }
+  .rank-row button:hover { background: var(--surface-3); }
+  .rank-row button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .rank-row button[aria-pressed="true"] { border-color: transparent; background: var(--text-color); color: var(--card-bg); }
+  .rank-row button[aria-pressed="true"] small { color: inherit; }
+  .rank-pick.is-first .rank-row button { border-color: var(--accent-border); background: color-mix(in srgb, var(--accent-color) 22%, transparent); }
+  .rank-pick.is-asked .rank-row { border-radius: var(--r-sm); outline: 2px solid var(--focus); outline-offset: 3px; }
+  .rank-now { min-height: 18px; margin: 6px 0 0; font-size: var(--t-12); line-height: 1.4; color: var(--ink-muted); }
+  .rank-now:empty { display: none; }
+  .rank-now.is-over { color: #ff9a8f; }
+  body[data-theme="parchment"] .rank-now.is-over { color: #9c1c1c; }
+  .rank-told { margin: 8px 0 0; padding: 8px 10px; border-radius: var(--r-sm); background: var(--surface-2); font-size: var(--t-14); line-height: 1.4; }
+  .rank-told .link-btn { display: inline-block; min-height: 32px; }
+  body.steps-fenced .row[data-step]:is([data-step="attributes"], [data-step="abilities"]) .dots-container { opacity: 0.32; }
 }

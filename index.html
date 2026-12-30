@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="./assets/css/refresh.css">
   <link rel="stylesheet" href="./assets/css/materials.css">
   <link rel="stylesheet" href="./assets/css/print.css">
+  <link rel="stylesheet" href="./assets/css/print-game.css">
 </head>
 <body>
   <header class="app-bar no-print">
@@ -472,7 +473,6 @@
         <div id="diceSelectedLabel"><span class="dice-trait-hint">Tap a trait on the sheet, or set the number of dice</span></div>
         <button type="button" class="btn btn-sm" id="clearDiceTraitsBtn" style="display:none;" title="Clear selected traits">Clear</button>
       </div>
-      <div data-saved-rolls="edit" hidden><h4 class="saved-rolls-title">My rolls</h4><div class="saved-rolls-list"></div></div>
 
       <div class="dice-controls-grid">
         <div class="dice-control-group">
@@ -699,6 +699,12 @@
         <legend>Layout</legend>
         <label><input type="radio" name="printLayout" value="full" checked> <span><b>Full sheet</b><small>Three pages: the sheet; Combat &amp; Merits with Backgrounds &amp; Gear; Description &amp; History.</small></span></label>
         <label><input type="radio" name="printLayout" value="compact"> <span><b>Compact</b><small>Two pages, smaller text.</small></span></label>
+      </fieldset>
+      <fieldset class="print-options">
+        <legend>Colours</legend>
+        <label><input type="radio" name="printStyle" value="plain" checked> <span><b>Black and white</b><small>Clean, and easy on ink.</small></span></label>
+        <label><input type="radio" name="printStyle" value="light"> <span><b>Game style, light</b><small>The colours of your game on a pale page. Good on paper.</small></span></label>
+        <label><input type="radio" name="printStyle" value="dark"> <span><b>Game style, dark</b><small>Like the site. Best as a PDF: on paper it uses a lot of ink.</small></span></label>
       </fieldset>
       <fieldset class="print-options">
         <legend>Include</legend>

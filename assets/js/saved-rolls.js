@@ -47,11 +47,9 @@ export function drawSavedRolls() {
   if (!api) return;
   const rolls = api.list();
   document.querySelectorAll('[data-saved-rolls]').forEach(host => {
-    const editable = host.dataset.savedRolls === 'edit';
-    host.hidden = !rolls.length && editable;
     const list = host.querySelector('.saved-rolls-list');
     if (!rolls.length) {
-      if (!editable && api.pinned?.()) { list.replaceChildren(); return; }
+      if (api.pinned?.()) { list.replaceChildren(); return; }
       list.replaceChildren(Object.assign(document.createElement('p'), { className: 'saved-rolls-empty', textContent: 'Nothing kept yet. Press Add a roll to pick some, or to build your own.' }));
       return;
     }
@@ -70,16 +68,6 @@ export function drawSavedRolls() {
       s.textContent = missing.length ? `${missing.join(', ')} is no longer on the sheet` : `${pool} ${pool === 1 ? 'die' : 'dice'}, difficulty ${r.difficulty}`;
       go.append(b, s);
       item.append(go);
-      if (editable) {
-        const x = document.createElement('button');
-        x.type = 'button';
-        x.className = 'btn-icon-remove';
-        x.dataset.forget = String(i);
-        x.title = `Remove ${r.name}`;
-        x.setAttribute('aria-label', x.title);
-        x.textContent = '×';
-        item.append(x);
-      }
       return item;
     }));
   });
@@ -110,7 +98,7 @@ export function initSavedRolls(options) {
     if (!api.store(rolls)) return;
     close();
     drawSavedRolls();
-    api.toast(same >= 0 ? `Updated: ${name}` : `Saved: ${name}`);
+    api.toast(`${same >= 0 ? 'Updated' : 'Saved'}: ${name}. It is under Mine when you play.`);
   };
   byId('saveRollOk').addEventListener('click', save);
   input.addEventListener('keydown', (e) => {
@@ -119,13 +107,7 @@ export function initSavedRolls(options) {
   });
   document.addEventListener('click', (e) => {
     const go = e.target.closest('[data-roll]');
-    const x = e.target.closest('[data-forget]');
     if (go) { const r = api.list()[Number(go.dataset.roll)]; if (r) api.setUp(r); }
-    else if (x) {
-      const rolls = api.list();
-      const [gone] = rolls.splice(Number(x.dataset.forget), 1);
-      if (gone && api.store(rolls)) { drawSavedRolls(); api.toast(`Removed: ${gone.name}`); }
-    }
   });
   drawSavedRolls();
 }

@@ -1,6 +1,7 @@
 // Passive character-creation counter: works out how many starting dots are used, where a
 // sheet is above the starting numbers, and an estimate of Freebie Points spent.
 // Pure: takes a captured sheet state, returns numbers. Never blocks anything.
+import { orderOf, ordersFor } from './order.js';
 import { missingIdentity, bloodOf } from './identity.js';
 import { CREATION_LIMITS, POOL_BASES, XP_ESTIMATE } from './rules.js';
 import { rulesKey, unifyFaith, humanType } from './human.js';
@@ -15,7 +16,11 @@ const ABIL_GROUPS = [['Talents', 0], ['Skills', 1], ['Knowledges', 2]];
  * Matches categories to priorities the player may pick in any order: the category with the
  * most dots is treated as the top priority, and so on (this also gives the lowest overspend).
  */
-export function assignPriorities(spents, priorities) {
+export function assignPriorities(spents, priorities, ranks = []) {
+  if (ranks.some(r => r !== null && r !== undefined)) { // the player chose: the rest is laid round that, with as little too much as can be
+    const extra = (o) => o.reduce((s, r, g) => s + Math.max(0, spents[g] - priorities[r]) * 100 + r * spents[g], 0);
+    return ordersFor(ranks).sort((a, b) => extra(a) - extra(b))[0].map(r => priorities[r]);
+  }
   const order = spents.map((_, i) => i).sort((a, b) => spents[b] - spents[a] || a - b);
   const slots = new Array(spents.length);
   order.forEach((catIdx, rank) => { slots[catIdx] = priorities[rank]; });
@@ -33,8 +38,10 @@ export function inAbilGroup(key, sp, c) {
   return key.startsWith(`${sp}_abi_${c}_`) || key.startsWith(`${sp}_custom_abi_${c}_`);
 }
 
-function priorityBlock(names, spents, priorities) {
-  const slots = assignPriorities(spents, priorities);
+function priorityBlock(names, spents, priorities, ranks) {
+  const slots = assignPriorities(spents, priorities, ranks);
+  // what the dots alone already settle: ten Talents can only be the biggest group
+  const fit = ordersFor(ranks).filter(o => o.every((r, g) => spents[g] <= priorities[r])), sure = spents.map((_, g) => (!spents.some(Boolean) ? ranks[g] : !fit.length ? priorities.indexOf(slots[g]) : (fit.every(o => o[g] === fit[0][g]) ? fit[0][g] : null)));
   const groups = names.map((name, i) => ({
     name,
     spent: spents[i],
@@ -44,13 +51,17 @@ function priorityBlock(names, spents, priorities) {
   }));
   const budget = priorities.reduce((a, b) => a + b, 0);
   const spent = spents.reduce((a, b) => a + b, 0);
+  const left = groups.reduce((a, g) => a + g.left, 0);
   return {
     priorities,
+    chosen: ranks, // what the player said
+    ranks: left ? sure : slots.map(s => priorities.indexOf(s)), // and what the dots say
+    decided: !left || sure.every(r => r !== null),
     budget,
     spent,
     groups,
     over: groups.reduce((a, g) => a + g.over, 0),
-    left: groups.reduce((a, g) => a + g.left, 0),
+    left,
     started: spent > 0
   };
 }
@@ -229,12 +240,12 @@ export function computeCreation(rawState) {
   const sumWhere = (fn) => Object.keys(dots).filter(fn).reduce((s, k) => s + d(k), 0);
 
   const attrSpents = ATTR_GROUPS.map(([, keys]) => keys.reduce((s, k) => s + Math.max(0, d(`${sp}_attr_${k}`) - freeDots(state, k)), 0));
-  const attributes = priorityBlock(ATTR_GROUPS.map(g => g[0]), attrSpents, limits.attributes);
+  const attributes = priorityBlock(ATTR_GROUPS.map(g => g[0]), attrSpents, limits.attributes, orderOf(state, 'attributes'));
 
   // No Ability goes above 3 with starting dots. Dots 4 and 5 are always Freebies (or XP), so
   // they must not use up the group's starting dots as well.
   const abilSpents = ABIL_GROUPS.map(([, c]) => Object.keys(dots).filter(k => inAbilGroup(k, sp, c)).reduce((s, k) => s + Math.min(3, d(k)), 0));
-  const abilities = priorityBlock(ABIL_GROUPS.map(g => g[0]), abilSpents, limits.abilities);
+  const abilities = priorityBlock(ABIL_GROUPS.map(g => g[0]), abilSpents, limits.abilities, orderOf(state, 'abilities'));
   const abilIds = Object.keys(dots).filter(k => k.startsWith(`${sp}_abi_`) || k.startsWith(`${sp}_custom_abi_`));
   abilities.aboveThree = abilIds.filter(k => d(k) > 3).length;
   abilities.aboveThreeDots = abilIds.reduce((s, k) => s + Math.max(0, d(k) - 3), 0);
@@ -329,10 +340,14 @@ export function nextStep(c, { later = false } = {}) {
   const say = (lead, parts, tail = '') => [`${lead}${parts.length ? ' ' : ''}${parts.map(p => `${p.name}: ${p.note}`).join(', ')}${parts.length ? '.' : ''}`, tail].filter(Boolean).join(' ');
   for (const [b, name, tip] of [[c.attributes, 'Attributes', 'First dots are free.'], [c.abilities, 'Abilities', 'Max 3 each for now. Go higher with Freebies.']]) {
     const [hi, mid, lo] = b.priorities;
-    if (!b.started) return { target: name, parts: [], lead: `Next: ${name}. Put ${hi} dots in your best group, ${mid} in the second and ${lo} in the third.`, tail: tip, text: `Next: ${name}. Put ${hi} dots in your best group, ${mid} in the second and ${lo} in the third. ${tip}` };
+    if (!b.started && !b.decided) { const lead = `Next: ${name}. One group gets ${hi} dots, one ${mid} and one ${lo}. Which is which is up to you.`; return { target: name, parts: [], lead, tail: tip, text: `${lead} ${tip}` }; }
+    if (!b.decided) { // nobody has said which group gets what, so nobody is told how many more
+      const parts = b.groups.map(g => ({ name: g.name, note: `${g.spent} placed`, state: 'left' })), tail = `They get ${hi}, ${mid} and ${lo}, in any order.`;
+      return { target: name, group: b.groups[0].name, lead: `${name}:`, parts, tail, text: say(`${name}:`, parts, tail) };
+    }
     if (b.left > 0) {
       const parts = b.groups.map(g => (g.over ? { name: g.name, note: `${g.over} too many`, state: 'over' } : (g.left ? { name: g.name, note: `${g.left} more`, state: 'left' } : { name: g.name, note: 'done', state: 'done' })));
-      const tail = b.over ? 'Extra dots cost Freebie Points.' : (name === 'Abilities' ? tip : `Biggest group gets ${hi}.`);
+      const tail = b.over ? 'Extra dots cost Freebie Points.' : (name === 'Abilities' ? tip : '');
       return { target: name, group: b.groups.find(g => g.left > 0).name, lead: `${name}:`, parts, tail, text: say(`${name}:`, parts, tail) };
     }
   }
