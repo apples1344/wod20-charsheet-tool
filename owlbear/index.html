@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Botch: unofficial d10 dice for WoD20</title>
+  <meta name="description" content="Botch: a free, unofficial d10 pool dice roller for World of Darkness 20th Anniversary, inside Owlbear Rodeo.">
+  <link rel="icon" href="./logo.svg">
+  <link rel="stylesheet" href="./panel.css">
+  <script type="module" src="./panel.js"></script>
+</head>
+<body>
+  <p id="outside" class="outside" hidden></p>
+  <div id="app">
+    <header class="bar">
+      <button type="button" id="whoBtn" class="who-btn"><span id="whoName">Just dice</span><small id="whoGame">Add a character</small></button>
+      <button type="button" id="setBtn" class="btn square" aria-label="Settings and help"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"></path><circle cx="16" cy="7" r="2"></circle><circle cx="8" cy="17" r="2"></circle></svg></button>
+    </header>
+
+    <main id="viewRoll">
+      <form id="rollForm" class="card" autocomplete="off" novalidate>
+        <div id="named" class="named" hidden><h1 id="rollTitle"></h1><button type="button" id="clearRoll" class="btn square" aria-label="Put this roll away">&#10005;</button></div>
+        <div id="fields" class="fields" hidden></div>
+        <div id="traits" class="pair" hidden>
+          <label>First trait<select id="traitA"></select></label>
+          <label>Second trait<select id="traitB"></select></label>
+        </div>
+        <button type="button" id="readyBtn" class="btn wide">Ready rolls</button>
+        <p id="advice" class="advice" hidden></p>
+        <div class="pair" id="steppers">
+          <div class="step"><label for="dice" id="diceLabel">Dice</label><div><button type="button" class="btn square" data-step="dice:-1" aria-label="One die less">&minus;</button><input id="dice" type="number" inputmode="numeric" min="0" max="50"><button type="button" class="btn square" data-step="dice:1" aria-label="One die more">+</button></div></div>
+          <div class="step" id="diffStep"><label for="diff">Difficulty</label><div><button type="button" class="btn square" data-step="diff:-1" aria-label="Lower difficulty">&minus;</button><input id="diff" type="number" inputmode="numeric" min="2" max="10"><button type="button" class="btn square" data-step="diff:1" aria-label="Higher difficulty">+</button></div></div>
+        </div>
+        <p id="sum" class="sum" aria-live="polite"></p>
+        <div class="ticks" id="ticks">
+          <label class="tick"><input type="checkbox" id="spec"><span>Specialty<small id="specText">10s count twice</small></span></label>
+          <label class="tick"><input type="checkbox" id="wp"><span>Willpower<small>one sure success</small></span></label>
+        </div>
+        <div class="pair" id="body">
+          <label id="woundBox">Wounds<select id="wound"></select></label>
+          <label id="formBox" hidden>Form<select id="form"></select></label>
+        </div>
+        <details id="more">
+          <summary>More options<span id="moreOn"></span></summary>
+          <label class="tick" id="bloodBox" hidden><input type="checkbox" id="blood"><span id="bloodText"></span></label>
+          <label class="tick"><input type="checkbox" id="calm"><span>Ignore wounds<small>for a roll that pain does not touch</small></span></label>
+          <label class="tick"><input type="checkbox" id="safe"><span>Can&rsquo;t botch<small>for damage and soak</small></span></label>
+          <label class="tick"><input type="checkbox" id="bare"><span>No difficulty<small>only show the dice and their total</small></span></label>
+          <div class="pair">
+            <label>Automatic successes<input id="auto" type="number" inputmode="numeric" min="0" max="20"></label>
+            <label>Successes needed<input id="need" type="number" inputmode="numeric" min="0" max="99"></label>
+            <label>How many rolls<input id="times" type="number" inputmode="numeric" min="1" max="10"></label>
+            <label id="nmBox" hidden>Nightmare dice<input id="nm" type="number" inputmode="numeric" min="0" max="10"></label>
+            <label>Against: their dice<input id="vsN" type="number" inputmode="numeric" min="0" max="50"></label>
+            <label>Against: difficulty<input id="vsD" type="number" inputmode="numeric" min="2" max="10"></label>
+          </div>
+          <p class="small">More than one roll with a number needed is one long task: successes add up, and a botch wipes them out.</p>
+          <p id="odds" class="small"></p>
+          <button type="button" id="keepBtn" class="btn wide" hidden>Keep this under Ready rolls</button>
+        </details>
+        <div class="go">
+        <fieldset class="sees" id="sees"><legend>Who sees it?</legend></fieldset>
+        <button type="submit" id="rollBtn" class="btn main"></button>
+        <p id="blocked" class="advice" role="status" hidden></p>
+        </div>
+      </form>
+      <div id="latest" aria-live="polite"></div>
+      <section id="logBox" class="log" hidden><div class="log-head"><h2>Rolls at the table</h2><button type="button" id="clearLog" class="btn">Clear</button></div><ol id="log"></ol></section>
+    </main>
+
+    <section id="viewPick" class="view" hidden><div class="view-head"><button type="button" class="btn" data-back>&larr; Back</button><h1>Ready rolls</h1></div>
+      <label class="search">Find a roll<input id="find" type="search" placeholder="sneak, lie, soak"></label><div id="pickList"></div></section>
+    <section id="viewPeople" class="view" hidden></section>
+    <section id="viewForm" class="view" hidden></section>
+    <section id="viewSet" class="view" hidden></section>
+    <div id="toast" class="toast" role="status" hidden></div>
+  </div>
+</body>
+</html>

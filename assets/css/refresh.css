@@ -1286,6 +1286,20 @@ body.hints-off .how-roll, body.hints-off .dice-reading { display: none; }
   .easy-box :is(input[type="text"], select) { width: 100%; min-height: 44px; padding: 8px 12px; background: var(--surface-1); color: var(--text-color); border: 1px solid var(--hairline-strong); border-radius: var(--r-sm); font: 400 var(--t-16)/1.3 var(--font-sans); }
   .easy-box select option { background: var(--card-bg); color: var(--text-color); }
   .easy-box input[hidden] { display: none; }
+  .avrae-step { margin-top: 12px; padding-top: 4px; border-top: 1px solid var(--hairline); }
+  .avrae-step h4, .avrae-step > summary { font: 600 var(--t-16)/1.3 var(--font-sans); color: var(--text-color); cursor: default; }
+  .avrae-step > summary { min-height: 44px; align-content: center; cursor: pointer; }
+  .avrae-step .btn { min-height: 44px; }
+  .avrae-step a { color: inherit; text-decoration: underline; }
+  .avrae-step h4 { margin-top: 10px; }
+  .easy-box .avrae-step p { margin: 8px 0; font-size: var(--t-14); }
+  .avrae-text { width: 100%; margin-top: 8px; padding: 8px; background: var(--surface-1); color: var(--text-color); border: 1px solid var(--hairline-strong); border-radius: var(--r-sm); font: 400 var(--t-14)/1.4 monospace; }
+  .avrae-text[hidden] { display: none; }
+  .owl-steps { margin: 8px 0; padding-left: 20px; display: grid; gap: 8px; font-size: var(--t-14); }
+  .avrae-try { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: var(--t-14); }
+  .dice-blood { margin: 4px 0 0; font-size: var(--t-14); color: var(--ink-muted); }
+  .dice-blood[hidden] { display: none; }
+  .dice-blood .link-btn { min-height: 28px; color: var(--text-color); }
   .easy-box label + input { margin-top: 8px; }
   .easy-extra:empty { display: none; }
   .easy-extra p { font-size: var(--t-14); }

@@ -1,0 +1,23 @@
+{
+  "name": "Botch",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "description": "Unofficial d10 pool dice for WoD20: Vampire, Werewolf, Mage, Changeling, Wraith and Human. Free.",
+  "author": "apples1344",
+  "icon": "/owlbear/logo.svg",
+  "homepage_url": "https://wod20-charsheet-tool.vercel.app/owlbear/index.html",
+  "action": {
+    "title": "Botch: d10 dice",
+    "icon": "/owlbear/icon.svg",
+    "popover": "/owlbear/index.html",
+    "width": 400,
+    "height": 660
+  },
+  "background_url": "/owlbear/background.html",
+  "permissions": [
+    {
+      "name": "autoplay",
+      "reason": "The sound of the dice"
+    }
+  ]
+}

@@ -1,0 +1,327 @@
+def N(x):
+    """Letters and numbers only, for comparing names."""
+    return x.lower().replace(" ", "").replace("-", "").replace("'", "").replace("’", "").replace("ʼ", "").replace("/", "").replace(".", "").replace("(", "").replace(")", "")
+
+# Avrae: inside [... for x in ...] a function we call sees our x instead of its own, so own functions
+# are only ever called from plain loops.
+
+def begins(names, w):
+    """Those of the names that start with w, both without spaces and signs."""
+    out = []
+    for one in names:
+        if N(one).startswith(w):
+            out.append(one)
+    return out
+
+def num(x):
+    return x.isdigit() and len(x) < 4
+
+def many(n, one, more):
+    return f"{n} {one}" if n == 1 else f"{n} {more}"
+
+def suc(n):
+    return many(n, "success", "successes")
+
+def say(title, body, color, foot):
+    """The text !embed needs."""
+    body = body.replace('"', "'")
+    title = title.replace('"', "'")
+    foot = foot.replace('"', "'")
+    return f'-title "{title}" -desc "{body}" -color #{color}' + (f' -footer "{foot}"' if foot else "")
+
+# ---------- characters ----------
+
+def read(raw):
+    """One pasted line from the website, as a dict."""
+    f = raw.split("|")
+    s = {"g": f[1], "name": f[2], "t": {}, "disp": {}, "spec": {}, "max": {}, "now": {}, "w": [], "r": [], "x": {}}
+    for bit in f[3].split(","):
+        if "=" in bit:
+            a = bit.split("=")
+            b = a[1].split("*")
+            k = N(a[0])
+            s["t"][k] = int(b[0])
+            s["disp"][k] = ATTR[k] if k in ATTR else a[0]
+            if len(b) > 1:
+                s["spec"][k] = b[1]
+    for bit in f[4].split(","):
+        if "=" in bit:
+            a = bit.split("=")
+            b = a[1].split("/")
+            s["now"][a[0]] = int(b[0])
+            s["max"][a[0]] = int(b[1])
+    for bit in f[5].split(";"):
+        if "~" in bit:
+            s["w"].append(bit.split("~"))
+    for bit in f[6].split(";"):
+        if "~" in bit:
+            s["r"].append(bit.split("~"))
+    for bit in f[7].split(","):
+        if "=" in bit:
+            a = bit.split("=")
+            s["x"][a[0]] = a[1]
+    return s
+
+def fresh(raw):
+    """What changes in play, kept next to the pasted line."""
+    s = read(raw)
+    h = [0, 0, 0]
+    if "hurt" in s["x"]:
+        h = [int(x) for x in s["x"]["hurt"].split("/")]
+    return {"r": raw, "p": s["now"], "h": h, "f": s["x"]["form"] if "form" in s["x"] else "homid", "m": "half"}
+
+def room(s):
+    return 7 + (int(s["x"]["bruised"]) if "bruised" in s["x"] else 0)
+
+def penalty(s, me):
+    """Dice lost to wounds: 0 to -5, or -99 when Incapacitated."""
+    if s["g"] == "r":
+        return 0
+    n = me["h"][0] + me["h"][1] + me["h"][2] - (room(s) - 7)
+    return PEN[min(max(n, 0), 7)]
+
+def level(s, me):
+    n = me["h"][0] + me["h"][1] + me["h"][2]
+    if n == 0:
+        return "Unhurt"
+    return LEVEL[min(max(n - (room(s) - 7), 1), 7) - 1]
+
+def health(s, me):
+    p = penalty(s, me)
+    h = me["h"]
+    free = room(s) - h[0] - h[1] - h[2]
+    out = "".join(["✱" for i in range(h[2])] + ["✕" for i in range(h[1])] + ["╱" for i in range(h[0])] + ["▢" for i in range(free)])
+    return f"{out} {level(s, me)}" + (", can't act" if p == -99 else (f", {p} dice" if p else ""))
+
+def trait(s, me, word):
+    """[name, dots, key] of a trait by its name or the start of it. No name and a reason when it is unclear or missing."""
+    w = N(word)
+    k = ""
+    if w in s["t"]:
+        k = w
+    if not k and w in SHORT:
+        k = SHORT[w]
+    if not k:
+        names = []
+        for one in ATTR:
+            if N(ATTR[one]).startswith(w):
+                names.append(one)
+        for one in s["t"]:
+            if one not in ATTR and one.startswith(w):
+                names.append(one)
+        for one in KNOWN[s["g"]]:
+            if N(one).startswith(w) and N(one) not in s["t"]:
+                names.append(N(one))
+        if len(names) > 1:
+            full = []
+            for one in names[:4]:
+                full.append(disp(s, one))
+            return ["", 0, "`" + word + "` could be " + " or ".join(full) + ". Type a little more of it."]
+        if not names:
+            return ["", 0, s["name"] + " has no `" + word + "`. See the names with `!wod sheet`"]
+        k = names[0]
+    v = s["t"][k] if k in s["t"] else 0
+    if s["g"] == "w" and me["f"] != "homid" and k in ["str", "dex", "sta", "man", "app"]:
+        b = FORM[me["f"]][k]
+        v = 0 if b == -9 else max(0 if k in ["man", "app"] else 1, v + b)
+    return [disp(s, k), v, k]
+
+def disp(s, k):
+    if k in ATTR:
+        return ATTR[k]
+    if k in s["disp"]:
+        return s["disp"][k]
+    for x in KNOWN[s["g"]]:
+        if N(x) == k:
+            return x
+    return k
+
+def group(s, k):
+    """1 for a Talent, 2 for a Skill, 3 for a Knowledge, 0 for anything else."""
+    if s["g"] not in SKILLS:
+        return 0
+    if k in SKILLS[s["g"]]:
+        return 2
+    return 3 if k in LORE[s["g"]] else 0
+
+def pool(expr, s, me):
+    """Adds up 'dex+melee-1'. `err` says what is wrong, if anything is."""
+    e = expr.lower().replace("self-control", "selfcontrol").replace("primal-urge", "primalurge").replace("animal-ken", "animalken")
+    bits = e.replace("-", "+-").split("+")
+    o = {"n": 0, "say": [], "keys": [], "act": False, "note": [], "zero": 0, "err": ""}
+    for b in bits:
+        less = b[:1] == "-"
+        w = b[1:] if less else b
+        if not w:
+            return {"err": "I can't read `" + expr + "`."}
+        if num(w):
+            o["n"] += -int(w) if less else int(w)
+            o["say"].append(("-" if less else "") + w)
+            continue
+        if not s:
+            return {"err": "`" + w + "` needs a character. Load yours first: `!wod help sheet`"}
+        t = trait(s, me, w)
+        if not t[0]:
+            return {"err": t[2]}
+        o["n"] += -t[1] if less else t[1]
+        o["say"].append(("- " if less else "") + f"{t[0]} {t[1]}")
+        o["keys"].append(t[2])
+        if t[2] in ATTR:
+            o["act"] = True
+        if t[1] == 0 and group(s, t[2]):
+            o["zero"] = group(s, t[2])
+        if t[2] in s["spec"]:
+            o["note"].append("Specialty in " + t[0] + ": " + s["spec"][t[2]] + ". Add `spec` if it fits.")
+    known = False
+    if s and len(o["keys"]) == 1 and len(bits) == 1 and o["keys"][0] not in ATTR and o["keys"][0] not in ALONE:
+        for one in KNOWN[s["g"]]:
+            if N(one) == o["keys"][0]:
+                known = True
+    if known:
+        o["note"].append("That is one trait alone. Most rolls are an Attribute + an Ability.")
+    if s:
+        for pair in [["str", "potence"], ["dex", "celerity"]]:
+            if pair[0] in o["keys"] and pair[1] in s["t"] and pair[1] not in o["keys"] and s["t"][pair[1]]:
+                o["n"] += s["t"][pair[1]]
+                o["say"].append(f"{disp(s, pair[1])} {s['t'][pair[1]]}")
+    return o
+
+# ---------- rolling ----------
+
+def d10s(R, n):
+    return [R(1, 11) for x in range(n)]
+
+def count(l, v):
+    return len([x for x in l if x == v])
+
+def look(l, d):
+    """The dice, highest first. Hits bold, 1s struck out."""
+    out = []
+    for v in range(10):
+        f = 10 - v
+        t = "~~1~~" if f == 1 else (f"**{f}**" if f >= d else str(f))
+        out += [t for x in l if x == f]
+    return ", ".join(out)
+
+def judge(l, d, spec, sure, safe):
+    """One pool against one difficulty. 1s cancel; `sure` successes are added last and nothing cancels them."""
+    hit = len([x for x in l if x >= d])
+    ten = count(l, 10) if spec else 0
+    one = min(count(l, 1), hit + ten)
+    botch = hit + sure == 0 and count(l, 1) > 0 and not safe
+    return {"hit": hit, "ten": ten, "one": one, "net": hit + ten - one + sure, "botch": botch}
+
+def sums(j, sure, will):
+    return many(j["hit"], "hit", "hits") + (f", +{j['ten']} for 10s" if j["ten"] else "") + (f", -{j['one']} for 1s" if j["one"] else "") + (f", +{sure} automatic" if sure else "") + (f", +{will} Willpower" if will else "")
+
+def options(args):
+    """Splits what was typed into the options and the rest."""
+    o = {"spec": False, "safe": False, "wp": 0, "auto": 0, "need": 0, "x": 0, "nm": -1, "vs": "", "calm": False}
+    left = []
+    skip = False
+    for i in range(len(args)):
+        a = args[i].lower()
+        if skip:
+            skip = False
+            continue
+        if a in ["spec", "specialty"]:
+            o["spec"] = True
+        elif a in ["safe", "dmg", "soak"] and i > 0:
+            o["safe"] = True
+        elif a in ["wp", "willpower"] and i > 0:
+            o["wp"] = 1
+        elif a == "nowound":
+            o["calm"] = True
+        elif a == "vs" and i + 1 < len(args):
+            o["vs"] = args[i + 1].lower()
+            skip = True
+        else:
+            hit = False
+            for k in ["wp", "auto", "need", "nm", "x"]:
+                if i > 0 and a.startswith(k) and num(a[len(k):]):
+                    o[k] = int(a[len(k):])
+                    hit = True
+            if not hit:
+                left.append(args[i])
+    return [o, left]
+
+def diff(x):
+    """'6' or '6+1'. 0 when it is not a difficulty."""
+    bits = x.replace("-", "+-").split("+")
+    if not x or not x[:1].isdigit():
+        return 0
+    for b in bits:
+        if not num(b.replace("-", "")):
+            return 0
+    return sum([int(v) for v in bits])
+
+def throw(R, o, n, d, name, parts, notes, kind, s, me):
+    """Rolls and writes the answer: [title, text, color]. `kind` picks what the result means in the game."""
+    d = min(max(d, 2), 10)
+    x = min(max(o["x"], 1), 10)
+    n = min(n, 50 if x == 1 else 25)
+    lines = []
+    total = 0
+    botches = 0
+    gain = 0
+    broken = False
+    for i in range(x):
+        l = d10s(R, n)
+        will = 1 if i < o["wp"] else 0
+        j = judge(l, d, o["spec"], o["auto"] + will, o["safe"])
+        if j["botch"]:
+            botches += 1
+            broken = True
+            total = 0 if o["need"] else total
+        total += j["net"]
+        t = look(l, d) + "\n" + sums(j, o["auto"], will) + " = **" + ("BOTCH" if j["botch"] else str(j["net"])) + "**"
+        if x > 1 and o["need"]:
+            t += ", and everything so far is lost" if j["botch"] and i else f" (total {total})"
+        if o["nm"] > 0:
+            nd = l[:o["nm"]]
+            more = count(nd, 10) + (1 if j["botch"] else 0)
+            gain += more
+            t += "\nNightmare dice: " + look(nd, d) + (f" = +{more} Nightmare" if more else "")
+        lines.append(t)
+    botch = x == 1 and botches > 0
+    if o["vs"]:
+        v = o["vs"].split("@")
+        vn = min(int(v[0]), 50) if num(v[0]) else 0
+        vd = min(max(int(v[1]), 2), 10) if len(v) > 1 and num(v[1]) else d
+        l = d10s(R, vn)
+        j = judge(l, vd, False, 0, False)
+        theirs = 0 if j["botch"] else j["net"]
+        lines.append(f"**Against {many(vn, 'die', 'dice')}, difficulty {vd}**\n" + look(l, vd) + " = **" + ("BOTCH" if j["botch"] else str(theirs)) + "**")
+        mine = total
+        total = max(0, mine - theirs)
+        if botch:
+            title = "BOTCH"
+        elif mine > theirs:
+            title = f"You win by {mine - theirs}"
+        else:
+            title = "A tie" if mine == theirs else f"You lose by {theirs - mine}"
+    elif botch:
+        title = "BOTCH"
+    elif x > 1 and not o["need"]:
+        title = many(x, "roll", "rolls") + ", " + suc(total) + " in all"
+    else:
+        title = suc(total) if total else "Failure"
+        if total and x == 1:
+            title += ", " + GRADE[min(total, 5)]
+    good = total > 0 and total >= o["need"] and not botch
+    if o["need"] and not botch:
+        title = f"{total} of {o['need']} needed: " + ("done" + (f", {total - o['need']} extra" if total > o["need"] else "") if good else f"{o['need'] - total} short")
+    head = (f"**{name}**\n" if name else "") + (" + ".join(parts).replace("+ -", "- ").replace("-  ", "- ") + " = " if parts and (len(parts) > 1 or not parts[0].isdigit()) else "") + f"{many(n, 'die', 'dice')}, difficulty {d}" + (", Specialty" if o["spec"] else "")
+    if o["need"] and not good and kind.startswith("cast"):
+        kind += "|short"
+    more = tell(kind, s, me, total, botch, gain) if kind else ""
+    tail = ([more] if more else []) + notes
+    if gain and s and s["g"] == "c":
+        tail.append(f"Mark it: `!wod nightmare +{gain}`")
+    if o["need"] and broken and x > 1:
+        tail.append("A botch wipes out what you had, and the Storyteller may end the whole task there.")
+    body = head + "\n" + "\n".join(lines) + ("\n\n" + "\n".join(tail) if tail else "")
+    if kind.startswith("rage|") and total >= int(kind[5:]):
+        good = False
+        botch = True
+    return [title, body, "8b0000" if botch else ("2e8b57" if good else "777777")]

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { explainRoll, explainResult, rollFor, finalRoll, makePractice, PRACTICE_ANSWERS, AVRAE_SETUP } from '../assets/js/explain.js';
+import { explainRoll, explainResult, rollFor, finalRoll, makePractice, PRACTICE_ANSWERS } from '../assets/js/explain.js';
 import { resolveRoll } from '../assets/js/dice.js';
 
 const seq = (list) => { let i = 0; return () => list[i++ % list.length]; };
@@ -41,8 +41,6 @@ test('writes the roll for other tools', () => {
   assert.equal(odd, '!wod 5 6 "A B everyone x: Mother\'s Touch (Dexterity + Firearms)"', 'nothing Discord or Avrae would act on');
   assert.match(rollFor('plain', { ...base, specialty: true }).text, /^Roll 5d10\. Each 6 or more is a success, and each 10 counts as two\./);
   assert.equal(rollFor('plain', { ...base, pool: 0 }).text, '');
-  assert.ok(AVRAE_SETUP.length < 1950, 'fits one Discord message');
-  assert.ok(!/^\s+\S/m.test(AVRAE_SETUP), 'no indented lines to lose when pasting');
 });
 
 test('practice answers are always one of the choices', () => {

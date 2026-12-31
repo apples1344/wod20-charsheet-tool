@@ -64,7 +64,7 @@ const ROLLS = {
     ['Catch a lie', 'per', ['subterfuge'], [...W, ...M, ...WR]],
     ['Catch a lie', 'per', ['empathy'], C],
     ['Search a place', 'per', ['investigation']],
-    ['Track', 'per', ['primal-urge', 'survival'], W, 'Survival fits better in Homid form.'],
+    ['Track', 'per', ['primal-urge', 'survival'], W, 'Usually difficulty 7. Survival fits better in Homid form.'],
     ['Track', 'per', ['survival'], C, 'In a city, roll Perception + Investigation.'],
     ['Track', 'per', ['survival'], [...V, ...M, ...WR]],
     ['Read the room', 'per', ['etiquette'], C, 'Usually difficulty 6.'],
@@ -251,14 +251,15 @@ function entriesOf(which) {
   const everyday = commonRolls(api.splat(), id => Boolean(api.find({ id }))).filter(r => r.group === which).map(r => {
     const a = api.find({ id: r.attr }), b = r.ability ? api.find({ id: r.ability }) : null;
     const about = commonNote(r, b ? b.val : null, b?.name, api.form());
-    const pool = a.val + (b?.val || 0) + r.mod;
+    const extra = api.bonus([r.attr, r.ability]);
+    const pool = a.val + (b?.val || 0) + r.mod + (extra?.val || 0);
     const damage = about.damage || r.damage;
     const first = r.heading === MOVING && !moved;
     if (first) moved = true;
     // sets the roll up, with the book's advice; the player picks the difficulty and presses Roll
     const run = () => api.setUp({ name: r.name, traits: [a, ...(b ? [b] : [])].map((t, i) => ({ id: i ? r.ability : r.attr, name: t.name })), mod: r.mod, difficulty: null, specialty: false, wounds: true }, { slow: ['Talk', 'Do'].includes(which) && !['Drive', 'Sneak'].includes(r.name), title: r.name, hint: about.hint || '', ...(damage ? { after: api.hit(r.name, damage) } : {}) });
     return make({ name: r.name, heading: r.heading, note: first ? api.body() : '', off: Boolean(about.blocked), run,
-      lines: [b ? `${a.name} + ${b.name}` : a.name, about.blocked || `${pool} ${pool === 1 ? 'die' : 'dice'}${about.short ? `, ${about.short}` : ''}${damage ? `, damage ${damage}` : ''}`] });
+      lines: [[a.name, b?.name, extra?.name].filter(Boolean).join(' + '), about.blocked || `${pool} ${pool === 1 ? 'die' : 'dice'}${about.short ? `, ${about.short}` : ''}${damage ? `, damage ${damage}` : ''}`] });
   });
   return [...weapons, ...mine, ...everyday];
 }

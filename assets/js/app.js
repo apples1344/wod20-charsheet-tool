@@ -53,6 +53,9 @@ import { CREATION_LIMITS } from './rules.js';
 import { rulesKey, humanType, HUMAN_TYPES } from './human.js';
 import { explainResult, ROLLING_GUIDE_HTML } from './explain.js';
 import { initRollHelp, refreshRollHelp, drawPractice } from './explain-ui.js';
+import { bloodDice } from './combat.js';
+import { initAvrae } from './avrae-ui.js';
+import { initOwlbear, checkOwlbear } from './owlbear-ui.js';
 
 const STORAGE_KEY = 'wod_1to1_sheet_v3';
 const DAMAGED_STORE_KEY = 'wod_1to1_sheet_v3_damaged';
@@ -204,6 +207,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     list: activeRolls,
     store: storeActiveRolls,
     find: findRollTrait,
+    bonus: bonusFor,
     capture: captureRollSpec,
     pinned: () => activePins().length > 0,
     setUp: setUpRoll,
@@ -215,7 +219,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     traits: sheetTraits,
     pools: spendable,
     spend,
-    preview: (c) => { const r = resolveRollSpec({ ...c, mod: 0 }, findRollTrait); return { pool: r.pool, missing: r.missing.join(', ') }; },
+    preview: (c) => { const r = resolveRollSpec({ ...c, mod: 0 }, findRollTrait); return { pool: r.pool + (bonusFor(c.traits.map(t => t.id))?.val || 0), missing: r.missing.join(', ') }; },
     roll: (c, title) => setUpRoll({ name: c.name, traits: c.traits, mod: 0, difficulty: c.difficulty, specialty: false, wounds: true }, { title: `${title}: ${c.name}` }),
     toast: showToast
   });
@@ -224,6 +228,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     capture: captureCurrentState,
     traits: sheetTraits,
     attribute: (k) => getEffectiveAttrVal(currentSplat, k, activeSheet()),
+    bonus: bonusFor,
     getPool: (id, paired) => (paired ? getPairedBoxTotal(id) : getDotVal(activeSheet(), id)),
     setPool: setPoolValue,
     setHealth: changeHealth,
@@ -277,7 +282,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     tidy: refreshTidy,
     changed: () => { drawSavedRolls(); drawCommonRolls(); drawVitals(); drawTapTip(); drawKeptTip(); drawAttackButtons(activeSheet()); drawSteps(); drawNextStep(); updateStartCard(); }
   });
-  initCommonRolls({ splat: () => currentSplat, form: () => (currentSplat === 'werewolf' ? currentWerewolfForm : ''), find: findRollTrait, mine: () => activeRolls().length, pins: activePins, setPins: keepPins, cardActs: drawCardActs, setUp: setUpRoll, weapons: () => weaponRolls(activeSheet()), weaponsNote, hit, own: ownRolls, powers: () => powerGroups(cleanCards(activeSlot()?.cards, currentSplat)), body: bodyNote });
+  initCommonRolls({ splat: () => currentSplat, form: () => (currentSplat === 'werewolf' ? currentWerewolfForm : ''), find: findRollTrait, bonus: bonusFor, mine: () => activeRolls().length, pins: activePins, setPins: keepPins, cardActs: drawCardActs, setUp: setUpRoll, weapons: () => weaponRolls(activeSheet()), weaponsNote, hit, own: ownRolls, powers: () => powerGroups(cleanCards(activeSlot()?.cards, currentSplat)), body: bodyNote });
   initVitals({ splat: () => currentSplat, root: activeSheet, wound: () => getActiveWoundPenalty(currentSplat), pools: poolList, setPool: setPoolByName, damage: openDamage, canTakeDamage });
   initSession({
     capture: captureCurrentState, replace: replaceSheet, toast: showToast, traits: sheetTraits, pins: activePins, setPins: (p) => { keepPins(p); drawCommonRolls(); }, entries: allEntries,
@@ -3165,6 +3170,7 @@ function manualSave() {
 }
 
 function checkReshare(slot) {
+  checkOwlbear(slot);
   const bar = document.getElementById('reshareBar');
   if (!bar) return;
   const sig = slot?.sharedSig ? shareSignature(slot.state) : '';
@@ -3219,6 +3225,8 @@ function bindSaveControls() {
     else flushAutoSave();
   });
   initRollHelp({ roll: currentRoll, toast: showToast });
+  initAvrae({ capture: () => ({ ...captureCurrentState(), savedRolls: activeRolls() }), hasData: hasActiveSheetData, toast: showToast, changed: refreshRollHelp });
+  initOwlbear({ capture: () => ({ ...captureCurrentState(), savedRolls: activeRolls() }), hasData: hasActiveSheetData, toast: showToast, site: () => getShareBaseUrl().replace(/[?#].*$/, '').replace(/[^/]*$/, ''), slotId: () => activeSlotId, slotIds: () => loadGlobalStore().roster.map(x => x.id) });
   document.getElementById('dicePanel')?.addEventListener('change', refreshRollHelp);
   document.getElementById('dicePanel')?.addEventListener('input', refreshRollHelp);
   document.getElementById('dicePanel')?.addEventListener('click', (e) => { if (e.target.closest('.dice-step-btn, .diff-preset-btn')) refreshRollHelp(); });
@@ -3979,7 +3987,23 @@ let longTask = null; // successes counted so far on something that takes several
 const situationNow = () => situationTotal(currentSplat, situation);
 const baseDifficulty = () => document.getElementById('diceDiffInput').value;
 const difficultyNow = () => (baseDifficulty() === '' ? '' : withSituation(parseInt(baseDifficulty(), 10) || 6, situationNow().diff));
-const poolNow = () => (parseInt(document.getElementById('dicePoolInput').value, 10) || 0) + situationNow().dice;
+const poolNow = () => (parseInt(document.getElementById('dicePoolInput').value, 10) || 0) + situationNow().dice + (bloodNow()?.val || 0);
+
+/* Celerity and Potence add their dots by themselves; the player can leave them out, say after using Celerity for extra actions. */
+let bloodOff = false;
+const bonusFor = (ids) => bloodDice(currentSplat, ids, sheetTraits());
+const bloodFound = () => (selectedDiceTraits.length ? bonusFor(selectedDiceTraits.map(t => t.id)) : null);
+const bloodNow = () => (bloodOff ? null : bloodFound());
+function drawBloodDice() {
+  const host = document.getElementById('diceBlood'), b = bloodFound();
+  host.hidden = !b;
+  if (!b) { host.replaceChildren(); return; }
+  const had = host.contains(document.activeElement);
+  const flip = Object.assign(document.createElement('button'), { type: 'button', className: 'link-btn', textContent: bloodOff ? 'Put it back' : 'Leave it out', onclick: () => { bloodOff = !bloodOff; updateEffectivePoolNote(); } });
+  if (/^\s*celerity/i.test(b.name)) flip.title = 'Celerity you use for extra actions this turn adds no dice';
+  host.replaceChildren(Object.assign(document.createElement('span'), { textContent: bloodOff ? `${b.name} left out.` : `${b.name} adds ${b.val} ${b.val === 1 ? 'die' : 'dice'}.` }), ' ', flip);
+  if (had) flip.focus({ preventScroll: true });
+}
 
 function setSituation(next) {
   situation = next;
@@ -4035,6 +4059,7 @@ function drawLongTask(result) {
 /** The same roll once more, 1 harder. Set up only: the player still presses Roll. */
 function setUpRetry(last, difficulty) {
   if (!applyRollSpec({ ...last.spec, difficulty }, { context: last.context })) return; // Willpower is asked for afresh
+  bloodOff = Boolean(last.bloodOff);
   setSituation(last.situation || {});
   clearResult();
 }
@@ -4044,7 +4069,7 @@ function currentRoll() {
   const val = (id) => document.getElementById(id)?.value;
   const on = (id) => Boolean(document.getElementById(id)?.checked);
   return {
-    parts: [...selectedDiceTraits.map(t => [`${t.name}${t.formTag || ''}`, t.val]), ...(selectedDiceTraits.length && situationNow().dice ? [['Situation', situationNow().dice]] : [])],
+    parts: [...selectedDiceTraits.map(t => [`${t.name}${t.formTag || ''}`, t.val]), ...(bloodNow() ? [[bloodNow().name, bloodNow().val]] : []), ...(selectedDiceTraits.length && situationNow().dice ? [['Situation', situationNow().dice]] : [])],
     ...(rollContext || {}),
     who: document.getElementById(`${currentSplat}_char_name`)?.value.trim() || '',
     pool: String(poolNow()), difficulty: String(difficultyNow()),
@@ -4303,8 +4328,8 @@ let lastRoll = null; // { initiative } or { spec, willpower, context }
 function rollAgain() {
   if (!lastRoll) return;
   if (lastRoll.initiative) { executeInitiativeRoll(); return; }
-  const again = lastRoll.situation || {};
-  if (applyRollSpec(lastRoll.spec, lastRoll)) { setSituation(again); executeWodRoll(); }
+  const again = lastRoll.situation || {}, off = lastRoll.bloodOff;
+  if (applyRollSpec(lastRoll.spec, lastRoll)) { bloodOff = off; setSituation(again); executeWodRoll(); }
 }
 document.addEventListener('wod:splatchange', () => {
   longTask = null; drawLongTask(null); setSituation({});
@@ -4383,6 +4408,7 @@ function updateEffectivePoolNote() {
   hint.textContent = rollContext?.hint || '';
   hint.hidden = !rollContext?.hint;
 
+  drawBloodDice();
   const extra = situationNow();
   document.getElementById('situationNote').textContent = extra.names.length ? `: ${[extra.diff ? `${Math.abs(extra.diff)} ${extra.diff > 0 ? 'harder' : 'easier'}` : '', extra.dice ? `${extra.dice} more ${extra.dice === 1 ? 'die' : 'dice'}` : ''].filter(Boolean).join(', ') || 'no change'}` : '';
   const base = Math.max(0, poolNow());
@@ -4441,6 +4467,7 @@ function syncDiceWoundPenalty() {
 }
 
 function clearDiceSelection() {
+  bloodOff = false;
   drawCardActs(null);
   situation = {};
   drawSituation();
@@ -4519,7 +4546,7 @@ function refreshSelectedDiceTraits() {
 function selectTraitForDice(traitObj) {
   rollContext = null;
   const answered = document.getElementById('diceResultBox').style.display !== 'none' && lastRoll;
-  if (answered) { selectedDiceTraits = []; situation = {}; drawSituation(); askDifficulty(); } // the last roll is finished: this tap starts a new one
+  if (answered) { bloodOff = false; selectedDiceTraits = []; situation = {}; drawSituation(); askDifficulty(); } // the last roll is finished: this tap starts a new one
   clearResult();
   document.querySelectorAll('.trait-selected-roll').forEach(el => el.classList.remove('trait-selected-roll'));
 
@@ -4570,7 +4597,7 @@ function executeWodRoll() {
   tidyDiceInputs();
   if (document.getElementById('diceDiffInput').value === '') { showToast('Pick a difficulty first'); return; }
   learnedToRoll();
-  lastRoll = { spec: captureRollSpec(), willpower: document.getElementById('diceWillpowerToggle').checked, context: rollContext, situation };
+  lastRoll = { spec: captureRollSpec(), willpower: document.getElementById('diceWillpowerToggle').checked, context: rollContext, situation, bloodOff };
   tidyDiceInputs();
   document.getElementById('rollAgainBtn').hidden = false;
   const specialty = document.getElementById('diceSpecialtyToggle').checked;
@@ -4630,6 +4657,7 @@ function executeWodRoll() {
   const mods = [];
   if (specialty) mods.push('Specialty');
   if (spendWp) mods.push('Willpower +1');
+  if (bloodNow()) mods.push(`${bloodNow().name} +${bloodNow().val}`);
   mods.push(...situationNow().names);
   if (applyWound && wound.penalty < 0) mods.push(wound.incapacitated ? 'Incapacitated' : `Wound ${wound.penalty}`);
 
@@ -4660,10 +4688,11 @@ function executeInitiativeRoll() {
   const active = document.getElementById('splat-' + currentSplat);
   const dex = active ? getEffectiveAttrVal(currentSplat, 'dex', active) : 0;
   const wit = active ? getDotVal(active, `${currentSplat}_attr_wit`) : 0;
+  const swift = bonusFor([`${currentSplat}_attr_dex`])?.val || 0; // V20 p.142
   const initWoundToggle = document.getElementById('diceInitWoundToggle');
   const wound = getActiveWoundPenalty(currentSplat);
   const init = resolveInitiative({
-    dex, wits: wit, wound,
+    dex: dex + swift, wits: wit, wound,
     applyWound: Boolean(initWoundToggle && initWoundToggle.checked)
   });
 
@@ -4674,7 +4703,7 @@ function executeInitiativeRoll() {
   const prefix = charName ? `${charName} — ` : '';
 
   resultBox.style.display = 'block';
-  showReading(init.incapacitated ? [] : ['Initiative is one die + Dexterity + Wits, less any wound penalty. Highest goes first.']);
+  showReading(init.incapacitated ? [] : ['Initiative is one die + Dexterity + Wits, less any wound penalty.' + (swift ? ` Celerity adds ${swift}; take off what you use for extra actions.` : '') + ' Highest goes first.']);
 
   if (init.incapacitated) {
     const outcomeLabel = 'Incapacitated (Cannot Act)';
@@ -4690,7 +4719,7 @@ function executeInitiativeRoll() {
   }
 
   const { die, woundMod, total } = init;
-  const parts = [`d10: ${die}`, `Dex ${dex}`, `Wits ${wit}`];
+  const parts = [`d10: ${die}`, `Dex ${dex}`, `Wits ${wit}`, ...(swift ? [`Celerity ${swift}`] : [])];
   if (woundMod < 0) parts.push(`Wound ${woundMod}`);
   const breakdown = parts.join(' + ').replace('+ Wound -', '- Wound ');
 
@@ -4704,7 +4733,7 @@ function executeInitiativeRoll() {
   trayEl.innerHTML = `<span class="die-badge ${dieCls}">${die}</span><span style="color:var(--ink-muted); align-self:center; margin-left:4px;">(${breakdown})</span>`;
 
   const modStr = woundMod < 0 ? `, Wound ${woundMod}` : '';
-  const summary = `${prefix}Initiative (1d10 + Dex ${dex} + Wits ${wit}${modStr}): [${die}] → ${total}`;
+  const summary = `${prefix}Initiative (1d10 + Dex ${dex} + Wits ${wit}${swift ? ` + Celerity ${swift}` : ''}${modStr}): [${die}] → ${total}`;
   lastRollClipboardText = summary;
   pushRollHistory({
     traitDesc: 'Initiative',

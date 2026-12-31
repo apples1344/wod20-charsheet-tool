@@ -1,0 +1,265 @@
+# ---------- what a result means ----------
+
+def tell(kind, s, me, net, botch, gain):
+    k = kind.split("|")
+    a = k[0]
+    if a == "hit":
+        if net < 1:
+            return "Something goes wrong." if botch else "A miss."
+        return f"**A hit.** Damage: `!wod damage {k[1]} {net}`" if len(k) > 1 and k[1] else "**A hit.**"
+    if a == "strike":
+        if net < 1:
+            return "Something goes wrong." if botch else "A miss."
+        kind = {"B": "bashing", "L": "lethal", "A": "aggravated"}[k[1][-1:]]
+        plus = int(k[1][1:-1] or "0") + net - 1
+        return f"**A hit.** Roll the {kind} damage: `!wod str" + (f"+{plus}" if plus else "") + " 6 dmg`"
+    if a == "harm":
+        return f"**{many(net, 'level', 'levels')} of {k[1]}damage.** Now they soak." if net else "Nothing gets through."
+    if a == "soak":
+        return f"**Take {net} off the damage.** Mark what is left, such as `!wod hurt 1 {k[1]}`"
+    if a == "frenzy":
+        return f"You hold on for {many(net, 'turn', 'turns')}. Five successes in all end it." if net else "**The Beast takes over.**"
+    if a == "fear":
+        return f"You stand your ground for {many(net, 'turn', 'turns')}. Five successes in all end it." if net else "**You flee in blind panic.**"
+    if a == "wake":
+        return "**Something is wrong.** Now roll to wake: `!wod humanity 8`" if net else "You sleep on."
+    if a == "hunt":
+        return "You catch someone. Add what you drink: `!wod blood +2`" if net else ("**The hunt goes wrong.**" if botch else "An hour with nothing to show for it.")
+    if a == "guilt":
+        return "You feel it, and keep your Humanity." if net else ("**You lose 1 Humanity and 1 Conscience, and gain a derangement.**" if botch else "**You lose 1 Humanity.**")
+    if a == "rage":
+        need = int(k[1])
+        if net >= need:
+            return "**Berserk frenzy, in the Thrall of the Wyrm.** Willpower can't stop it (W20 p.262)." if net >= 6 else "**You frenzy.** Spend a Willpower at once to stop it: `!wod wp -1`"
+        return "You keep your head."
+    if a == "shift":
+        steps = int(k[2])
+        if net >= steps:
+            me["f"] = k[1]
+            return f"**You are in {k[1].title()} form.** Your dice now follow it."
+        return ("**The change goes wrong.**" if botch else f"Not enough: {k[1].title()} needs {steps}.")
+    if a == "cross":
+        if net < 1:
+            return "**Caught in the Gauntlet.** Another Garou has to pull you free." if botch else "You stay where you are. Wait an hour before trying again."
+        return "**You cross** " + ("in 5 minutes." if net == 1 else ("in 30 seconds." if net == 2 else "at once."))
+    if a == "meditate":
+        return "**You regain 1 Gnosis for the hour:** `!wod gnosis +1`" if net else "Nothing comes today."
+    if a == "cast":
+        ball = int(k[2])
+        if botch:
+            p = {"c": ball, "v": 1 + ball, "w": 2 + 2 * ball}[k[1]]
+            return f"**The Effect is wasted and you gain {p} Paradox:** `!wod paradox +{p}`"
+        out = "You gain 1 Paradox for vulgar magick: `!wod paradox +1`" if k[1] != "c" and net else ""
+        extra = int(k[3])
+        n = net - extra
+        if net and n < 1:
+            return f"**Not enough:** past difficulty 10 you need more than {extra}." + ("\n" + out if out else "")
+        if len(k) > 4:
+            return "**Not finished.** With about half of what you need, you may keep going at +1 difficulty (M20 p.503)." + ("\n" + out if out else "")
+        if n > 0:
+            harm = [0, 0, 2, 6, 8, 10][n] if n < 6 else 2 * n
+            long = ["", "one turn", "one scene", "one day", "one story", "six months"][n] if n < 6 else "as long as your Storyteller allows"
+            out = f"**{suc(n)} to use:** " + (f"up to {harm} levels of damage or healing" if harm else "no damage") + f", or it lasts {long}." + ("\n" + out if out else "")
+        return out
+    if a == "backlash":
+        p = int(k[1])
+        if botch:
+            return f"**All {p} Paradox slips away harmlessly:** `!wod paradox -{p}`"
+        if net < 1:
+            return "Nothing happens, and no Paradox leaves."
+        n = min(net, p)
+        return f"**{n} Paradox bursts out:** `!wod paradox -{n}`\nThe Paradox table in the book (M20 p.506) says what it does."
+    if a == "banal":
+        return "You shrug it off." if net else "**Banality gets in:** `!wod banality +1`" + (", or one for each 1 you rolled" if botch else "")
+    if a == "unleash":
+        if botch:
+            return "**The Dreaming runs wild.** You gain an Imbalance and a Banality trigger, and can't use Glamour or Arts for the scene."
+        return f"Compare {net} with the Art's dots. More successes than dots, and it runs wild." if net else "The Dreaming does not answer."
+    if a == "psychic":
+        return ""
+    if a == "faith":
+        return ("**It is driven back.**" if k[1] == "repel" else f"**Take {net} off the power used on you.**") if net else "Your faith does not hold it."
+    return ""
+
+# ---------- the special rolls of each game ----------
+
+def soakable(s, me, kind):
+    """[dice, difficulty, parts, note] for soaking b, l or a."""
+    x = s["x"]
+    if s["g"] == "w":
+        armor = int(x["armor"]) if "armor" in x else 0
+        breed = x["breed"] if "breed" in x else ""
+        home = {"homid": "homid", "lupus": "lupus"}[breed] if breed in ["homid", "lupus"] else ""
+        sta = trait(s, me, "sta")[1]
+        use = kind == "b" or me["f"] != home
+        parts = ([f"Stamina {sta}"] if use else []) + ([f"Armor {armor}"] if armor else [])
+        note = "In your breed form, Stamina soaks only bashing." if not use else ("Silver can't be soaked outside your breed form." if kind == "a" else "")
+        return [(sta if use else 0) + armor, 6, parts, note]
+    if "soak" in x:
+        v = x["soak"].split("/")[{"b": 0, "l": 1, "a": 2}[kind]].split("@")
+        note = {"v": "Bashing that gets past the soak is halved, rounded down." if kind == "b" else ("Against fire and sunlight, leave out your armor." if kind == "a" else ""), "c": "Chimerical lethal damage can also be soaked with Stamina." if kind == "l" else ""}
+        return [int(v[0]), int(v[1]) if len(v) > 1 else 6, ["Soak " + v[0]], note[s["g"]] if s["g"] in note else ""]
+    return [0, 6, [], ""]
+
+def cur(s, me, k):
+    return me["p"][k] if k in me["p"] else 0
+
+def dots(s, k):
+    return s["t"][k] if k in s["t"] else 0
+
+def special(word, left, o, s, me):
+    """The rolls a game has to itself. {n, d, name, parts, kind, notes, act}, {err} or {} when it is not one."""
+    g = s["g"]
+    out = {"n": 0, "d": 0, "name": "", "parts": [], "kind": "", "notes": [], "act": False, "err": ""}
+    given = diff(left[0]) if left else 0
+    vit = g == "v" or (g == "h" and "blood" in me["p"])
+    if word == "soak":
+        kind = left[0].lower()[:1] if left else "b"
+        if kind not in ["b", "l", "a"]:
+            kind = "b"
+        v = soakable(s, me, kind)
+        o["safe"] = True
+        full = {"b": "bashing", "l": "lethal", "a": "aggravated"}[kind]
+        if g == "r":
+            return {"err": "Wraith soaking is not in here. Roll it with numbers: `!wod 3 6 soak`"}
+        if v[0] < 1:
+            return {"err": f"{s['name']} has nothing to soak {full} damage with. " + v[3]}
+        out.update({"n": v[0], "d": v[1], "name": "Soak " + full, "parts": v[2], "kind": "soak|" + full, "notes": [v[3]] if v[3] else []})
+        return out
+    if word == "frenzy" and vit and dots(s, "rage") == 0:
+        c = dots(s, "selfcontrol")
+        n = min(c, cur(s, me, "blood"), dots(s, "humanity")) if g == "v" else max(1, c)
+        if not given:
+            return {"err": "**What set it off?** Add the difficulty: `!wod frenzy 6`\n" + ("3 the smell of blood\n4 a taunt, or danger\n6 pushed around, or the taste of blood\n7 a loved one in danger\n8 public humiliation" if g == "v" else "3 pushed around\n4 a loved one in danger\n5 public humiliation") + "\nV20 p.298" + ("" if g == "v" else ", 501")}
+        out.update({"n": n, "d": given, "name": "Resist frenzy", "parts": [f"Self-Control {c}"], "kind": "frenzy", "notes": ["Never more dice than your Blood or Humanity."] if n < c else []})
+        return out
+    if word in ["fear", "rotschreck"] and g == "v":
+        c = dots(s, "courage")
+        if not given:
+            return {"err": "**What scares you?** Add the difficulty: `!wod fear 6`\n3 a lit cigarette\n5 a torch\n6 a bonfire\n7 being burned, or weak sunlight\n8 direct sunlight\n9 a burning building\nV20 p.299"}
+        out.update({"n": min(c, dots(s, "humanity")), "d": given, "name": "Resist fear", "parts": [f"Courage {c}"], "kind": "fear", "notes": ["Never more dice than your Humanity."] if dots(s, "humanity") < c else []})
+        return out
+    if word == "wake" and g == "v":
+        n = dots(s, "per")
+        aus = dots(s, "auspex")
+        out.update({"n": n + aus, "d": given if given else 8, "name": "Notice something by day", "parts": [f"Perception {n}"] + ([f"Auspex {aus}"] if aus else []), "kind": "wake"})
+        return out
+    if word in ["degeneration", "guilt"] and g == "v":
+        c = dots(s, "conscience")
+        if o["wp"]:
+            return {"err": "Willpower can't buy a success on this roll (V20 p.310)."}
+        out.update({"n": c, "d": given if given else 8, "name": "Degeneration", "parts": [f"Conscience {c}"], "kind": "guilt"})
+        return out
+    if word == "hunt" and g == "v":
+        how = "street"
+        rest = []
+        for one in left:
+            if not diff(one):
+                rest.append(one)
+        if rest and rest[0].lower()[:3] in ["sed", "cha"]:
+            how = "seduce" if rest[0].lower()[:3] == "sed" else "chase"
+        for x in left:
+            if diff(x):
+                given = diff(x)
+        if not given:
+            return {"err": "**Where do you hunt?** Add the difficulty: `!wod hunt 6`\n4 a slum\n5 a poor area\n6 downtown\n7 a suburb\n8 somewhere well patrolled\nFor another way of hunting: `!wod hunt seduce 6` or `!wod hunt chase 6`\nOne roll for each hour. V20 p.259"}
+        e = pool({"street": "wit+streetwise", "seduce": "app+subterfuge", "chase": "sta+athletics"}[how], s, me)
+        out.update({"n": e["n"], "d": given, "name": "Hunt", "parts": e["say"], "kind": "hunt", "act": True})
+        return out
+    if word in ["frenzy", "rage"] and (g == "w" or dots(s, "rage")):
+        moon = MOON[me["m"]]
+        rank = int(s["x"]["rank"]) if "rank" in s["x"] else 1
+        easy = 1 if g == "w" and ("auspice" in s["x"] and s["x"]["auspice"] == me["m"] or me["f"] == "crinos") else 0
+        hard = (2 if rank >= 4 else (1 if rank == 3 else 0)) if g == "w" else 0
+        need = (6 if rank >= 6 else (5 if rank == 5 else 4)) if g == "w" else 4
+        n = max(dots(s, "rage"), cur(s, me, "rage"))
+        out.update({"n": n, "d": given if given else min(10, moon - easy + hard), "name": "Rage", "parts": [f"Rage {n}"], "kind": f"rage|{need}", "notes": [f"Here you want fewer than {need} successes." + ("" if given else f" The difficulty follows the {me['m']} moon: change it with `!wod moon full`")]})
+        return out
+    if word == "shift" and g == "w":
+        to = left[0].lower() if left else ""
+        fit = [each for each in ORDER if to and each.startswith(to)]
+        if not fit:
+            return {"err": "**Into which form?** `!wod shift crinos`\nHomid, Glabro, Crinos, Hispo or Lupus.\nIf you spend 1 Rage or go back to your breed form there is no roll: `!wod form crinos`"}
+        if fit[0] == me["f"]:
+            return {"err": f"You are already in {fit[0].title()} form."}
+        a = [i for i in range(5) if ORDER[i] == fit[0]][0]
+        b = [i for i in range(5) if ORDER[i] == me["f"]][0]
+        steps = max(a - b, b - a)
+        e = pool("sta+primalurge", s, me)
+        out.update({"n": e["n"], "d": SHIFT[me["f"]], "name": f"Change to {fit[0].title()}", "parts": e["say"], "kind": f"shift|{fit[0]}|{steps}", "act": True, "notes": [f"From {me['f'].title()}: needs {suc(steps)}."]})
+        return out
+    if word in ["sideways", "umbra"] and g == "w":
+        if not given:
+            return {"err": "**How thick is the Gauntlet?** `!wod sideways 6`\n4 or less a strong caern\n5 deep wilderness\n6 the country\n7 a city street\n8 downtown\n9 a lab\nW20 p.309"}
+        out.update({"n": dots(s, "gnosis"), "d": given, "name": "Step sideways", "parts": [f"Gnosis {dots(s, 'gnosis')}"], "kind": "cross"})
+        return out
+    if word == "meditate" and g == "w":
+        e = pool("wit+enigmas", s, me)
+        out.update({"n": e["n"], "d": given if given else 8, "name": "Meditate for Gnosis", "parts": e["say"], "kind": "meditate", "act": True, "notes": ["Once a day. 1 harder for each extra day in the same week."]})
+        return out
+    if word == "cast" and g == "m":
+        how = left[0].lower()[:1] if left else ""
+        ball = int(left[1]) if len(left) > 1 and num(left[1]) else 0
+        if how not in ["c", "v", "w"] or not ball:
+            return {"err": "**How do you cast?** Say how it looks and your highest Sphere used.\n`!wod cast coincidental 2` difficulty Sphere + 3\n`!wod cast vulgar 2` Sphere + 4\n`!wod cast witnessed 2` Sphere + 5\nAdd what helps or hurts: `!wod cast vulgar 2 -1`. It never moves more than 3.\nM20 p.502"}
+        mod = 0
+        for x in left[2:]:
+            if x[:1] in ["+", "-"] and num(x[1:]):
+                mod += int(x[1:]) if x[:1] == "+" else -int(x[1:])
+        mod = min(3, max(-3, mod))
+        raw = ball + {"c": 3, "v": 4, "w": 5}[how] + mod
+        extra = max(0, raw - 10)
+        ar = dots(s, "arete")
+        will = dots(s, "willpower")
+        n = min(ar, will) if will else ar
+        out.update({"n": n, "d": max(3, raw), "name": {"c": "Coincidental", "v": "Vulgar", "w": "Witnessed vulgar"}[how] + f" magick, Sphere {ball}", "parts": [f"Arete {ar}"], "kind": f"cast|{how}|{ball}|{extra}", "notes": ([f"That is {extra} past 10, so you need {extra} more than usual (M20 p.536)."] if extra else []) + (["Never more dice than your Willpower."] if n < ar else [])})
+        return out
+    if word == "backlash" and g == "m":
+        p = cur(s, me, "paradox")
+        if not p:
+            return {"err": "You have no Paradox."}
+        out.update({"n": p, "d": 6, "name": "Paradox backlash", "parts": [f"Paradox {p}"], "kind": f"backlash|{p}"})
+        return out
+    if word in ["cantrip", "kinain"] and g in ["c", "h"]:
+        if not left:
+            return {"err": "**Which Art and Realm?** `!wod cantrip wayfare+actor 7`\nThe difficulty starts at 8. With several Realms, use the lowest of Actor, Fae, Nature and Prop. Your Nightmare dice are put in for you.\nC20 p.194"}
+        e = pool(left[0], s, me)
+        if e["err"]:
+            return e
+        d = diff(left[1]) if len(left) > 1 else 0
+        out.update({"n": e["n"], "d": d if d else 8, "name": "Cantrip", "parts": e["say"]})
+        return out
+    if word == "unleash" and g == "c":
+        gl = dots(s, "glamour")
+        nm = min(10, cur(s, me, "nightmare") + 1)
+        o["nm"] = nm
+        out.update({"n": gl + nm, "d": 7, "name": "Unleash an Art", "parts": [f"Glamour {gl}", f"Nightmare {nm}"], "kind": "unleash", "notes": ["Costs 2 Glamour and 1 more Nightmare: `!wod glamour -2` and `!wod nightmare +1`"]})
+        return out
+    if word == "trigger" and g == "c":
+        out.update({"n": dots(s, "glamour"), "d": given if given else 8, "name": "Banality trigger", "parts": [f"Glamour {dots(s, 'glamour')}"], "kind": "banal"})
+        return out
+    if word == "path" and g == "h":
+        lv = int(left[1]) if len(left) > 1 and num(left[1]) else 0
+        if not lv:
+            return {"err": "**Which roll, and what level?** Your casting Attribute + the Path's Ability, then the level you use: `!wod path int+occult 2`\nDifficulty: level + 4. First spend 1 Willpower: `!wod wp -1`\nM20 Sorcerer p.12"}
+        e = pool(left[0], s, me)
+        if e["err"]:
+            return e
+        out.update({"n": e["n"], "d": min(5, lv) + 4, "name": f"Path, level {lv}", "parts": e["say"], "act": True, "notes": ["Costs 1 Willpower, which adds no success: `!wod wp -1`"]})
+        return out
+    if word == "psychic" and g == "h":
+        lv = int(left[0]) if left and num(left[0]) else 0
+        if not lv:
+            return {"err": "**What level do you use?** `!wod psychic 2`\nYou roll Willpower at difficulty level + 3. First spend 1 Willpower: `!wod wp -1`\nM20 Sorcerer p.54"}
+        out.update({"n": dots(s, "willpower"), "d": min(5, lv) + 3, "name": f"Psychic power, level {lv}", "parts": [f"Willpower {dots(s, 'willpower')}"], "notes": ["Costs 1 Willpower, which adds no success: `!wod wp -1`"]})
+        return out
+    if word == "faith" and g == "h":
+        f = dots(s, "truefaith")
+        if not f:
+            return {"err": s["name"] + " has no True Faith."}
+        hold = left and left[0].lower().startswith("res")
+        if not given and not hold:
+            return {"err": "**Drive something back:** `!wod faith 6`, where 6 is its Willpower.\n**Resist a power:** `!wod faith resist`, always difficulty 7.\nEach costs 1 Willpower. Hunters Hunted II p.84"}
+        out.update({"n": f, "d": 7 if hold else given, "name": "True Faith", "parts": [f"True Faith {f}"], "kind": "faith|resist" if hold else "faith|repel", "notes": ["Costs 1 Willpower, which adds no success: `!wod wp -1`"]})
+        return out
+    return {}

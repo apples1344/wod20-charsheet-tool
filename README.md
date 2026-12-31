@@ -1,6 +1,6 @@
 # WoD20 Sheet
 
-A free, zero-dependency, client-side interactive character sheet and Storyteller dice roller web application for **World of Darkness 20th Anniversary Edition** tabletop roleplaying games.
+A free, client-side interactive character sheet and Storyteller dice roller web application for **World of Darkness 20th Anniversary Edition** tabletop roleplaying games.
 
 **Live App:** [wod20-charsheet-tool.vercel.app](https://wod20-charsheet-tool.vercel.app/)
 
@@ -23,6 +23,8 @@ A free, zero-dependency, client-side interactive character sheet and Storyteller
 * **Human types:** Ordinary, Sorcerer, Psychic and True Faith, plus humans touched by another game: Ghoul, Revenant, Kinfolk, Fomor, Kinain, Enchanted, Consor and Acolyte. Each has its own blocks and creation numbers.
 * **Play tools:** a Session window (refill pools, clear damage, XP, a note), a damage, soak and healing helper, an XP log, starting-value buttons, a Mage casting roll helper, and an Auto-Save switch with a reminder when a shared sheet has changed.
 * **Learn the dice:** every roll can show how it works and read its result back, a Rolling tab in the Guide teaches the basics with practice dice, and *Roll it elsewhere* copies the same roll as plain words, a Roll20 command or an Avrae command.
+* **Roll in Discord:** *Use in Discord (Avrae)* copies a character as one line for the Avrae bot, so `!wod dex+melee 6` uses your own dots.
+* **Roll in Owlbear Rodeo:** *Use in Owlbear Rodeo* copies a character for **Botch**, the dice roller in the `owlbear` folder. Its dice roll over the map for everybody at the table.
 * **Undo & Keyboard:** Undo the last dot or box change with the toolbar button or Ctrl/Cmd+Z. Dots and boxes work from the keyboard: Tab to a dot, Enter/Space to set it, arrow keys to step, Home/End for empty/full.
 * **Help for new players:** a Glossary tab in the Guide, a ? beside the main headings, underlined headings that explain themselves when tapped, one-line hints on every trait name (hover, or long-press on phones), and a "Next:" line in the Creation guide. Experienced players can switch the on-sheet help off in ⋮ → Beginner Hints.
 * **Quick Start:** Make a character the quick and dirty way. Pick one of 12 roles (Bruiser, Face, Sneak, Scholar, Investigator, Survivor, Soldier, Mystic, Artist, Leader, Healer, Tech) and a style (Jack of all trades, Well-rounded or Specialist), and every Attribute and Ability dot is placed. You choose the powers, Backgrounds and Freebies. A blank sheet opens with a small "Start a character" card offering Quick Start, a sample, or starting from scratch; the × hides it for the visit, "Don't show this again" hides it for good, and ⋮ → Show start tips brings it back.
@@ -123,9 +125,24 @@ Forks and copies of this project are not run by me. If you host your own copy, t
 
 ## Security
 
-The app has no server and no outside code (no libraries, fonts, ads or trackers). A strict Content Security Policy only allows the site's own scripts. Character text is always shown as text, never as HTML. Imported files and share links are size-checked and cleaned before use. A portrait on another website, from someone else's link or file, loads only after you agree. `vercel.json` stops other sites from embedding the app.
+The app has no server and loads nothing from other websites (no fonts, ads or trackers). The one piece of outside code is `owlbear/obr.js`, a cut-down copy of Owlbear Rodeo's own kit (MIT License, notice in the file), and only the Owlbear pages use it. A strict Content Security Policy only allows the site's own scripts. Character text is always shown as text, never as HTML. Imported files and share links are size-checked and cleaned before use. A portrait on another website, from someone else's link or file, loads only after you agree. `vercel.json` stops other sites from embedding the app. The `owlbear` folder is the exception: only Owlbear Rodeo may show it, because that is where it runs.
 
 ## Privacy
 
 The app has no server, accounts, analytics or cookies. Characters, roll history and settings stay in your browser (`localStorage`) unless you export them or share a link. A share link carries the character inside the link itself. The web host keeps standard access logs (such as IP addresses), as all web hosting does. A portrait added by link is loaded from that website, which can see your IP address; uploaded portraits stay on your device.
 
+## Avrae
+
+The `!wod` command runs a shared variable (GVAR) on avrae.io. Its text is `tools/avrae/wod20-module.txt`, made by `node tools/avrae/build.mjs` and checked by `python3 tools/avrae/check.py`. After a change, paste that file over the GVAR; servers need nothing new. Every server depends on that one GVAR, so don't delete it. Avrae is a separate project and is not affiliated with this one.
+
+## Botch, for Owlbear Rodeo
+
+The `owlbear` folder is an extension for [Owlbear Rodeo](https://www.owlbear.rodeo/). It is not in their store. A Storyteller adds `https://wod20-charsheet-tool.vercel.app/owlbear/manifest.json` under Extensions, Add Custom Extension, and switches it on in the room; players install nothing. Anyone who has the link can use it.
+
+* `dice-rules.js` and `character.js` hold the rules (no page, unit-tested), `panel.js` is the window, `background.js` takes in everyone's rolls, `dice-overlay.js` throws them over the map, `message.js` checks and locks what is sent. The dice, soak and form rules are the site's own files.
+* `tables.js` is made by `node tools/owlbear/build.mjs`. Run it after changing `common-rolls.js`.
+* A roll is sent as settings and dice; every browser works out the result again. A roll for the Storyteller alone is locked with a key that only the Storyteller's browser has.
+* What a room sees passes through Owlbear Rodeo: names, the traits rolled and the dice. Characters stay in the player's browser.
+* Paths in `owlbear/manifest.json` start at the root of the domain, as Owlbear needs. Raise its `version` (and the one in `about.js`) with each change.
+
+Owlbear Rodeo is a separate project and is not affiliated with this one.

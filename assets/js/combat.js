@@ -133,6 +133,19 @@ export function damagePool(dmg, { strength = 0, potence = 0, successes = 1 }) {
   return Math.max(1, dmg.dice + (dmg.strength ? strength + potence : 0) + Math.max(0, successes - 1));
 }
 
+/* ---------- Disciplines that add dice ---------- */
+
+/**
+ * Celerity adds its dots to every Dexterity roll and Potence to every Strength roll (V20 p.142, 192).
+ * `ids` are the traits rolled, `traits` all on the sheet. { name, val } or null; null too when the Discipline itself is one of them.
+ */
+export function bloodDice(splat, ids, traits) {
+  if (!['vampire', 'mortal'].includes(splat)) return null;
+  const want = ids.includes(`${splat}_attr_dex`) ? /^\s*celerity\b/i : (ids.includes(`${splat}_attr_str`) ? /^\s*potence\b/i : null);
+  const t = want && traits.find(x => want.test(x.name) && x.val > 0);
+  return t && !ids.includes(t.id) ? { name: t.name, val: t.val } : null;
+}
+
 /* ---------- Rage (W20 p.145, 261) ---------- */
 
 export const MOONS = {

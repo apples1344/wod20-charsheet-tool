@@ -107,12 +107,14 @@ function readWeapon(row) {
   return { name, diff, damage, ...resolveAttack({ name, range, rate, clip }, choiceField(row)?.value || '', api.splat(), abilities) };
 }
 const attrName = (k) => ATTRS[k];
+/** Celerity or Potence, when the attack uses their Attribute. */
+const more = (w) => (w.attr ? api.bonus([`${api.splat()}_attr_${w.attr}`]) : null);
 
 /** The named attacks on the sheet, as rolls for the Fight tab. */
 export const weaponRolls = (root) => [...(root?.querySelectorAll('[id$="_combat_tbody"] > tr') || [])].map(row => {
   const w = readWeapon(row);
   return w.name ? {
-    ...w, traits: w.ability ? `${attrName(w.attr)} + ${w.ability.name}` : '', dice: api.attribute(w.attr) + (w.ability?.val || 0),
+    ...w, traits: w.ability ? [attrName(w.attr), w.ability.name, more(w)?.name].filter(Boolean).join(' + ') : '', dice: api.attribute(w.attr) + (w.ability?.val || 0) + (more(w)?.val || 0),
     idle: w.kind === 'none' && !parseDamage(w.damage),
     run: () => (w.kind === 'unknown' ? choose(row, true) : attack(row)), change: () => choose(row)
   } : null;

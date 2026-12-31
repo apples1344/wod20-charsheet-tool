@@ -2,9 +2,10 @@
  * explain-ui.js: the "How this roll works" fold-out, the copy buttons for other dice tools and the
  * practice dice in the Guide. Trait names typed by players are only ever set as text.
  */
-import { explainRoll, rollFor, ROLL_SITES, AVRAE_SETUP, makePractice, PRACTICE_ANSWERS } from './explain.js';
+import { explainRoll, rollFor, ROLL_SITES, makePractice, PRACTICE_ANSWERS } from './explain.js';
+import { hasAvraeCommand, setAvraeCommand } from './avrae.js';
+import { openAvrae } from './avrae-ui.js';
 
-const AVRAE_KEY = 'wod_sheet_avrae_v1';
 const el = (tag, { role, ariaLabel, ...props } = {}, ...kids) => {
   const n = Object.assign(document.createElement(tag), props);
   if (role) n.setAttribute('role', role);
@@ -15,8 +16,6 @@ const el = (tag, { role, ariaLabel, ...props } = {}, ...kids) => {
 const list = (lines) => el('ol', { className: 'how-steps' }, ...lines.map(t => el('li', { textContent: t })));
 
 let api = { roll: () => null, toast: () => {} };
-
-const hasAvraeCommand = () => { try { return localStorage.getItem(AVRAE_KEY) === '1'; } catch (e) { return false; } };
 
 async function copy(text, done) {
   try {
@@ -49,6 +48,7 @@ function drawElsewhere() {
   root.querySelector('.elsewhere-check').textContent = out.check;
   root.querySelector('.elsewhere-copy').disabled = !out.text;
   root.querySelector('.avrae-setup').hidden = chosen !== 'avrae';
+  root.querySelector('.avrae-setup input').checked = hasAvraeCommand();
 }
 
 export function refreshRollHelp() {
@@ -65,13 +65,13 @@ export function initRollHelp(options) {
 
   const tick = el('input', { type: 'checkbox', checked: hasAvraeCommand() });
   tick.addEventListener('change', () => {
-    try { localStorage.setItem(AVRAE_KEY, tick.checked ? '1' : '0'); } catch (e) {}
+    setAvraeCommand(tick.checked);
     drawElsewhere();
   });
   const copyBtn = el('button', { type: 'button', className: 'btn btn-sm btn-accent elsewhere-copy', textContent: 'Copy' });
   copyBtn.addEventListener('click', () => copy(host.querySelector('.elsewhere-text').textContent, `Copied for ${ROLL_SITES[chosen].label}`));
-  const setupBtn = el('button', { type: 'button', className: 'btn btn-sm', textContent: 'Copy the setup message' });
-  setupBtn.addEventListener('click', () => copy(AVRAE_SETUP, 'Copied. Paste it into your Discord server.'));
+  const setupBtn = el('button', { type: 'button', className: 'btn btn-sm', textContent: 'Set up Avrae, or bring your character…' });
+  setupBtn.addEventListener('click', openAvrae);
 
   const else_ = el('details', { id: 'rollElsewhere', className: 'roll-elsewhere' },
     el('summary', { textContent: 'Roll it elsewhere' }),
@@ -86,10 +86,7 @@ export function initRollHelp(options) {
     el('p', { className: 'elsewhere-check' }),
     el('div', { className: 'avrae-setup' },
       el('label', {}, tick, ' Our server has the !wod command'),
-      el('details', {}, el('summary', { textContent: 'Set up !wod (once per server)' }),
-        el('p', { textContent: 'Avrae is built for D&D and can\'t count these successes by itself. This message teaches it to. Someone allowed to manage Avrae\'s server aliases pastes it once; to keep it to yourself, change !servalias to !alias.' }),
-        setupBtn,
-        el('p', { textContent: 'Then anyone can type !wod 5 6 for five dice at difficulty 6. Add spec for a Specialty, wp for Willpower, and what it is for in quotes: !wod 5 6 spec "Pick the lock".' }), el('p', { textContent: 'Did you set it up before version 1.40? Paste it again. Now it says what was rolled, with what, and how it counted.' }))));
+      setupBtn));
   host.append(how, else_);
   drawElsewhere();
 }

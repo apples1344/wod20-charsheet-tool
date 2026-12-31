@@ -1,0 +1,1342 @@
+# WoD20 dice for Avrae: rolls for Vampire, Werewolf, Mage, Changeling, Wraith and Humans, 20th Anniversary.
+# Made for https://wod20-charsheet-tool.vercel.app by apples1344. Free and unofficial fan work.
+# main(...) is what the !wod command calls. The rest helps it.
+
+VERSION = "1.3"
+SITE = "https://wod20-charsheet-tool.vercel.app"
+GAMES = {"h": "Human", "v": "Vampire", "w": "Werewolf", "m": "Mage", "c": "Changeling", "r": "Wraith"}
+ATTR = {"str": "Strength", "dex": "Dexterity", "sta": "Stamina", "cha": "Charisma", "man": "Manipulation", "app": "Appearance", "per": "Perception", "int": "Intelligence", "wit": "Wits"}
+SHORT = {"wp": "willpower", "will": "willpower", "wits": "wit"}
+GRADE = ["", "marginal", "moderate", "complete", "exceptional", "phenomenal"]
+PEN = [0,0,-1,-1,-2,-2,-5,-99]
+LEVEL = ["Bruised", "Hurt", "Injured", "Wounded", "Mauled", "Crippled", "Incapacitated"]
+POOLS = {"wp": "wp", "willpower": "wp", "blood": "blood", "rage": "rage", "gnosis": "gnosis", "quintessence": "quint", "quint": "quint", "paradox": "paradox", "glamour": "glamour", "banality": "banality", "nightmare": "nightmare", "corpus": "corpus", "pathos": "pathos"}
+LABEL = {"wp": "Willpower", "blood": "Blood", "rage": "Rage", "gnosis": "Gnosis", "quint": "Quintessence", "paradox": "Paradox", "glamour": "Glamour", "banality": "Banality", "nightmare": "Nightmare", "corpus": "Corpus", "pathos": "Pathos"}
+ALONE = ["willpower", "humanity", "conscience", "selfcontrol", "courage", "truefaith", "rage", "gnosis", "arete", "glamour", "banality", "corpus"]
+ORDER = ["homid", "glabro", "crinos", "hispo", "lupus"]
+FORM = {"homid":{"str":0,"dex":0,"sta":0,"man":0,"app":0},"glabro":{"str":2,"dex":0,"sta":2,"man":-2,"app":-1},"crinos":{"str":4,"dex":1,"sta":3,"man":-9,"app":-9},"hispo":{"str":3,"dex":2,"sta":3,"man":-9,"app":0},"lupus":{"str":1,"dex":2,"sta":2,"man":-9,"app":0}}
+SHIFT = {"homid":6,"glabro":7,"crinos":6,"hispo":7,"lupus":6}
+MOON = {"new":8,"crescent":7,"half":6,"gibbous":5,"full":4}
+KNOWN = {"h":["Alertness","Athletics","Awareness","Brawl","Empathy","Expression","Intimidation","Leadership","Streetwise","Subterfuge","Animal Ken","Crafts","Drive","Etiquette","Firearms","Larceny","Melee","Performance","Stealth","Survival","Technology","Academics","Computer","Finance","Investigation","Law","Medicine","Occult","Politics","Science","Conscience","Self-Control","Courage","Willpower","Humanity","True Faith"],"v":["Alertness","Athletics","Awareness","Brawl","Empathy","Expression","Intimidation","Leadership","Streetwise","Subterfuge","Animal Ken","Crafts","Drive","Etiquette","Firearms","Larceny","Melee","Performance","Stealth","Survival","Academics","Computer","Finance","Investigation","Law","Medicine","Occult","Politics","Science","Technology","Conscience","Self-Control","Courage","Willpower","Humanity"],"w":["Alertness","Athletics","Brawl","Empathy","Expression","Intimidation","Leadership","Primal-Urge","Streetwise","Subterfuge","Animal Ken","Crafts","Drive","Etiquette","Firearms","Larceny","Melee","Performance","Stealth","Survival","Academics","Computer","Enigmas","Investigation","Law","Medicine","Occult","Rituals","Science","Technology","Willpower","Rage","Gnosis"],"m":["Alertness","Art","Athletics","Awareness","Brawl","Empathy","Expression","Intimidation","Leadership","Streetwise","Subterfuge","Crafts","Drive","Etiquette","Firearms","Martial Arts","Meditation","Melee","Research","Stealth","Survival","Technology","Academics","Computer","Cosmology","Enigmas","Esoterica","Investigation","Law","Medicine","Occult","Politics","Science","Correspondence","Entropy","Forces","Life","Matter","Mind","Prime","Spirit","Time","Willpower","Arete"],"c":["Alertness","Athletics","Brawl","Empathy","Expression","Intimidation","Kenning","Leadership","Streetwise","Subterfuge","Animal Ken","Crafts","Drive","Etiquette","Firearms","Larceny","Melee","Performance","Stealth","Survival","Technology","Academics","Computer","Enigmas","Gremayre","Investigation","Law","Medicine","Politics","Science","Actor","Fae","Nature","Prop","Scene","Time","Willpower","Glamour","Banality"],"r":["Alertness","Athletics","Awareness","Brawl","Empathy","Expression","Intimidation","Persuasion","Streetwise","Subterfuge","Crafts","Drive","Etiquette","Firearms","Larceny","Leadership","Meditation","Melee","Performance","Stealth","Academics","Bureaucracy","Computer","Enigmas","Investigation","Medicine","Occult","Politics","Science","Technology","Willpower","Corpus"]}
+SKILLS = {"h":["animalken","crafts","drive","etiquette","firearms","larceny","melee","performance","stealth","survival","technology"],"v":["animalken","crafts","drive","etiquette","firearms","larceny","melee","performance","stealth","survival"],"w":["animalken","crafts","drive","etiquette","firearms","larceny","melee","performance","stealth","survival"],"m":["crafts","drive","etiquette","firearms","martialarts","meditation","melee","research","stealth","survival","technology"],"c":["animalken","crafts","drive","etiquette","firearms","larceny","melee","performance","stealth","survival","technology"],"r":["crafts","drive","etiquette","firearms","larceny","leadership","meditation","melee","performance","stealth"]}
+LORE = {"h":["academics","computer","finance","investigation","law","medicine","occult","politics","science"],"v":["academics","computer","finance","investigation","law","medicine","occult","politics","science","technology"],"w":["academics","computer","enigmas","investigation","law","medicine","occult","rituals","science","technology"],"m":["academics","computer","cosmology","enigmas","esoterica","investigation","law","medicine","occult","politics","science"],"c":["academics","computer","enigmas","gremayre","investigation","law","medicine","politics","science"],"r":["academics","bureaucracy","computer","enigmas","investigation","medicine","occult","politics","science","technology"]}
+OWN = {"v": "frenzy, fear, wake, hunt, degeneration, soak", "w": "rage, shift, sideways, meditate, soak", "m": "cast, backlash, soak", "c": "cantrip, unleash, trigger, soak", "h": "soak, and with the right powers: frenzy, cantrip, path, psychic, faith"}
+# games|name|what it rolls|difficulty|damage|advice|1 for a strike
+ROLLS = """hvwmc|Punch|dex+brawl|6|S0B|Difficulty 6.|1
+hvwmc|Kick|dex+brawl|7|S1B|Difficulty 7.|1
+hvw|Haymaker|dex+brawl|7|S2B|Difficulty 7. A hit can knock them back or down. Rule from M20.|1
+hvwmc|Grab|str+brawl|6|S0B|Difficulty 6. Roll damage to crush them, or just hold them.|1
+hv|Tackle|str+brawl|7|S1B|Difficulty 7. Then both roll Dexterity + Athletics at 7 or fall.|1
+hv|Trip|dex+brawl|7|S0B|Difficulty 7. They roll Dexterity + Athletics at 8 or fall.|1
+hvwmc|Disarm|dex+melee|||1 harder than your weapon. You need more successes than their Strength.|1
+hv|Blind them|dex+subterfuge|9||Difficulty 9. Sand, spray or fingers: one turn per success. Rule from M20.|1
+hvwmc|Swing a weapon|dex+melee|6||Use your weapon’s own difficulty, usually 6.|1
+hv|Pistol whip|dex+melee|7|S2L|Difficulty 7. They may be stunned. Rule from M20.|1
+hvwmc|Throw|dex+athletics|6||Usually difficulty 6, harder for awkward things or long throws.|1
+hvwmc|Shoot|dex+firearms|6||Difficulty 6 in range, 8 at long range, 4 within 2 metres.|1
+hvc|Fire a burst|dex+firearms+2|7||2 extra dice, 1 harder: usually 7. Uses 3 bullets.|1
+hvm|Dodge|dex+athletics|6||Usually difficulty 6. Each success takes one from the attacker.|
+hvc|Block|dex+brawl|6||Difficulty 6. For bashing attacks, unless you wear armor.|
+hvc|Parry|dex+melee|6||Difficulty 6. Needs a weapon in hand.|
+hvmc|Ambush|dex+stealth|6||Usually difficulty 6, against their Perception + Alertness. Win, and you attack first.|
+hvwmc|Spot trouble|per+alertness|6|||
+hvwmc|Read someone|per+empathy|6|||
+hv|Catch a lie|per+subterfuge|7||Usually difficulty 7, against their Manipulation + Subterfuge.|
+hvwmc|Search a place|per+investigation|6|||
+hvm|Track|per+survival|6|||
+hvwm|Read the room|per+etiquette|6||Usually difficulty 6. Rule from C20.|
+hvm|Sense the uncanny|per+awareness|6|||
+hv|Lie|man+subterfuge|7||Usually difficulty 7. Fast-talk uses the same dice, usually at 6.|
+hv|Charm|cha+empathy|6||Usually difficulty 6.|
+hvw|Flirt|app+subterfuge|||An opening line: the difficulty is their Wits + 3.|
+hvw|Banter|wit+subterfuge|||After the opening line: the difficulty is their Intelligence + 3.|
+hv|Question gently|man+empathy|6||Usually difficulty 6, against their Willpower.|
+hv|Threaten|man+intimidation|6||Usually difficulty 6, against their Willpower.|
+hv|Loom over someone|str+intimidation|6||Usually difficulty 6, against their Willpower or Strength + Intimidation.|
+hv|Stare down|cha+intimidation|||Both sides roll. Most successes wins. Rule from C20.|
+hv|Inspire|cha+leadership|6||Usually difficulty 6, higher for a hostile crowd.|
+hv|Perform|cha+performance|7||Usually difficulty 7.|
+hvwm|Cutting remark|man+etiquette|7||Usually difficulty 7. Rule from C20.|
+hvwmc|Fit in|cha+etiquette|6|||
+hvwmc|Work the street|cha+streetwise|6|||
+hv|Sneak|dex+stealth|6||Usually difficulty 6, against their Perception + Alertness. Also for following someone.|
+hvm|Climb|dex+athletics|||Depends on the surface. Usually rolled more than once.|
+hvw|Jump|str+athletics|3||Usually difficulty 3. Without a run-up, roll Strength alone.|
+hvmc|Chase or flee|dex+athletics|||Both sides roll. A head start counts as successes.|
+hvm|Swim|sta+athletics|||Depends on the water.|
+hvwc|Drive|dex+drive|6||For a stunt or a chase. Wits + Drive works too.|
+hv|Force a door|str|6||Difficulty 6 to 8, depending on the door. Strong ones take more than one roll.|
+hv|Pick a lock|dex+larceny|||From 5 for a standard lock to 9 for the best.|
+hv|Repair|dex+crafts|||From 4 for a tyre to 9 for a whole engine.|
+hvwc|Quick fix|wit+technology|||When there is no time for a proper repair. Rule from M20.|
+hv|Create art|per+expression|||Harder for harder forms. More successes, better work.|
+hvmc|Fake papers|int+streetwise|||Then Dexterity + Streetwise for the copy, with no more dice than you got successes here. Rule from W20.|
+hvwmc|Treat a wound|int+medicine|6|||
+hv|Look it up|int+academics|6||Occult or Science for those subjects. Harder for obscure facts.|
+hvwmc|Use a computer|int+computer|6|||
+hv|Hack|wit+computer|||From 6 for a standard system to 9 for a hard one. Intelligence works too.|
+hvwm|Know the occult|int+occult|6|||
+v|Bite|dex+brawl+1|6|S1A|Grab or tackle them first. Difficulty 6, with 1 extra die.|1
+w|Claw|dex+brawl|6|S1A|Difficulty 6.|1
+w|Bite|dex+brawl|5|S1A|Difficulty 5.|1
+wmc|Tackle|dex+brawl|7|S0B|Difficulty 7, with a run-up. Then both roll Dexterity + Athletics or fall.|1
+wmc|Trip|dex+brawl|8||Difficulty 8. A hit puts them on the ground.|1
+wmc|Blind them|dex+subterfuge|9||Difficulty 9. Sand, spray or fingers: one turn per success.|1
+wmc|Pistol whip|dex+melee|7|S2L|Difficulty 7. They may be stunned.|1
+wm|Fire a burst|dex+firearms+3|7||3 extra dice, 1 harder: usually 7. Uses 3 bullets.|1
+w|Dodge|dex+athletics|5||Difficulty 5 up close, 9 or 10 against guns at close range.|
+w|Block|dex+brawl|||From 5 against a fist to 8 against a blade.|
+w|Parry|dex+melee|||From 5 against a fist to 8 against a blade. Needs a weapon in hand.|
+w|Ambush|dex+stealth|6||Usually difficulty 6, against their Perception + Alertness. Win, and you attack first. Rule from V20.|
+wm|Catch a lie|per+subterfuge|6|||
+w|Track|per+primal urge|7||Usually difficulty 7. Survival fits better in Homid form.|
+w|Sense the uncanny|per+primal urge|6|||
+w|Lie|man+subterfuge|||The difficulty is their Subterfuge plus the better of their Intelligence and Perception. To fast-talk: their Wits + Streetwise.|
+wmc|Charm|cha+empathy|6|||
+wc|Threaten|man+intimidation|||For questioning someone, the difficulty is their Willpower.|
+w|Stare down|cha+intimidation|||The difficulty is their Willpower. If your Rage is higher than this pool, roll Rage.|
+wmc|Inspire|cha+leadership|6|||
+w|Taunt|man+expression|||Against other Garou; use Intimidation for anyone else. The difficulty is their Wits + 4.|
+w|Perform|cha+performance|6|||
+wc|Sneak|dex+stealth|||The difficulty is their Perception + Alertness.|
+wc|Climb|dex+athletics|||From 2 for an easy tree to 10 for a sheer wall. Usually rolled more than once.|
+w|Chase or flee|sta+athletics|6||Usually difficulty 6. A head start counts as successes.|
+w|Run for hours|sta+athletics|4||Difficulty 4 for each extra hour in Lupus form.|
+wc|Swim|sta+athletics|||Depends on the water. Rule from V20.|
+wc|Pick a lock|dex+larceny|6|||
+w|Repair|int+crafts|||From 4 for something simple to 9 for a strange fault. Roll once to find the problem, then to fix it.|
+wc|Create art|per+expression|||Harder for harder forms. More successes, better work. Rule from V20.|
+w|Fake papers|int+streetwise|||Then Dexterity + Streetwise for the copy, with no more dice than you got successes here.|
+w|Look it up|int+academics|||From 2 for common facts to 10 for obscure ones. Investigation or Computer work too.|
+w|Solve a riddle|int+enigmas|||A riddle contest starts at difficulty 6.|
+w|Hack|int+computer|||First Perception + Computer to size it up, then this, then Wits + Computer to get out.|
+w|Read a dream or omen|per+enigmas|||From 3 for plain signs to 10 for a strange vision.|
+mc|Haymaker|dex+brawl|7|S2B|Difficulty 7. A hit can knock them back or down.|1
+m|Martial arts strike|dex+martial arts|5|S1B|Difficulty 5 for an elbow, knee or snap kick. Harder moves are 6 or 7.|1
+m|Block|dex+brawl|||The difficulty varies: ask your Storyteller.|
+m|Parry|dex+melee|||The difficulty varies. Needs a weapon in hand.|
+m|Lie|man+subterfuge|||The difficulty is their Wits + Subterfuge.|
+m|Flirt|app+subterfuge|||Any Social trait fits. The difficulty is their Wits + Subterfuge.|
+m|Threaten|man+intimidation|6||To question someone: usually difficulty 6, against their Willpower.|
+m|Stare down|cha+intimidation|8||Usually difficulty 8, against their Willpower.|
+m|Give a speech|cha+expression|7||Usually difficulty 7.|
+m|Perform|man+art|6|||
+m|Sneak|dex+stealth|||The difficulty is their Perception + Awareness.|
+m|Jump|str|3||Usually difficulty 3.|
+m|Drive|dex+drive|6|||
+m|Smash something|str+athletics|6|||
+m|Repair|int+technology|6|||
+m|Quick fix|wit+technology|6|||
+m|Make something|dex+crafts|6|||
+m|Look it up|int+research|||From 4 for common facts to 9 for secret ones.|
+m|Hack|wit+computer|||Depends on the system. Intelligence works too.|
+m|Solve a riddle|int+enigmas|6|||
+c|Dodge|dex+athletics|6||Difficulty 6, or 8 against bows, 9 against guns and 10 against bursts or shotguns.|
+c|Catch a lie|per+empathy|6|||
+c|Track|per+survival|6||In a city, roll Perception + Investigation.|
+c|Read the room|per+etiquette|6||Usually difficulty 6.|
+c|Sense the uncanny|per+kenning|6|||
+c|Fast-talk|man+subterfuge|||The difficulty is their Willpower.|
+c|Be believed|man+empathy|||The difficulty is their Intelligence + Subterfuge, lower if it is true.|
+c|Flirt|app+subterfuge|||An opening line: the difficulty is their Wits + 3. Rule from V20.|
+c|Banter|wit+subterfuge|||After the opening line: the difficulty is their Intelligence + 3. Rule from V20.|
+c|Stare down|cha+intimidation|||Both sides roll. Most successes wins.|
+c|Perform|cha+expression|6|||
+c|Cutting remark|man+etiquette|7||Usually difficulty 7.|
+c|Jump|str+athletics|3||Usually difficulty 3.|
+c|Repair|dex+crafts|||From 4 for something simple to 9 for a strange fault. Technology works too.|
+c|Look it up|int+investigation|6||Streetwise, Etiquette or Subterfuge fit when you ask people instead.|
+c|Hack|wit+computer|||From 6 for a standard system to 9 for a hard one. Rule from V20.|
+c|Solve a riddle|int+enigmas|||A riddle contest starts at difficulty 6. Rule from W20.|
+c|Read a dream|per+enigmas|7||Usually difficulty 7.|
+r|Punch|dex+brawl||||1
+r|Grab|str+brawl||||1
+r|Swing a weapon|dex+melee||||1
+r|Throw|dex+athletics||||1
+r|Shoot|dex+firearms||||1
+r|Dodge|dex+athletics||||
+r|Spot trouble|per+alertness||||
+r|Read someone|per+empathy||||
+r|Catch a lie|per+subterfuge||||
+r|Search a place|per+investigation||||
+r|Sense the uncanny|per+awareness||||
+r|Lie|man+subterfuge||||
+r|Charm|cha+empathy||||
+r|Flirt|app+subterfuge||||
+r|Persuade|cha+persuasion||||
+r|Threaten|man+intimidation||||
+r|Inspire|cha+leadership||||
+r|Fit in|cha+etiquette||||
+r|Work the street|cha+streetwise||||
+r|Sneak|dex+stealth||||
+r|Climb|dex+athletics||||
+r|Drive|dex+drive||||
+r|Pick a lock|dex+larceny||||
+r|Treat a wound|int+medicine||||
+r|Look it up|int+academics||||
+r|Use a computer|int+computer||||
+r|Know the occult|int+occult||||"""
+HELP = {
+    "start": ["World of Darkness dice", """**Start here**
+`!wod 5 6` 5 dice, difficulty 6
+`!wod 5` just dice, no difficulty
+`!wod 3+2-1 6` Attribute + Ability - wounds
+
+**With your own character**
+`!wod dex+melee 6` your own dots, added up
+`!wod sneak 7` a ready roll by its name
+`!wod attack sword` then the damage is set up for you
+Set it up in a minute: `!wod help sheet`
+
+**More pages**
+`!wod help roll` everything you can add to a roll
+`!wod help sheet` load your character
+`!wod help fight` attack, damage, soak, health
+`!wod help track` Blood, Willpower and other points
+`!wod help rules` how rolls work
+`!wod help story` for Storytellers
+`!wod help vampire`, `werewolf`, `mage`, `changeling`, `wraith` or `human`"""],
+    "roll": ["Everything you can add to a roll", """Put these after the dice and the difficulty, in any order.
+
+`spec` Specialty: each 10 counts as two
+`wp` spend Willpower: +1 success that nothing cancels
+`dmg`, `soak` or `safe` can fail, never botches
+`auto2` 2 automatic successes
+`need3` how many you need, and by how much you made it
+`x3` roll 3 times
+`x3 need8` one long task: adds up, and a botch wipes it out
+`vs 4` against someone with 4 dice. `vs 4@7`: at difficulty 7
+`nm2` 2 of the dice are Nightmare dice
+`nowound` leave out your wound penalty
+
+**Difficulty**
+`!wod 5 6+1` 1 harder. It stays between 2 and 10.
+
+**A label**
+Any other words name the roll: `!wod 5 6 Pick the lock`
+
+**Example**
+`!wod dex+larceny 7 spec wp Pick the lock`"""],
+    "sheet": ["Your character in Avrae", """**1.** Open your character on the website.
+**2.** Open the ⋮ menu, choose **Use in Discord**, and copy the line.
+**3.** Paste it here. Done.
+
+`!wod sheet` everything you can roll
+`!wod status` health and points
+`!wod rolls` ready rolls for your game
+`!wod list` your characters, up to 6
+`!wod use anna` switch character
+`!wod drop anna` remove one
+
+**Names can be short:** `dex+mel` finds Dexterity + Melee.
+**Your own saved rolls** work by name: `!wod keep an oath 7`
+
+Changed something on the website? Copy and paste again. It also resets health and points to what the website says.
+
+Only names and numbers are copied: no history, notes or picture."""],
+    "fight": ["Fighting", """**1. Initiative:** `!wod init`
+Without a character: `!wod init 7` (Dexterity + Wits)
+
+**2. Attack:** `!wod attack sword`, or `!wod punch`, `!wod shoot`
+Another difficulty: `!wod attack sword 7`
+
+**3. Damage:** Avrae tells you what to type, such as `!wod damage sword 3`, where 3 is your successes. Dodged? Use what is left.
+
+**4. Soak:** `!wod soak lethal`, `bashing` or `aggravated`
+
+**5. Health:** `!wod hurt 2 lethal`, `!wod heal 1`
+Your wound penalty is taken off by itself from then on. Soak, Willpower, Virtues and Arete are never reduced.
+
+**Defend:** `!wod dodge`, `!wod block`, `!wod parry`. Take your successes off theirs.
+**Two things at once:** split your smallest pool: `!wod 3 6 Shoot`, `!wod 2 6 Dodge`"""],
+    "track": ["Points", """`!wod status` shows them all.
+`!wod blood -1` spend one
+`!wod blood +3` get three
+`!wod wp =5` set it to five
+
+The same with `rage`, `gnosis`, `quintessence`, `paradox`, `glamour`, `banality`, `nightmare`, `pathos` and `corpus`.
+
+`wp` on a roll with your own traits spends the Willpower for you.
+
+These live in Avrae. The website does not see them."""],
+    "rules": ["How rolls work", """**1.** Add your dots. That is how many dice you roll.
+**2.** The Storyteller sets a difficulty from 2 to 10. Usually 6.
+**3.** Each die at or above it is a success. A 10 always is.
+**4.** Each 1 takes one success away.
+**5.** Nothing succeeded and a 1 shows? A botch.
+
+1 success is marginal, 2 moderate, 3 complete, 4 exceptional, 5 phenomenal.
+
+**Willpower:** one point, one success, once a turn. No botch.
+**Specialty:** at 4 dots or more, each 10 counts as two.
+**Long task:** keep rolling. A botch and you start over.
+**Against someone:** the higher result wins by the difference.
+**Teamwork:** everyone rolls, add the successes.
+**Easy things:** as many dice as the difficulty, and no pressure? No roll needed.
+
+V20 p.246-253, W20 p.232-238, M20 p.386-395, C20 p.241-248. A short summary in our own words: your book and your Storyteller have the last word."""],
+    "story": ["For Storytellers", """**Quick rolls for anyone:** `!wod 6 7 Guard`
+**Both sides at once:** `!wod 6 6 vs 4 Guard against thief`
+**Several of the same:** `!wod 4 6 x5 Rats`
+**Will it work?** `!wod odds 5 7` shows the chance before you ask for it.
+**An almost impossible task:** `!wod 6 9 need3`. The books prefer this to difficulty 10, where more dice also means more botches.
+
+**Difficulties:** 3 trivial, 4 easy, 5 straightforward, 6 standard, 7 challenging, 8 difficult, 9 extreme.
+
+**Trying again** after a failure is usually 1 harder each time.
+You can load up to 6 characters, so your main cast fits: `!wod help sheet`"""],
+    "vampire": ["Vampire", """`!wod frenzy 6` hold back the Beast
+`!wod fear 7` stand your ground against fire and sun
+`!wod hunt 6` also `hunt seduce 6`, `hunt chase 6`
+`!wod wake` notice something by day
+`!wod degeneration` after a sin
+`!wod soak lethal` with your Fortitude
+
+Leave the number out and Avrae shows the book's difficulties.
+
+**Potence and Celerity** add their dots to Strength and Dexterity rolls by themselves.
+Spent a Blood on Potence? Then its dice become successes: with Potence 2, `!wod str-2 6 auto2`
+Used Celerity for extra actions? Those dots don't add: `!wod dex+melee-1 6`
+
+`!wod blood -1` for waking, healing, or a stronger body."""],
+    "werewolf": ["Werewolf", """`!wod rage` the difficulty follows the moon
+`!wod moon full` set the moon
+`!wod shift crinos` change form with a roll
+`!wod form crinos` without one, for 1 Rage or back to your breed form
+`!wod sideways 6` against the Gauntlet
+`!wod meditate` for Gnosis
+`!wod soak lethal` knows your form and breed
+
+**Your form changes your dice** by itself.
+**Frenzy:** 4 or more successes on any Rage roll. From Rank 3 it gets harder, as the book says.
+**Gifts:** type what the Gift rolls: `!wod cha+empathy 7`"""],
+    "mage": ["Mage", """`!wod cast coincidental 2` Sphere 2, difficulty Sphere + 3
+`!wod cast vulgar 2` Sphere + 4
+`!wod cast witnessed 2` Sphere + 5
+`!wod cast vulgar 2 -1` with your bonuses, 3 at most
+`!wod cast vulgar 2 x3 need5` a ritual
+`!wod cast vulgar 2 wp` with Willpower
+`!wod backlash` roll your Paradox
+
+Avrae counts the Paradox, says what your successes can do, and asks for more of them past difficulty 10.
+
+Wounds never touch Arete rolls.
+`!wod quintessence -1`, `!wod paradox +1`"""],
+    "changeling": ["Changeling", """`!wod cantrip wayfare+actor` difficulty 8
+`!wod cantrip wayfare+actor 6` with your bunk
+`!wod unleash` Glamour + Nightmare, difficulty 7
+`!wod trigger` when Banality pushes in
+`!wod glamour -1`, `!wod nightmare +1`
+
+**Nightmare dice** are put in by themselves for cantrips and Glamour. Each 10 on one adds a Nightmare, and so does a botch.
+Taking 3 more for an easier cantrip? Say how many in all: `nm4`
+
+With several Realms, use the lowest of Actor, Fae, Nature and Prop. Scene and Time never add dice."""],
+    "wraith": ["Wraith", """`!wod per+awareness 6` any two traits
+`!wod status` Corpus, Pathos and Willpower
+`!wod pathos -1`, `!wod corpus -2`
+
+Rolls count the same way as in the other games. The Wraith book was not checked for this, so there are no ready difficulties, soak or Angst rolls: ask your Storyteller and type the number."""],
+    "human": ["Human", """`!wod path int+occult 2` a sorcerer's Path, level 2
+`!wod psychic 2` a psychic power, level 2
+`!wod faith 6` drive back something with Willpower 6
+`!wod faith resist` hold off a power
+`!wod soak bashing`
+
+**Ghouls:** `!wod frenzy 4`, `!wod blood -1`. Potence and Celerity count by themselves.
+**Kinfolk with Rage:** `!wod rage`
+**Kinain:** `!wod cantrip wayfare+actor`
+
+Humans can't soak lethal damage without armor."""]
+}
+HELP["storyteller"] = HELP["story"]
+HELP["rolls"] = HELP["roll"]
+
+def N(x):
+    """Letters and numbers only, for comparing names."""
+    return x.lower().replace(" ", "").replace("-", "").replace("'", "").replace("’", "").replace("ʼ", "").replace("/", "").replace(".", "").replace("(", "").replace(")", "")
+
+# Avrae: inside [... for x in ...] a function we call sees our x instead of its own, so own functions
+# are only ever called from plain loops.
+
+def begins(names, w):
+    """Those of the names that start with w, both without spaces and signs."""
+    out = []
+    for one in names:
+        if N(one).startswith(w):
+            out.append(one)
+    return out
+
+def num(x):
+    return x.isdigit() and len(x) < 4
+
+def many(n, one, more):
+    return f"{n} {one}" if n == 1 else f"{n} {more}"
+
+def suc(n):
+    return many(n, "success", "successes")
+
+def say(title, body, color, foot):
+    """The text !embed needs."""
+    body = body.replace('"', "'")
+    title = title.replace('"', "'")
+    foot = foot.replace('"', "'")
+    return f'-title "{title}" -desc "{body}" -color #{color}' + (f' -footer "{foot}"' if foot else "")
+
+# ---------- characters ----------
+
+def read(raw):
+    """One pasted line from the website, as a dict."""
+    f = raw.split("|")
+    s = {"g": f[1], "name": f[2], "t": {}, "disp": {}, "spec": {}, "max": {}, "now": {}, "w": [], "r": [], "x": {}}
+    for bit in f[3].split(","):
+        if "=" in bit:
+            a = bit.split("=")
+            b = a[1].split("*")
+            k = N(a[0])
+            s["t"][k] = int(b[0])
+            s["disp"][k] = ATTR[k] if k in ATTR else a[0]
+            if len(b) > 1:
+                s["spec"][k] = b[1]
+    for bit in f[4].split(","):
+        if "=" in bit:
+            a = bit.split("=")
+            b = a[1].split("/")
+            s["now"][a[0]] = int(b[0])
+            s["max"][a[0]] = int(b[1])
+    for bit in f[5].split(";"):
+        if "~" in bit:
+            s["w"].append(bit.split("~"))
+    for bit in f[6].split(";"):
+        if "~" in bit:
+            s["r"].append(bit.split("~"))
+    for bit in f[7].split(","):
+        if "=" in bit:
+            a = bit.split("=")
+            s["x"][a[0]] = a[1]
+    return s
+
+def fresh(raw):
+    """What changes in play, kept next to the pasted line."""
+    s = read(raw)
+    h = [0, 0, 0]
+    if "hurt" in s["x"]:
+        h = [int(x) for x in s["x"]["hurt"].split("/")]
+    return {"r": raw, "p": s["now"], "h": h, "f": s["x"]["form"] if "form" in s["x"] else "homid", "m": "half"}
+
+def room(s):
+    return 7 + (int(s["x"]["bruised"]) if "bruised" in s["x"] else 0)
+
+def penalty(s, me):
+    """Dice lost to wounds: 0 to -5, or -99 when Incapacitated."""
+    if s["g"] == "r":
+        return 0
+    n = me["h"][0] + me["h"][1] + me["h"][2] - (room(s) - 7)
+    return PEN[min(max(n, 0), 7)]
+
+def level(s, me):
+    n = me["h"][0] + me["h"][1] + me["h"][2]
+    if n == 0:
+        return "Unhurt"
+    return LEVEL[min(max(n - (room(s) - 7), 1), 7) - 1]
+
+def health(s, me):
+    p = penalty(s, me)
+    h = me["h"]
+    free = room(s) - h[0] - h[1] - h[2]
+    out = "".join(["✱" for i in range(h[2])] + ["✕" for i in range(h[1])] + ["╱" for i in range(h[0])] + ["▢" for i in range(free)])
+    return f"{out} {level(s, me)}" + (", can't act" if p == -99 else (f", {p} dice" if p else ""))
+
+def trait(s, me, word):
+    """[name, dots, key] of a trait by its name or the start of it. No name and a reason when it is unclear or missing."""
+    w = N(word)
+    k = ""
+    if w in s["t"]:
+        k = w
+    if not k and w in SHORT:
+        k = SHORT[w]
+    if not k:
+        names = []
+        for one in ATTR:
+            if N(ATTR[one]).startswith(w):
+                names.append(one)
+        for one in s["t"]:
+            if one not in ATTR and one.startswith(w):
+                names.append(one)
+        for one in KNOWN[s["g"]]:
+            if N(one).startswith(w) and N(one) not in s["t"]:
+                names.append(N(one))
+        if len(names) > 1:
+            full = []
+            for one in names[:4]:
+                full.append(disp(s, one))
+            return ["", 0, "`" + word + "` could be " + " or ".join(full) + ". Type a little more of it."]
+        if not names:
+            return ["", 0, s["name"] + " has no `" + word + "`. See the names with `!wod sheet`"]
+        k = names[0]
+    v = s["t"][k] if k in s["t"] else 0
+    if s["g"] == "w" and me["f"] != "homid" and k in ["str", "dex", "sta", "man", "app"]:
+        b = FORM[me["f"]][k]
+        v = 0 if b == -9 else max(0 if k in ["man", "app"] else 1, v + b)
+    return [disp(s, k), v, k]
+
+def disp(s, k):
+    if k in ATTR:
+        return ATTR[k]
+    if k in s["disp"]:
+        return s["disp"][k]
+    for x in KNOWN[s["g"]]:
+        if N(x) == k:
+            return x
+    return k
+
+def group(s, k):
+    """1 for a Talent, 2 for a Skill, 3 for a Knowledge, 0 for anything else."""
+    if s["g"] not in SKILLS:
+        return 0
+    if k in SKILLS[s["g"]]:
+        return 2
+    return 3 if k in LORE[s["g"]] else 0
+
+def pool(expr, s, me):
+    """Adds up 'dex+melee-1'. `err` says what is wrong, if anything is."""
+    e = expr.lower().replace("self-control", "selfcontrol").replace("primal-urge", "primalurge").replace("animal-ken", "animalken")
+    bits = e.replace("-", "+-").split("+")
+    o = {"n": 0, "say": [], "keys": [], "act": False, "note": [], "zero": 0, "err": ""}
+    for b in bits:
+        less = b[:1] == "-"
+        w = b[1:] if less else b
+        if not w:
+            return {"err": "I can't read `" + expr + "`."}
+        if num(w):
+            o["n"] += -int(w) if less else int(w)
+            o["say"].append(("-" if less else "") + w)
+            continue
+        if not s:
+            return {"err": "`" + w + "` needs a character. Load yours first: `!wod help sheet`"}
+        t = trait(s, me, w)
+        if not t[0]:
+            return {"err": t[2]}
+        o["n"] += -t[1] if less else t[1]
+        o["say"].append(("- " if less else "") + f"{t[0]} {t[1]}")
+        o["keys"].append(t[2])
+        if t[2] in ATTR:
+            o["act"] = True
+        if t[1] == 0 and group(s, t[2]):
+            o["zero"] = group(s, t[2])
+        if t[2] in s["spec"]:
+            o["note"].append("Specialty in " + t[0] + ": " + s["spec"][t[2]] + ". Add `spec` if it fits.")
+    known = False
+    if s and len(o["keys"]) == 1 and len(bits) == 1 and o["keys"][0] not in ATTR and o["keys"][0] not in ALONE:
+        for one in KNOWN[s["g"]]:
+            if N(one) == o["keys"][0]:
+                known = True
+    if known:
+        o["note"].append("That is one trait alone. Most rolls are an Attribute + an Ability.")
+    if s:
+        for pair in [["str", "potence"], ["dex", "celerity"]]:
+            if pair[0] in o["keys"] and pair[1] in s["t"] and pair[1] not in o["keys"] and s["t"][pair[1]]:
+                o["n"] += s["t"][pair[1]]
+                o["say"].append(f"{disp(s, pair[1])} {s['t'][pair[1]]}")
+    return o
+
+# ---------- rolling ----------
+
+def d10s(R, n):
+    return [R(1, 11) for x in range(n)]
+
+def count(l, v):
+    return len([x for x in l if x == v])
+
+def look(l, d):
+    """The dice, highest first. Hits bold, 1s struck out."""
+    out = []
+    for v in range(10):
+        f = 10 - v
+        t = "~~1~~" if f == 1 else (f"**{f}**" if f >= d else str(f))
+        out += [t for x in l if x == f]
+    return ", ".join(out)
+
+def judge(l, d, spec, sure, safe):
+    """One pool against one difficulty. 1s cancel; `sure` successes are added last and nothing cancels them."""
+    hit = len([x for x in l if x >= d])
+    ten = count(l, 10) if spec else 0
+    one = min(count(l, 1), hit + ten)
+    botch = hit + sure == 0 and count(l, 1) > 0 and not safe
+    return {"hit": hit, "ten": ten, "one": one, "net": hit + ten - one + sure, "botch": botch}
+
+def sums(j, sure, will):
+    return many(j["hit"], "hit", "hits") + (f", +{j['ten']} for 10s" if j["ten"] else "") + (f", -{j['one']} for 1s" if j["one"] else "") + (f", +{sure} automatic" if sure else "") + (f", +{will} Willpower" if will else "")
+
+def options(args):
+    """Splits what was typed into the options and the rest."""
+    o = {"spec": False, "safe": False, "wp": 0, "auto": 0, "need": 0, "x": 0, "nm": -1, "vs": "", "calm": False}
+    left = []
+    skip = False
+    for i in range(len(args)):
+        a = args[i].lower()
+        if skip:
+            skip = False
+            continue
+        if a in ["spec", "specialty"]:
+            o["spec"] = True
+        elif a in ["safe", "dmg", "soak"] and i > 0:
+            o["safe"] = True
+        elif a in ["wp", "willpower"] and i > 0:
+            o["wp"] = 1
+        elif a == "nowound":
+            o["calm"] = True
+        elif a == "vs" and i + 1 < len(args):
+            o["vs"] = args[i + 1].lower()
+            skip = True
+        else:
+            hit = False
+            for k in ["wp", "auto", "need", "nm", "x"]:
+                if i > 0 and a.startswith(k) and num(a[len(k):]):
+                    o[k] = int(a[len(k):])
+                    hit = True
+            if not hit:
+                left.append(args[i])
+    return [o, left]
+
+def diff(x):
+    """'6' or '6+1'. 0 when it is not a difficulty."""
+    bits = x.replace("-", "+-").split("+")
+    if not x or not x[:1].isdigit():
+        return 0
+    for b in bits:
+        if not num(b.replace("-", "")):
+            return 0
+    return sum([int(v) for v in bits])
+
+def throw(R, o, n, d, name, parts, notes, kind, s, me):
+    """Rolls and writes the answer: [title, text, color]. `kind` picks what the result means in the game."""
+    d = min(max(d, 2), 10)
+    x = min(max(o["x"], 1), 10)
+    n = min(n, 50 if x == 1 else 25)
+    lines = []
+    total = 0
+    botches = 0
+    gain = 0
+    broken = False
+    for i in range(x):
+        l = d10s(R, n)
+        will = 1 if i < o["wp"] else 0
+        j = judge(l, d, o["spec"], o["auto"] + will, o["safe"])
+        if j["botch"]:
+            botches += 1
+            broken = True
+            total = 0 if o["need"] else total
+        total += j["net"]
+        t = look(l, d) + "\n" + sums(j, o["auto"], will) + " = **" + ("BOTCH" if j["botch"] else str(j["net"])) + "**"
+        if x > 1 and o["need"]:
+            t += ", and everything so far is lost" if j["botch"] and i else f" (total {total})"
+        if o["nm"] > 0:
+            nd = l[:o["nm"]]
+            more = count(nd, 10) + (1 if j["botch"] else 0)
+            gain += more
+            t += "\nNightmare dice: " + look(nd, d) + (f" = +{more} Nightmare" if more else "")
+        lines.append(t)
+    botch = x == 1 and botches > 0
+    if o["vs"]:
+        v = o["vs"].split("@")
+        vn = min(int(v[0]), 50) if num(v[0]) else 0
+        vd = min(max(int(v[1]), 2), 10) if len(v) > 1 and num(v[1]) else d
+        l = d10s(R, vn)
+        j = judge(l, vd, False, 0, False)
+        theirs = 0 if j["botch"] else j["net"]
+        lines.append(f"**Against {many(vn, 'die', 'dice')}, difficulty {vd}**\n" + look(l, vd) + " = **" + ("BOTCH" if j["botch"] else str(theirs)) + "**")
+        mine = total
+        total = max(0, mine - theirs)
+        if botch:
+            title = "BOTCH"
+        elif mine > theirs:
+            title = f"You win by {mine - theirs}"
+        else:
+            title = "A tie" if mine == theirs else f"You lose by {theirs - mine}"
+    elif botch:
+        title = "BOTCH"
+    elif x > 1 and not o["need"]:
+        title = many(x, "roll", "rolls") + ", " + suc(total) + " in all"
+    else:
+        title = suc(total) if total else "Failure"
+        if total and x == 1:
+            title += ", " + GRADE[min(total, 5)]
+    good = total > 0 and total >= o["need"] and not botch
+    if o["need"] and not botch:
+        title = f"{total} of {o['need']} needed: " + ("done" + (f", {total - o['need']} extra" if total > o["need"] else "") if good else f"{o['need'] - total} short")
+    head = (f"**{name}**\n" if name else "") + (" + ".join(parts).replace("+ -", "- ").replace("-  ", "- ") + " = " if parts and (len(parts) > 1 or not parts[0].isdigit()) else "") + f"{many(n, 'die', 'dice')}, difficulty {d}" + (", Specialty" if o["spec"] else "")
+    if o["need"] and not good and kind.startswith("cast"):
+        kind += "|short"
+    more = tell(kind, s, me, total, botch, gain) if kind else ""
+    tail = ([more] if more else []) + notes
+    if gain and s and s["g"] == "c":
+        tail.append(f"Mark it: `!wod nightmare +{gain}`")
+    if o["need"] and broken and x > 1:
+        tail.append("A botch wipes out what you had, and the Storyteller may end the whole task there.")
+    body = head + "\n" + "\n".join(lines) + ("\n\n" + "\n".join(tail) if tail else "")
+    if kind.startswith("rage|") and total >= int(kind[5:]):
+        good = False
+        botch = True
+    return [title, body, "8b0000" if botch else ("2e8b57" if good else "777777")]
+
+# ---------- what a result means ----------
+
+def tell(kind, s, me, net, botch, gain):
+    k = kind.split("|")
+    a = k[0]
+    if a == "hit":
+        if net < 1:
+            return "Something goes wrong." if botch else "A miss."
+        return f"**A hit.** Damage: `!wod damage {k[1]} {net}`" if len(k) > 1 and k[1] else "**A hit.**"
+    if a == "strike":
+        if net < 1:
+            return "Something goes wrong." if botch else "A miss."
+        kind = {"B": "bashing", "L": "lethal", "A": "aggravated"}[k[1][-1:]]
+        plus = int(k[1][1:-1] or "0") + net - 1
+        return f"**A hit.** Roll the {kind} damage: `!wod str" + (f"+{plus}" if plus else "") + " 6 dmg`"
+    if a == "harm":
+        return f"**{many(net, 'level', 'levels')} of {k[1]}damage.** Now they soak." if net else "Nothing gets through."
+    if a == "soak":
+        return f"**Take {net} off the damage.** Mark what is left, such as `!wod hurt 1 {k[1]}`"
+    if a == "frenzy":
+        return f"You hold on for {many(net, 'turn', 'turns')}. Five successes in all end it." if net else "**The Beast takes over.**"
+    if a == "fear":
+        return f"You stand your ground for {many(net, 'turn', 'turns')}. Five successes in all end it." if net else "**You flee in blind panic.**"
+    if a == "wake":
+        return "**Something is wrong.** Now roll to wake: `!wod humanity 8`" if net else "You sleep on."
+    if a == "hunt":
+        return "You catch someone. Add what you drink: `!wod blood +2`" if net else ("**The hunt goes wrong.**" if botch else "An hour with nothing to show for it.")
+    if a == "guilt":
+        return "You feel it, and keep your Humanity." if net else ("**You lose 1 Humanity and 1 Conscience, and gain a derangement.**" if botch else "**You lose 1 Humanity.**")
+    if a == "rage":
+        need = int(k[1])
+        if net >= need:
+            return "**Berserk frenzy, in the Thrall of the Wyrm.** Willpower can't stop it (W20 p.262)." if net >= 6 else "**You frenzy.** Spend a Willpower at once to stop it: `!wod wp -1`"
+        return "You keep your head."
+    if a == "shift":
+        steps = int(k[2])
+        if net >= steps:
+            me["f"] = k[1]
+            return f"**You are in {k[1].title()} form.** Your dice now follow it."
+        return ("**The change goes wrong.**" if botch else f"Not enough: {k[1].title()} needs {steps}.")
+    if a == "cross":
+        if net < 1:
+            return "**Caught in the Gauntlet.** Another Garou has to pull you free." if botch else "You stay where you are. Wait an hour before trying again."
+        return "**You cross** " + ("in 5 minutes." if net == 1 else ("in 30 seconds." if net == 2 else "at once."))
+    if a == "meditate":
+        return "**You regain 1 Gnosis for the hour:** `!wod gnosis +1`" if net else "Nothing comes today."
+    if a == "cast":
+        ball = int(k[2])
+        if botch:
+            p = {"c": ball, "v": 1 + ball, "w": 2 + 2 * ball}[k[1]]
+            return f"**The Effect is wasted and you gain {p} Paradox:** `!wod paradox +{p}`"
+        out = "You gain 1 Paradox for vulgar magick: `!wod paradox +1`" if k[1] != "c" and net else ""
+        extra = int(k[3])
+        n = net - extra
+        if net and n < 1:
+            return f"**Not enough:** past difficulty 10 you need more than {extra}." + ("\n" + out if out else "")
+        if len(k) > 4:
+            return "**Not finished.** With about half of what you need, you may keep going at +1 difficulty (M20 p.503)." + ("\n" + out if out else "")
+        if n > 0:
+            harm = [0, 0, 2, 6, 8, 10][n] if n < 6 else 2 * n
+            long = ["", "one turn", "one scene", "one day", "one story", "six months"][n] if n < 6 else "as long as your Storyteller allows"
+            out = f"**{suc(n)} to use:** " + (f"up to {harm} levels of damage or healing" if harm else "no damage") + f", or it lasts {long}." + ("\n" + out if out else "")
+        return out
+    if a == "backlash":
+        p = int(k[1])
+        if botch:
+            return f"**All {p} Paradox slips away harmlessly:** `!wod paradox -{p}`"
+        if net < 1:
+            return "Nothing happens, and no Paradox leaves."
+        n = min(net, p)
+        return f"**{n} Paradox bursts out:** `!wod paradox -{n}`\nThe Paradox table in the book (M20 p.506) says what it does."
+    if a == "banal":
+        return "You shrug it off." if net else "**Banality gets in:** `!wod banality +1`" + (", or one for each 1 you rolled" if botch else "")
+    if a == "unleash":
+        if botch:
+            return "**The Dreaming runs wild.** You gain an Imbalance and a Banality trigger, and can't use Glamour or Arts for the scene."
+        return f"Compare {net} with the Art's dots. More successes than dots, and it runs wild." if net else "The Dreaming does not answer."
+    if a == "psychic":
+        return ""
+    if a == "faith":
+        return ("**It is driven back.**" if k[1] == "repel" else f"**Take {net} off the power used on you.**") if net else "Your faith does not hold it."
+    return ""
+
+# ---------- the special rolls of each game ----------
+
+def soakable(s, me, kind):
+    """[dice, difficulty, parts, note] for soaking b, l or a."""
+    x = s["x"]
+    if s["g"] == "w":
+        armor = int(x["armor"]) if "armor" in x else 0
+        breed = x["breed"] if "breed" in x else ""
+        home = {"homid": "homid", "lupus": "lupus"}[breed] if breed in ["homid", "lupus"] else ""
+        sta = trait(s, me, "sta")[1]
+        use = kind == "b" or me["f"] != home
+        parts = ([f"Stamina {sta}"] if use else []) + ([f"Armor {armor}"] if armor else [])
+        note = "In your breed form, Stamina soaks only bashing." if not use else ("Silver can't be soaked outside your breed form." if kind == "a" else "")
+        return [(sta if use else 0) + armor, 6, parts, note]
+    if "soak" in x:
+        v = x["soak"].split("/")[{"b": 0, "l": 1, "a": 2}[kind]].split("@")
+        note = {"v": "Bashing that gets past the soak is halved, rounded down." if kind == "b" else ("Against fire and sunlight, leave out your armor." if kind == "a" else ""), "c": "Chimerical lethal damage can also be soaked with Stamina." if kind == "l" else ""}
+        return [int(v[0]), int(v[1]) if len(v) > 1 else 6, ["Soak " + v[0]], note[s["g"]] if s["g"] in note else ""]
+    return [0, 6, [], ""]
+
+def cur(s, me, k):
+    return me["p"][k] if k in me["p"] else 0
+
+def dots(s, k):
+    return s["t"][k] if k in s["t"] else 0
+
+def special(word, left, o, s, me):
+    """The rolls a game has to itself. {n, d, name, parts, kind, notes, act}, {err} or {} when it is not one."""
+    g = s["g"]
+    out = {"n": 0, "d": 0, "name": "", "parts": [], "kind": "", "notes": [], "act": False, "err": ""}
+    given = diff(left[0]) if left else 0
+    vit = g == "v" or (g == "h" and "blood" in me["p"])
+    if word == "soak":
+        kind = left[0].lower()[:1] if left else "b"
+        if kind not in ["b", "l", "a"]:
+            kind = "b"
+        v = soakable(s, me, kind)
+        o["safe"] = True
+        full = {"b": "bashing", "l": "lethal", "a": "aggravated"}[kind]
+        if g == "r":
+            return {"err": "Wraith soaking is not in here. Roll it with numbers: `!wod 3 6 soak`"}
+        if v[0] < 1:
+            return {"err": f"{s['name']} has nothing to soak {full} damage with. " + v[3]}
+        out.update({"n": v[0], "d": v[1], "name": "Soak " + full, "parts": v[2], "kind": "soak|" + full, "notes": [v[3]] if v[3] else []})
+        return out
+    if word == "frenzy" and vit and dots(s, "rage") == 0:
+        c = dots(s, "selfcontrol")
+        n = min(c, cur(s, me, "blood"), dots(s, "humanity")) if g == "v" else max(1, c)
+        if not given:
+            return {"err": "**What set it off?** Add the difficulty: `!wod frenzy 6`\n" + ("3 the smell of blood\n4 a taunt, or danger\n6 pushed around, or the taste of blood\n7 a loved one in danger\n8 public humiliation" if g == "v" else "3 pushed around\n4 a loved one in danger\n5 public humiliation") + "\nV20 p.298" + ("" if g == "v" else ", 501")}
+        out.update({"n": n, "d": given, "name": "Resist frenzy", "parts": [f"Self-Control {c}"], "kind": "frenzy", "notes": ["Never more dice than your Blood or Humanity."] if n < c else []})
+        return out
+    if word in ["fear", "rotschreck"] and g == "v":
+        c = dots(s, "courage")
+        if not given:
+            return {"err": "**What scares you?** Add the difficulty: `!wod fear 6`\n3 a lit cigarette\n5 a torch\n6 a bonfire\n7 being burned, or weak sunlight\n8 direct sunlight\n9 a burning building\nV20 p.299"}
+        out.update({"n": min(c, dots(s, "humanity")), "d": given, "name": "Resist fear", "parts": [f"Courage {c}"], "kind": "fear", "notes": ["Never more dice than your Humanity."] if dots(s, "humanity") < c else []})
+        return out
+    if word == "wake" and g == "v":
+        n = dots(s, "per")
+        aus = dots(s, "auspex")
+        out.update({"n": n + aus, "d": given if given else 8, "name": "Notice something by day", "parts": [f"Perception {n}"] + ([f"Auspex {aus}"] if aus else []), "kind": "wake"})
+        return out
+    if word in ["degeneration", "guilt"] and g == "v":
+        c = dots(s, "conscience")
+        if o["wp"]:
+            return {"err": "Willpower can't buy a success on this roll (V20 p.310)."}
+        out.update({"n": c, "d": given if given else 8, "name": "Degeneration", "parts": [f"Conscience {c}"], "kind": "guilt"})
+        return out
+    if word == "hunt" and g == "v":
+        how = "street"
+        rest = []
+        for one in left:
+            if not diff(one):
+                rest.append(one)
+        if rest and rest[0].lower()[:3] in ["sed", "cha"]:
+            how = "seduce" if rest[0].lower()[:3] == "sed" else "chase"
+        for x in left:
+            if diff(x):
+                given = diff(x)
+        if not given:
+            return {"err": "**Where do you hunt?** Add the difficulty: `!wod hunt 6`\n4 a slum\n5 a poor area\n6 downtown\n7 a suburb\n8 somewhere well patrolled\nFor another way of hunting: `!wod hunt seduce 6` or `!wod hunt chase 6`\nOne roll for each hour. V20 p.259"}
+        e = pool({"street": "wit+streetwise", "seduce": "app+subterfuge", "chase": "sta+athletics"}[how], s, me)
+        out.update({"n": e["n"], "d": given, "name": "Hunt", "parts": e["say"], "kind": "hunt", "act": True})
+        return out
+    if word in ["frenzy", "rage"] and (g == "w" or dots(s, "rage")):
+        moon = MOON[me["m"]]
+        rank = int(s["x"]["rank"]) if "rank" in s["x"] else 1
+        easy = 1 if g == "w" and ("auspice" in s["x"] and s["x"]["auspice"] == me["m"] or me["f"] == "crinos") else 0
+        hard = (2 if rank >= 4 else (1 if rank == 3 else 0)) if g == "w" else 0
+        need = (6 if rank >= 6 else (5 if rank == 5 else 4)) if g == "w" else 4
+        n = max(dots(s, "rage"), cur(s, me, "rage"))
+        out.update({"n": n, "d": given if given else min(10, moon - easy + hard), "name": "Rage", "parts": [f"Rage {n}"], "kind": f"rage|{need}", "notes": [f"Here you want fewer than {need} successes." + ("" if given else f" The difficulty follows the {me['m']} moon: change it with `!wod moon full`")]})
+        return out
+    if word == "shift" and g == "w":
+        to = left[0].lower() if left else ""
+        fit = [each for each in ORDER if to and each.startswith(to)]
+        if not fit:
+            return {"err": "**Into which form?** `!wod shift crinos`\nHomid, Glabro, Crinos, Hispo or Lupus.\nIf you spend 1 Rage or go back to your breed form there is no roll: `!wod form crinos`"}
+        if fit[0] == me["f"]:
+            return {"err": f"You are already in {fit[0].title()} form."}
+        a = [i for i in range(5) if ORDER[i] == fit[0]][0]
+        b = [i for i in range(5) if ORDER[i] == me["f"]][0]
+        steps = max(a - b, b - a)
+        e = pool("sta+primalurge", s, me)
+        out.update({"n": e["n"], "d": SHIFT[me["f"]], "name": f"Change to {fit[0].title()}", "parts": e["say"], "kind": f"shift|{fit[0]}|{steps}", "act": True, "notes": [f"From {me['f'].title()}: needs {suc(steps)}."]})
+        return out
+    if word in ["sideways", "umbra"] and g == "w":
+        if not given:
+            return {"err": "**How thick is the Gauntlet?** `!wod sideways 6`\n4 or less a strong caern\n5 deep wilderness\n6 the country\n7 a city street\n8 downtown\n9 a lab\nW20 p.309"}
+        out.update({"n": dots(s, "gnosis"), "d": given, "name": "Step sideways", "parts": [f"Gnosis {dots(s, 'gnosis')}"], "kind": "cross"})
+        return out
+    if word == "meditate" and g == "w":
+        e = pool("wit+enigmas", s, me)
+        out.update({"n": e["n"], "d": given if given else 8, "name": "Meditate for Gnosis", "parts": e["say"], "kind": "meditate", "act": True, "notes": ["Once a day. 1 harder for each extra day in the same week."]})
+        return out
+    if word == "cast" and g == "m":
+        how = left[0].lower()[:1] if left else ""
+        ball = int(left[1]) if len(left) > 1 and num(left[1]) else 0
+        if how not in ["c", "v", "w"] or not ball:
+            return {"err": "**How do you cast?** Say how it looks and your highest Sphere used.\n`!wod cast coincidental 2` difficulty Sphere + 3\n`!wod cast vulgar 2` Sphere + 4\n`!wod cast witnessed 2` Sphere + 5\nAdd what helps or hurts: `!wod cast vulgar 2 -1`. It never moves more than 3.\nM20 p.502"}
+        mod = 0
+        for x in left[2:]:
+            if x[:1] in ["+", "-"] and num(x[1:]):
+                mod += int(x[1:]) if x[:1] == "+" else -int(x[1:])
+        mod = min(3, max(-3, mod))
+        raw = ball + {"c": 3, "v": 4, "w": 5}[how] + mod
+        extra = max(0, raw - 10)
+        ar = dots(s, "arete")
+        will = dots(s, "willpower")
+        n = min(ar, will) if will else ar
+        out.update({"n": n, "d": max(3, raw), "name": {"c": "Coincidental", "v": "Vulgar", "w": "Witnessed vulgar"}[how] + f" magick, Sphere {ball}", "parts": [f"Arete {ar}"], "kind": f"cast|{how}|{ball}|{extra}", "notes": ([f"That is {extra} past 10, so you need {extra} more than usual (M20 p.536)."] if extra else []) + (["Never more dice than your Willpower."] if n < ar else [])})
+        return out
+    if word == "backlash" and g == "m":
+        p = cur(s, me, "paradox")
+        if not p:
+            return {"err": "You have no Paradox."}
+        out.update({"n": p, "d": 6, "name": "Paradox backlash", "parts": [f"Paradox {p}"], "kind": f"backlash|{p}"})
+        return out
+    if word in ["cantrip", "kinain"] and g in ["c", "h"]:
+        if not left:
+            return {"err": "**Which Art and Realm?** `!wod cantrip wayfare+actor 7`\nThe difficulty starts at 8. With several Realms, use the lowest of Actor, Fae, Nature and Prop. Your Nightmare dice are put in for you.\nC20 p.194"}
+        e = pool(left[0], s, me)
+        if e["err"]:
+            return e
+        d = diff(left[1]) if len(left) > 1 else 0
+        out.update({"n": e["n"], "d": d if d else 8, "name": "Cantrip", "parts": e["say"]})
+        return out
+    if word == "unleash" and g == "c":
+        gl = dots(s, "glamour")
+        nm = min(10, cur(s, me, "nightmare") + 1)
+        o["nm"] = nm
+        out.update({"n": gl + nm, "d": 7, "name": "Unleash an Art", "parts": [f"Glamour {gl}", f"Nightmare {nm}"], "kind": "unleash", "notes": ["Costs 2 Glamour and 1 more Nightmare: `!wod glamour -2` and `!wod nightmare +1`"]})
+        return out
+    if word == "trigger" and g == "c":
+        out.update({"n": dots(s, "glamour"), "d": given if given else 8, "name": "Banality trigger", "parts": [f"Glamour {dots(s, 'glamour')}"], "kind": "banal"})
+        return out
+    if word == "path" and g == "h":
+        lv = int(left[1]) if len(left) > 1 and num(left[1]) else 0
+        if not lv:
+            return {"err": "**Which roll, and what level?** Your casting Attribute + the Path's Ability, then the level you use: `!wod path int+occult 2`\nDifficulty: level + 4. First spend 1 Willpower: `!wod wp -1`\nM20 Sorcerer p.12"}
+        e = pool(left[0], s, me)
+        if e["err"]:
+            return e
+        out.update({"n": e["n"], "d": min(5, lv) + 4, "name": f"Path, level {lv}", "parts": e["say"], "act": True, "notes": ["Costs 1 Willpower, which adds no success: `!wod wp -1`"]})
+        return out
+    if word == "psychic" and g == "h":
+        lv = int(left[0]) if left and num(left[0]) else 0
+        if not lv:
+            return {"err": "**What level do you use?** `!wod psychic 2`\nYou roll Willpower at difficulty level + 3. First spend 1 Willpower: `!wod wp -1`\nM20 Sorcerer p.54"}
+        out.update({"n": dots(s, "willpower"), "d": min(5, lv) + 3, "name": f"Psychic power, level {lv}", "parts": [f"Willpower {dots(s, 'willpower')}"], "notes": ["Costs 1 Willpower, which adds no success: `!wod wp -1`"]})
+        return out
+    if word == "faith" and g == "h":
+        f = dots(s, "truefaith")
+        if not f:
+            return {"err": s["name"] + " has no True Faith."}
+        hold = left and left[0].lower().startswith("res")
+        if not given and not hold:
+            return {"err": "**Drive something back:** `!wod faith 6`, where 6 is its Willpower.\n**Resist a power:** `!wod faith resist`, always difficulty 7.\nEach costs 1 Willpower. Hunters Hunted II p.84"}
+        out.update({"n": f, "d": 7 if hold else given, "name": "True Faith", "parts": [f"True Faith {f}"], "kind": "faith|resist" if hold else "faith|repel", "notes": ["Costs 1 Willpower, which adds no success: `!wod wp -1`"]})
+        return out
+    return {}
+
+# ---------- commands ----------
+
+def help_text(topic, g):
+    t = N(topic)
+    for k in HELP:
+        if t and k.startswith(t):
+            return HELP[k]
+    return HELP["start"] if not t else None
+
+def page(topic, g):
+    """A help page as embed text."""
+    h = help_text(topic, g)
+    if h is None:
+        h = ["No help on that", "Pages: `" + "`, `".join([k for k in HELP if k != "start"]) + "`"]
+    return say(h[0], h[1], "8b0000", "WoD20 Sheet dice " + VERSION)
+
+def spare(me, k, by):
+    return me["p"][k] + by
+
+def change(s, me, word, left):
+    """`!wod blood -1`, `!wod blood =5`. None when the word is not one of this character's pools."""
+    k = POOLS[word] if word in POOLS else word
+    if k not in me["p"] or not left:
+        return None
+    a = left[0]
+    top = s["max"][k]
+    if a[:1] in ["+", "-"] and num(a[1:]):
+        new = me["p"][k] + (int(a[1:]) if a[:1] == "+" else -int(a[1:]))
+    elif a[:1] == "=" and num(a[1:]):
+        new = int(a[1:])
+    else:
+        return None
+    if new < 0:
+        return [f"Not enough {LABEL[k]}", f"{s['name']} has {me['p'][k]}.", "777777"]
+    was = me["p"][k]
+    if k == "nightmare" and new >= 10:
+        me["p"][k] = 0
+        return ["Nightmare 10", f"{s['name']}: it goes back to 0, one Willpower becomes an Imbalance, and you regain 1 Glamour (C20 p.275).", "8b0000"]
+    me["p"][k] = min(new, top) if top else new
+    note = f"\nFull at {top}." if top and new > top else ""
+    return [f"{LABEL[k]} {me['p'][k]}" + (f" of {top}" if top else ""), f"{s['name']}: {was} to {me['p'][k]}.{note}", "777777"]
+
+def wound(s, me, left, sign):
+    """`!wod hurt 3 lethal` and `!wod heal 1`."""
+    if s["g"] == "r":
+        return ["Wraiths have Corpus", f"`!wod corpus {'-' if sign > 0 else '+'}2`", "777777"]
+    n = int(left[0]) if left and num(left[0]) else 0
+    if not n:
+        return ["How much?", "`!wod hurt 2 lethal` or `!wod heal 1`\nKinds: bashing, lethal, aggravated.", "777777"]
+    kind = left[1].lower()[:1] if len(left) > 1 else ""
+    h = me["h"]
+    note = ""
+    if sign < 0:
+        for i in range(min(n, 9)):
+            at = {"b": 0, "l": 1, "a": 2}[kind] if kind in ["b", "l", "a"] else (0 if h[0] else (1 if h[1] else 2))
+            if h[at]:
+                h[at] -= 1
+        return [level(s, me), f"**{s['name']}**\n" + health(s, me), "2e8b57"]
+    if kind not in ["b", "l", "a"]:
+        return ["What kind of damage?", f"`!wod hurt {n} bashing`, `lethal` or `aggravated`", "777777"]
+    at = {"b": 0, "l": 1, "a": 2}[kind]
+    for i in range(min(n, 20)):
+        if h[0] + h[1] + h[2] < room(s):
+            h[at] += 1
+        elif s["g"] == "v":
+            note = "\n**Final Death.**" if kind == "a" else "\n**Torpor.**"
+        elif kind == "b" and h[0]:
+            h[0] -= 1
+            h[1] += 1
+        else:
+            note = "\n**Past Incapacitated: death**" + (", unless Rage keeps you going." if s["g"] == "w" else ".")
+    return [level(s, me), f"**{s['name']}**\n" + health(s, me) + note, "8b0000"]
+
+def status(s, me):
+    p = "\n".join([f"{LABEL[k]} **{me['p'][k]}**" + (f" of {s['max'][k]}" if s["max"][k] else "") for k in me["p"]])
+    more = f"\nForm: **{me['f'].title()}**, {me['m']} moon" if s["g"] == "w" else ""
+    return (health(s, me) + "\n" if s["g"] != "r" else "") + p + more
+
+def sheet(s, me):
+    att = ", ".join([f"{ATTR[k]} {s['t'][k]}" for k in ATTR if k in s["t"]])
+    rest = ", ".join([f"{s['disp'][k]} {s['t'][k]}" + (" (" + s["spec"][k] + ")" if k in s["spec"] else "") for k in s["t"] if k not in ATTR])
+    arms = ", ".join([w[0] for w in s["w"]])
+    mine = ", ".join([w[0] for w in s["r"]])
+    return status(s, me) + "\n\n" + att + "\n\n" + rest + ("\n\n**Attacks:** " + arms if arms else "") + ("\n**Your rolls:** " + mine if mine else "")
+
+def pick(rows, words):
+    """The row whose name the words start with: [row, how many words it took, whether it is the whole name]."""
+    best = [None, 0, False]
+    for n in range(1, min(len(words), 6) + 1):
+        w = N("".join(words[:n]))
+        if w:
+            same = []
+            near = []
+            for row in rows:
+                full = N(row[0])
+                if full == w:
+                    same.append(row)
+                elif len(w) > 2 and full.startswith(w):
+                    near.append(row)
+            if same:
+                best = [same[0], n, True]
+            elif len(near) == 1 and not best[2]:
+                best = [near[0], n, False]
+    return best
+
+def ready(g):
+    return [x.split("|")[1:] for x in ROLLS.split("\n") if g in x.split("|")[0]]
+
+def weapon(s, me, words, cmd, o, R):
+    w = pick(s["w"], words) if words else [None, 0, False]
+    if w[0] is None:
+        return ["Which attack?", "Yours: " + (", ".join([x[0] for x in s["w"]]) if s["w"] else "none. Fill in the Combat table on the website, then copy the character again.") + "\n`!wod attack " + (s["w"][0][0].lower() if s["w"] else "sword") + "`", "777777"]
+    a = w[0]
+    left = words[w[1]:]
+    dmg = a[3]
+    if cmd == "damage":
+        if not dmg:
+            return ["No damage written", f"{a[0]} has no damage number on the sheet.", "777777"]
+        hits = int(left[0]) if left and num(left[0]) else 1
+        strong = dmg[:1] == "S"
+        base = int((dmg[1:-1] if strong else dmg[:-1]) or "0")
+        kind = {"B": "bashing ", "L": "lethal ", "A": "aggravated ", "?": ""}[dmg[-1:]]
+        parts = []
+        n = 0
+        if strong:
+            e = pool("str", s, me)
+            n = e["n"]
+            parts = e["say"]
+        n += base + max(0, hits - 1)
+        if base or not parts:
+            parts.append(f"weapon {base}")
+        if hits > 1:
+            parts.append(f"extra successes {hits - 1}")
+        p = penalty(s, me) if strong and not o["calm"] and s["g"] in ["v", "w", "h"] else 0
+        if p and p > -99:
+            parts.append(f"- wounds {0 - p}")
+            n += p
+        o["safe"] = True
+        return throw(R, o, max(1, n), 6, "Damage: " + a[0], parts, [], "harm|" + kind, s, me)
+    if not a[1]:
+        return ["No attack roll", f"{a[0]} does not say what it rolls. Set it on the website, or type the traits: `!wod dex+melee 6`", "777777"]
+    d = diff(left[0]) if left else 0
+    d = d if d else (int(a[2]) if num(a[2]) else 6)
+    return cast_pool(a[1], d, a[0], [], "hit|" + (a[0].lower() if dmg else ""), o, s, me, R)
+
+def cast_pool(expr, d, name, notes, kind, o, s, me, R):
+    """Adds up the traits, takes off wounds, and rolls."""
+    e = pool(expr, s, me)
+    if e["err"]:
+        return ["I can't roll that", e["err"], "777777"]
+    n = e["n"]
+    parts = e["say"]
+    notes = notes + [x for x in e["note"] if not (o["spec"] and x.startswith("Specialty in"))]
+    if e["zero"] == 3:
+        notes.append("No dots in a Knowledge: usually you can't try this at all.")
+    if e["zero"] == 2:
+        notes.append("No dots in a Skill: the difficulty is usually 1 higher.")
+    if s and e["act"] and not o["calm"]:
+        p = penalty(s, me)
+        if p == -99:
+            return ["Incapacitated", f"{s['name']} can't act.\n" + health(s, me), "8b0000"]
+        if p:
+            n += p
+            parts.append(f"- wounds {0 - p}")
+    if s and s["g"] == "c" and "glamour" in e["keys"] and o["nm"] < 0:
+        o["nm"] = min(n, cur(s, me, "nightmare"))
+    if s and s["g"] == "w" and "rage" in e["keys"] and not kind:
+        notes.append("4 or more successes on any Rage roll is a frenzy.")
+    if n < 1:
+        return ["No dice left to roll", " + ".join(parts).replace("+ -", "- ").replace("-  ", "- "), "777777"]
+    return throw(R, o, n, d, name, parts, notes, kind, s, me)
+
+def odds(n, d):
+    """Chances in percent: [at least one success left, botch]."""
+    hit = (11 - d) / 10
+    win = 0
+    botch = (1 - hit) ** n - (0.9 - hit) ** n
+    for k in range(1, n + 1):
+        ways = 1
+        for i in range(k):
+            ways = ways * (n - i) // (i + 1)
+        rest = n - k
+        w2 = 1
+        for ones in range(min(k, rest + 1)):
+            win += ways * hit ** k * w2 * 0.1 ** ones * (0.9 - hit) ** (rest - ones)
+            w2 = w2 * (rest - ones) // (ones + 1)
+    return [round(100 * win), round(100 * botch)]
+
+def main(args, who, R, get_u, set_u, unpack, pack):
+    """Everything `!wod` does. Gives back the text for !embed."""
+    old = get_u("wod20")
+    D = unpack(old) if old else {"on": "", "c": {}}
+    if not args or args[0].lower() == "help":
+        return page(" ".join(args[1:]), "")
+    word = args[0].lower()
+
+    if word == "load":
+        raw = " ".join(args[1:]).replace('"', "").replace("\n", " ").strip()
+        f = raw.split("|")
+        if len(f) != 8 or f[0] != "1" or f[1] not in GAMES or not f[2]:
+            return say("That is not a character", "On the website open your character, then ⋮ and **Use in Discord**. Copy the line and paste all of it here.\n" + SITE, "8b0000", "")
+        name = f[2]
+        if name not in D["c"] and len(D["c"]) >= 6:
+            return say("Six characters at most", "Remove one first: `!wod drop " + [x for x in D["c"]][0] + "`", "8b0000", "")
+        again = name in D["c"]
+        D["c"][name] = fresh(raw)
+        D["on"] = name
+        set_u("wod20", pack(D))
+        s = read(raw)
+        return say(f"{name} is ready" if not again else f"{name} is up to date", f"{GAMES[s['g']]}. Now you can roll by name:\n`!wod dex+athletics 6`\n`!wod init`\n`!wod sheet`\n\nAfter you change the sheet on the website, copy it again. That also resets health and pools to what the website says.", "2e8b57", who)
+
+    me = D["c"][D["on"]] if D["on"] in D["c"] else None
+    s = read(me["r"]) if me else None
+    before = pack(D)
+    res = act(word, args, s, me, D, R)
+    after = pack(D)
+    if after != before:
+        set_u("wod20", after)
+    if word == "use":
+        return say(res[0], res[1], res[2], "")
+    foot = (s["name"] + (f" · {level(s, me)}" if s["g"] != "r" and me["h"][0] + me["h"][1] + me["h"][2] else "") if s else who)
+    return say(res[0], res[1], res[2], foot)
+
+def act(word, args, s, me, D, R):
+    """One command: [title, text, color]."""
+    grey = "777777"
+    if word in ["list", "characters"]:
+        return ["Your characters", "\n".join([("**" + each + "**, in use" if each == D["on"] else each) for each in D["c"]]) or "None yet: `!wod help sheet`", grey]
+    if word in ["use", "drop"] and not (word == "use" and len(args) > 2 and args[1].lower() == "a"):
+        want = N("".join(args[1:]))
+        fit = begins([each for each in D["c"]], want) if want else []
+        if not fit:
+            return ["Which character?", "Yours: " + (", ".join([each for each in D["c"]]) or "none yet"), grey]
+        if word == "use":
+            D["on"] = fit[0]
+            return [f"You now play {fit[0]}", "Rolls use this sheet.", "2e8b57"]
+        keep = {}
+        for x in D["c"]:
+            if x != fit[0]:
+                keep[x] = D["c"][x]
+        D["c"] = keep
+        D["on"] = ([each for each in D["c"]] + [""])[0] if D["on"] == fit[0] else D["on"]
+        return [f"{fit[0]} is removed from Avrae", "The website still has the character.", grey]
+    if word in ["odds", "chance"]:
+        n = int(args[1]) if len(args) > 1 and num(args[1]) else 0
+        d = diff(args[2]) if len(args) > 2 else 6
+        if n < 1 or n > 20 or not d:
+            return ["Which roll?", "`!wod odds 5 6`: 5 dice, difficulty 6. Up to 20 dice.", grey]
+        d = min(max(d, 2), 10)
+        p = odds(n, d)
+        return [f"{p[0]}% to succeed", f"{many(n, 'die', 'dice')}, difficulty {d}\nBotch: {p[1]}%\nPlain failure: {100 - p[0] - p[1]}%", grey]
+
+    need = ["sheet", "status", "hurt", "heal", "form", "moon", "attack", "damage", "rolls"]
+    if word in need and not s and not (word == "damage" and len(args) > 1 and num(args[1])):
+        return ["Load a character first", "On the website open your character, then ⋮ and **Use in Discord**. Copy the line and paste it here.\n" + SITE + "\nMore: `!wod help sheet`", grey]
+    if s:
+        if word == "sheet":
+            return [f"{s['name']}, {GAMES[s['g']]}", sheet(s, me), grey]
+        if word == "status":
+            return [s["name"], status(s, me), grey]
+        if word in ["hurt", "heal"]:
+            return wound(s, me, args[1:], 1 if word == "hurt" else -1)
+        if word == "form" and s["g"] == "w":
+            fit = [each for each in ORDER if len(args) > 1 and each.startswith(args[1].lower())]
+            if not fit:
+                return [f"{me['f'].title()} form", "Change without a roll, by spending 1 Rage or going back to your breed form: `!wod form crinos`\nWith a roll: `!wod shift crinos`", grey]
+            me["f"] = fit[0]
+            return [f"{fit[0].title()} form", "Your dice follow it from now on.", "2e8b57"]
+        if word == "moon" and (s["g"] == "w" or "rage" in s["t"]):
+            fit = [each for each in MOON if len(args) > 1 and each.startswith(args[1].lower())]
+            if fit:
+                me["m"] = fit[0]
+            return [f"{me['m'].title()} moon", f"Rage rolls are difficulty {MOON[me['m']]}." + ("" if fit else " Change it: `!wod moon full`\nNew, crescent, half, gibbous or full."), grey]
+        if word == "rolls":
+            rows = ready(s["g"])
+            names = [row[0] for row in rows]
+            return [f"Ready rolls for {GAMES[s['g']]}", ", ".join(names) + ("\n\n**Only this game:** " + OWN[s["g"]] if s["g"] in OWN else "") + "\n\nType the name, and a difficulty if you know it: `!wod sneak 7`", grey]
+        c = change(s, me, word, args[1:])
+        if c:
+            return c
+
+    cut = options(args)
+    o = cut[0]
+    left = cut[1]
+    if not left:
+        return ["What do you want to roll?", "`!wod 5 6` is 5 dice, difficulty 6. Everything else: `!wod help`", grey]
+    word = left[0].lower()
+
+    if o["wp"] and s and not left[0][:1].isdigit():
+        if cur(s, me, "wp") < o["wp"]:
+            return ["Not enough Willpower", f"{s['name']} has {cur(s, me, 'wp')} left.", grey]
+    paid = o["wp"] if s and not left[0][:1].isdigit() else 0
+    res = roll_it(word, left, o, s, me, R)
+    if paid and len(res) > 2 and "= **" in res[1]:
+        me["p"]["wp"] -= paid
+        res[1] += f"\nWillpower: {me['p']['wp']} left."
+    return res
+
+def common(a, rest, o, s, me, R):
+    """An everyday roll by its name. a: name, traits, difficulty, damage, advice, strike."""
+    d = diff(rest[0]) if rest else 0
+    label = " ".join(rest[1:] if d else rest)
+    if not d and not a[2]:
+        e = pool(a[1], s, me)
+        return [a[0] + ": which difficulty?", (a[4] + "\n" if a[4] else "") + (" + ".join(e["say"]) + "\n" if not e["err"] else "") + f"`!wod {a[0].lower()} 7`", "777777"]
+    notes = ([] if a[4] == f"Difficulty {d if d else a[2]}." else [a[4]]) if a[4] else ([] if d else ["No difficulty given, so this is the usual 6."])
+    if s["g"] == "w" and a[0] == "Bite" and me["f"] == "hispo":
+        notes.append("In Hispo, add 1 more die of damage.")
+    if s["g"] == "w" and a[0] in ["Claw", "Bite"] and me["f"] == "homid":
+        notes.append("You can't do this in Homid form.")
+    return cast_pool(a[1], d if d else int(a[2]), a[0] + (": " + label if label else ""), notes, "strike|" + a[3] if a[3] else ("hit" if a[5] else ""), o, s, me, R)
+
+def roll_it(word, left, o, s, me, R):
+    grey = "777777"
+    if word in ["init", "initiative"]:
+        rest = left[1:]
+        parts = []
+        if rest and diff(rest[0]):
+            n = diff(rest[0])
+            rest = rest[1:]
+            parts = [str(n)]
+        elif s:
+            n = trait(s, me, "dex")[1] + trait(s, me, "wit")[1]
+            parts = [f"Dexterity {trait(s, me, 'dex')[1]}", f"Wits {trait(s, me, 'wit')[1]}"]
+            if s["g"] in ["v", "h"] and dots(s, "celerity"):
+                n += dots(s, "celerity")
+                parts.append(f"Celerity {dots(s, 'celerity')}")
+            p = penalty(s, me)
+            if p == -99:
+                return ["Incapacitated", f"{s['name']} can't act.", "8b0000"]
+            if p and not o["calm"]:
+                n += p
+                parts.append(f"- wounds {0 - p}")
+        else:
+            return ["Initiative", "Add your Dexterity + Wits: `!wod init 7`", grey]
+        r = R(1, 11)
+        return [f"Initiative {r + n}", ("**" + " ".join(rest) + "**\n" if rest else "") + f"Rolled {r} + " + " + ".join(parts).replace("+ -", "- ").replace("-  ", "- "), grey]
+
+    if word == "damage" and len(left) > 1 and num(left[1]):
+        o["safe"] = True
+        return throw(R, o, max(1, int(left[1])), 6, " ".join(["Damage"] + left[2:]), [left[1]], [], "harm|", s, me)
+
+    if s:
+        if word in ["attack", "damage"]:
+            return weapon(s, me, left[1:], word, o, R)
+        x = special(word, left[1:], o, s, me)
+        if x:
+            if x["err"]:
+                return ["One thing first", x["err"], grey]
+            n = x["n"]
+            if x["act"] and not o["calm"]:
+                p = penalty(s, me)
+                if p == -99:
+                    return ["Incapacitated", f"{s['name']} can't act.", "8b0000"]
+                if p:
+                    n += p
+                    x["parts"].append(f"- wounds {0 - p}")
+            if s["g"] == "c" and word in ["cantrip", "trigger"] and o["nm"] < 0:
+                o["nm"] = min(max(n, 0), cur(s, me, "nightmare"))
+            if n < 1:
+                return ["No dice to roll", f"**{x['name']}**\n" + " + ".join(x["parts"]).replace("+ -", "- ").replace("-  ", "- "), grey]
+            return throw(R, o, n, x["d"], x["name"], x["parts"], x["notes"], x["kind"], s, me)
+
+    first = word[:1].isdigit()
+    if not first and s and "+" not in left[0]:
+        mine = pick(s["r"], left)
+        book = pick(ready(s["g"]), left)
+        plain = trait(s, me, left[0])[0]
+        if mine[0] and (mine[2] or not plain and not book[2]):
+            a = mine[0]
+            rest = left[mine[1]:]
+            d = diff(rest[0]) if rest else 0
+            m = int(a[2]) if a[2] else 0
+            return cast_pool(a[1] + (f"+{m}" if m > 0 else (str(m) if m else "")), d if d else (int(a[3]) if num(a[3]) else 6), a[0], [], "", o, s, me, R)
+        if book[0] and (book[2] or not plain):
+            return common(book[0], left[book[1]:], o, s, me, R)
+
+    d = diff(left[1]) if len(left) > 1 else 0
+    label = " ".join(left[2 if d else 1:])
+    if first:
+        e = pool(left[0], s, me)
+        if e["err"]:
+            return ["I can't roll that", e["err"], grey]
+        if not d and not e["keys"] and not o["need"]:
+            n = min(e["n"], 50)
+            if n < 1:
+                return ["No dice left to roll", " + ".join(e["say"]).replace("+ -", "- ").replace("-  ", "- "), grey]
+            out = []
+            for i in range(min(max(o["x"], 1), 10)):
+                l = d10s(R, min(n, 25) if o["x"] > 1 else n)
+                out.append(look(l, 11) + f" (total {sum(l)})")
+            return [many(n, "die", "dice") + ", no difficulty", (f"**{label}**\n" if label else "") + "\n".join(out).replace("~~1~~", "1"), grey]
+    notes = [] if d else ["No difficulty given, so this is the usual 6."]
+    return cast_pool(left[0], d if d else 6, label, notes, "", o, s, me, R)

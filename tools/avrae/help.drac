@@ -1,0 +1,175 @@
+HELP = {
+    "start": ["World of Darkness dice", """**Start here**
+`!wod 5 6` 5 dice, difficulty 6
+`!wod 5` just dice, no difficulty
+`!wod 3+2-1 6` Attribute + Ability - wounds
+
+**With your own character**
+`!wod dex+melee 6` your own dots, added up
+`!wod sneak 7` a ready roll by its name
+`!wod attack sword` then the damage is set up for you
+Set it up in a minute: `!wod help sheet`
+
+**More pages**
+`!wod help roll` everything you can add to a roll
+`!wod help sheet` load your character
+`!wod help fight` attack, damage, soak, health
+`!wod help track` Blood, Willpower and other points
+`!wod help rules` how rolls work
+`!wod help story` for Storytellers
+`!wod help vampire`, `werewolf`, `mage`, `changeling`, `wraith` or `human`"""],
+    "roll": ["Everything you can add to a roll", """Put these after the dice and the difficulty, in any order.
+
+`spec` Specialty: each 10 counts as two
+`wp` spend Willpower: +1 success that nothing cancels
+`dmg`, `soak` or `safe` can fail, never botches
+`auto2` 2 automatic successes
+`need3` how many you need, and by how much you made it
+`x3` roll 3 times
+`x3 need8` one long task: adds up, and a botch wipes it out
+`vs 4` against someone with 4 dice. `vs 4@7`: at difficulty 7
+`nm2` 2 of the dice are Nightmare dice
+`nowound` leave out your wound penalty
+
+**Difficulty**
+`!wod 5 6+1` 1 harder. It stays between 2 and 10.
+
+**A label**
+Any other words name the roll: `!wod 5 6 Pick the lock`
+
+**Example**
+`!wod dex+larceny 7 spec wp Pick the lock`"""],
+    "sheet": ["Your character in Avrae", """**1.** Open your character on the website.
+**2.** Open the ⋮ menu, choose **Use in Discord**, and copy the line.
+**3.** Paste it here. Done.
+
+`!wod sheet` everything you can roll
+`!wod status` health and points
+`!wod rolls` ready rolls for your game
+`!wod list` your characters, up to 6
+`!wod use anna` switch character
+`!wod drop anna` remove one
+
+**Names can be short:** `dex+mel` finds Dexterity + Melee.
+**Your own saved rolls** work by name: `!wod keep an oath 7`
+
+Changed something on the website? Copy and paste again. It also resets health and points to what the website says.
+
+Only names and numbers are copied: no history, notes or picture."""],
+    "fight": ["Fighting", """**1. Initiative:** `!wod init`
+Without a character: `!wod init 7` (Dexterity + Wits)
+
+**2. Attack:** `!wod attack sword`, or `!wod punch`, `!wod shoot`
+Another difficulty: `!wod attack sword 7`
+
+**3. Damage:** Avrae tells you what to type, such as `!wod damage sword 3`, where 3 is your successes. Dodged? Use what is left.
+
+**4. Soak:** `!wod soak lethal`, `bashing` or `aggravated`
+
+**5. Health:** `!wod hurt 2 lethal`, `!wod heal 1`
+Your wound penalty is taken off by itself from then on. Soak, Willpower, Virtues and Arete are never reduced.
+
+**Defend:** `!wod dodge`, `!wod block`, `!wod parry`. Take your successes off theirs.
+**Two things at once:** split your smallest pool: `!wod 3 6 Shoot`, `!wod 2 6 Dodge`"""],
+    "track": ["Points", """`!wod status` shows them all.
+`!wod blood -1` spend one
+`!wod blood +3` get three
+`!wod wp =5` set it to five
+
+The same with `rage`, `gnosis`, `quintessence`, `paradox`, `glamour`, `banality`, `nightmare`, `pathos` and `corpus`.
+
+`wp` on a roll with your own traits spends the Willpower for you.
+
+These live in Avrae. The website does not see them."""],
+    "rules": ["How rolls work", """**1.** Add your dots. That is how many dice you roll.
+**2.** The Storyteller sets a difficulty from 2 to 10. Usually 6.
+**3.** Each die at or above it is a success. A 10 always is.
+**4.** Each 1 takes one success away.
+**5.** Nothing succeeded and a 1 shows? A botch.
+
+1 success is marginal, 2 moderate, 3 complete, 4 exceptional, 5 phenomenal.
+
+**Willpower:** one point, one success, once a turn. No botch.
+**Specialty:** at 4 dots or more, each 10 counts as two.
+**Long task:** keep rolling. A botch and you start over.
+**Against someone:** the higher result wins by the difference.
+**Teamwork:** everyone rolls, add the successes.
+**Easy things:** as many dice as the difficulty, and no pressure? No roll needed.
+
+V20 p.246-253, W20 p.232-238, M20 p.386-395, C20 p.241-248. A short summary in our own words: your book and your Storyteller have the last word."""],
+    "story": ["For Storytellers", """**Quick rolls for anyone:** `!wod 6 7 Guard`
+**Both sides at once:** `!wod 6 6 vs 4 Guard against thief`
+**Several of the same:** `!wod 4 6 x5 Rats`
+**Will it work?** `!wod odds 5 7` shows the chance before you ask for it.
+**An almost impossible task:** `!wod 6 9 need3`. The books prefer this to difficulty 10, where more dice also means more botches.
+
+**Difficulties:** 3 trivial, 4 easy, 5 straightforward, 6 standard, 7 challenging, 8 difficult, 9 extreme.
+
+**Trying again** after a failure is usually 1 harder each time.
+You can load up to 6 characters, so your main cast fits: `!wod help sheet`"""],
+    "vampire": ["Vampire", """`!wod frenzy 6` hold back the Beast
+`!wod fear 7` stand your ground against fire and sun
+`!wod hunt 6` also `hunt seduce 6`, `hunt chase 6`
+`!wod wake` notice something by day
+`!wod degeneration` after a sin
+`!wod soak lethal` with your Fortitude
+
+Leave the number out and Avrae shows the book's difficulties.
+
+**Potence and Celerity** add their dots to Strength and Dexterity rolls by themselves.
+Spent a Blood on Potence? Then its dice become successes: with Potence 2, `!wod str-2 6 auto2`
+Used Celerity for extra actions? Those dots don't add: `!wod dex+melee-1 6`
+
+`!wod blood -1` for waking, healing, or a stronger body."""],
+    "werewolf": ["Werewolf", """`!wod rage` the difficulty follows the moon
+`!wod moon full` set the moon
+`!wod shift crinos` change form with a roll
+`!wod form crinos` without one, for 1 Rage or back to your breed form
+`!wod sideways 6` against the Gauntlet
+`!wod meditate` for Gnosis
+`!wod soak lethal` knows your form and breed
+
+**Your form changes your dice** by itself.
+**Frenzy:** 4 or more successes on any Rage roll. From Rank 3 it gets harder, as the book says.
+**Gifts:** type what the Gift rolls: `!wod cha+empathy 7`"""],
+    "mage": ["Mage", """`!wod cast coincidental 2` Sphere 2, difficulty Sphere + 3
+`!wod cast vulgar 2` Sphere + 4
+`!wod cast witnessed 2` Sphere + 5
+`!wod cast vulgar 2 -1` with your bonuses, 3 at most
+`!wod cast vulgar 2 x3 need5` a ritual
+`!wod cast vulgar 2 wp` with Willpower
+`!wod backlash` roll your Paradox
+
+Avrae counts the Paradox, says what your successes can do, and asks for more of them past difficulty 10.
+
+Wounds never touch Arete rolls.
+`!wod quintessence -1`, `!wod paradox +1`"""],
+    "changeling": ["Changeling", """`!wod cantrip wayfare+actor` difficulty 8
+`!wod cantrip wayfare+actor 6` with your bunk
+`!wod unleash` Glamour + Nightmare, difficulty 7
+`!wod trigger` when Banality pushes in
+`!wod glamour -1`, `!wod nightmare +1`
+
+**Nightmare dice** are put in by themselves for cantrips and Glamour. Each 10 on one adds a Nightmare, and so does a botch.
+Taking 3 more for an easier cantrip? Say how many in all: `nm4`
+
+With several Realms, use the lowest of Actor, Fae, Nature and Prop. Scene and Time never add dice."""],
+    "wraith": ["Wraith", """`!wod per+awareness 6` any two traits
+`!wod status` Corpus, Pathos and Willpower
+`!wod pathos -1`, `!wod corpus -2`
+
+Rolls count the same way as in the other games. The Wraith book was not checked for this, so there are no ready difficulties, soak or Angst rolls: ask your Storyteller and type the number."""],
+    "human": ["Human", """`!wod path int+occult 2` a sorcerer's Path, level 2
+`!wod psychic 2` a psychic power, level 2
+`!wod faith 6` drive back something with Willpower 6
+`!wod faith resist` hold off a power
+`!wod soak bashing`
+
+**Ghouls:** `!wod frenzy 4`, `!wod blood -1`. Potence and Celerity count by themselves.
+**Kinfolk with Rage:** `!wod rage`
+**Kinain:** `!wod cantrip wayfare+actor`
+
+Humans can't soak lethal damage without armor."""]
+}
+HELP["storyteller"] = HELP["story"]
+HELP["rolls"] = HELP["roll"]

@@ -1,0 +1,12 @@
+/* The page over the map. No color-scheme here: a browser may paint a see-through frame white when the two pages differ. */
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+.throw-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; visibility: hidden; }
+.throw-canvas.is-on { visibility: visible; }
+.over-card { position: fixed; left: 50%; bottom: 88px; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: min(440px, calc(100vw - 32px)); padding: 12px 24px; border-radius: 12px; border: 1px solid #5a565c; border-top: 4px solid #8a868c; background: #1c1a1d; color: #f3eff0; text-align: center; font: 400 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
+.over-card[hidden] { display: none; }
+.over-card p { margin: 0; overflow-wrap: anywhere; }
+.over-title { font-size: 22px; font-weight: 700; line-height: 1.25; }
+.over-who { color: #c9c3c8; }
+.over-more { margin-top: 4px !important; }
+.over-card.is-good { border-top-color: #3fae6b; } .over-card.is-good .over-title { color: #8fe0ae; }
+.over-card.is-botch { border-top-color: #e0484d; } .over-card.is-botch .over-title { color: #ff9a96; }

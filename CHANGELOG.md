@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.43.0
+
+- **Botch, a dice roller for Owlbear Rodeo.** Pool, difficulty, Specialty, Willpower, wounds, long tasks and contests, with dice that roll over everybody's map. Each roll is for everyone, for the Storyteller alone, or for yourself. It works without a character, with one written by hand, or with one from this site: then attacks, ready rolls and each game's own rolls (frenzy, soak, casting, cantrips, shapeshifting) already have your dots in them. The Storyteller adds it once; players install nothing.
+- **"Use in Owlbear Rodeo" in the menu** has the link for the room and copies your character. If you change the character later, the page reminds you to copy it again.
+- Only the new `owlbear` folder can be shown inside another site, and only inside Owlbear Rodeo. Everything else stays closed as before.
+
+## 1.42.0
+
+- **Your character in Discord.** The menu has "Use in Discord (Avrae)": copy one line, paste it, and roll by name: `!wod sneak 7`, `!wod dex+melee 6`, `!wod attack sword`. Avrae also keeps health and points. Only names, dots, specialties, points, health, attacks and saved rolls are copied; no history, notes or picture.
+- **The server command is new and much shorter.** Servers that have the old one need to paste the new one once. `!wod 5 6 spec wp` works as before.
+- **Celerity adds its dice to Dexterity rolls and to initiative, and Potence to Strength rolls** (V20 p.142, 192, 271), for vampires and ghouls. The dice roller says so, and "Leave it out" removes them, for example when Celerity went into extra actions. Damage already counted Potence.
+- Werewolves see the book's usual difficulty for tracking: 7 (W20 p.285).
+- The code behind the Avrae command is in `tools/avrae`, with a check that runs without Avrae.
+
 ## 1.41.2
 
 - Printing has two styles: black and white, or the full style of the game. The light one is gone.

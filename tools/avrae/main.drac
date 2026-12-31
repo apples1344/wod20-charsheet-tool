@@ -1,0 +1,394 @@
+# ---------- commands ----------
+
+def help_text(topic, g):
+    t = N(topic)
+    for k in HELP:
+        if t and k.startswith(t):
+            return HELP[k]
+    return HELP["start"] if not t else None
+
+def page(topic, g):
+    """A help page as embed text."""
+    h = help_text(topic, g)
+    if h is None:
+        h = ["No help on that", "Pages: `" + "`, `".join([k for k in HELP if k != "start"]) + "`"]
+    return say(h[0], h[1], "8b0000", "WoD20 Sheet dice " + VERSION)
+
+def spare(me, k, by):
+    return me["p"][k] + by
+
+def change(s, me, word, left):
+    """`!wod blood -1`, `!wod blood =5`. None when the word is not one of this character's pools."""
+    k = POOLS[word] if word in POOLS else word
+    if k not in me["p"] or not left:
+        return None
+    a = left[0]
+    top = s["max"][k]
+    if a[:1] in ["+", "-"] and num(a[1:]):
+        new = me["p"][k] + (int(a[1:]) if a[:1] == "+" else -int(a[1:]))
+    elif a[:1] == "=" and num(a[1:]):
+        new = int(a[1:])
+    else:
+        return None
+    if new < 0:
+        return [f"Not enough {LABEL[k]}", f"{s['name']} has {me['p'][k]}.", "777777"]
+    was = me["p"][k]
+    if k == "nightmare" and new >= 10:
+        me["p"][k] = 0
+        return ["Nightmare 10", f"{s['name']}: it goes back to 0, one Willpower becomes an Imbalance, and you regain 1 Glamour (C20 p.275).", "8b0000"]
+    me["p"][k] = min(new, top) if top else new
+    note = f"\nFull at {top}." if top and new > top else ""
+    return [f"{LABEL[k]} {me['p'][k]}" + (f" of {top}" if top else ""), f"{s['name']}: {was} to {me['p'][k]}.{note}", "777777"]
+
+def wound(s, me, left, sign):
+    """`!wod hurt 3 lethal` and `!wod heal 1`."""
+    if s["g"] == "r":
+        return ["Wraiths have Corpus", f"`!wod corpus {'-' if sign > 0 else '+'}2`", "777777"]
+    n = int(left[0]) if left and num(left[0]) else 0
+    if not n:
+        return ["How much?", "`!wod hurt 2 lethal` or `!wod heal 1`\nKinds: bashing, lethal, aggravated.", "777777"]
+    kind = left[1].lower()[:1] if len(left) > 1 else ""
+    h = me["h"]
+    note = ""
+    if sign < 0:
+        for i in range(min(n, 9)):
+            at = {"b": 0, "l": 1, "a": 2}[kind] if kind in ["b", "l", "a"] else (0 if h[0] else (1 if h[1] else 2))
+            if h[at]:
+                h[at] -= 1
+        return [level(s, me), f"**{s['name']}**\n" + health(s, me), "2e8b57"]
+    if kind not in ["b", "l", "a"]:
+        return ["What kind of damage?", f"`!wod hurt {n} bashing`, `lethal` or `aggravated`", "777777"]
+    at = {"b": 0, "l": 1, "a": 2}[kind]
+    for i in range(min(n, 20)):
+        if h[0] + h[1] + h[2] < room(s):
+            h[at] += 1
+        elif s["g"] == "v":
+            note = "\n**Final Death.**" if kind == "a" else "\n**Torpor.**"
+        elif kind == "b" and h[0]:
+            h[0] -= 1
+            h[1] += 1
+        else:
+            note = "\n**Past Incapacitated: death**" + (", unless Rage keeps you going." if s["g"] == "w" else ".")
+    return [level(s, me), f"**{s['name']}**\n" + health(s, me) + note, "8b0000"]
+
+def status(s, me):
+    p = "\n".join([f"{LABEL[k]} **{me['p'][k]}**" + (f" of {s['max'][k]}" if s["max"][k] else "") for k in me["p"]])
+    more = f"\nForm: **{me['f'].title()}**, {me['m']} moon" if s["g"] == "w" else ""
+    return (health(s, me) + "\n" if s["g"] != "r" else "") + p + more
+
+def sheet(s, me):
+    att = ", ".join([f"{ATTR[k]} {s['t'][k]}" for k in ATTR if k in s["t"]])
+    rest = ", ".join([f"{s['disp'][k]} {s['t'][k]}" + (" (" + s["spec"][k] + ")" if k in s["spec"] else "") for k in s["t"] if k not in ATTR])
+    arms = ", ".join([w[0] for w in s["w"]])
+    mine = ", ".join([w[0] for w in s["r"]])
+    return status(s, me) + "\n\n" + att + "\n\n" + rest + ("\n\n**Attacks:** " + arms if arms else "") + ("\n**Your rolls:** " + mine if mine else "")
+
+def pick(rows, words):
+    """The row whose name the words start with: [row, how many words it took, whether it is the whole name]."""
+    best = [None, 0, False]
+    for n in range(1, min(len(words), 6) + 1):
+        w = N("".join(words[:n]))
+        if w:
+            same = []
+            near = []
+            for row in rows:
+                full = N(row[0])
+                if full == w:
+                    same.append(row)
+                elif len(w) > 2 and full.startswith(w):
+                    near.append(row)
+            if same:
+                best = [same[0], n, True]
+            elif len(near) == 1 and not best[2]:
+                best = [near[0], n, False]
+    return best
+
+def ready(g):
+    return [x.split("|")[1:] for x in ROLLS.split("\n") if g in x.split("|")[0]]
+
+def weapon(s, me, words, cmd, o, R):
+    w = pick(s["w"], words) if words else [None, 0, False]
+    if w[0] is None:
+        return ["Which attack?", "Yours: " + (", ".join([x[0] for x in s["w"]]) if s["w"] else "none. Fill in the Combat table on the website, then copy the character again.") + "\n`!wod attack " + (s["w"][0][0].lower() if s["w"] else "sword") + "`", "777777"]
+    a = w[0]
+    left = words[w[1]:]
+    dmg = a[3]
+    if cmd == "damage":
+        if not dmg:
+            return ["No damage written", f"{a[0]} has no damage number on the sheet.", "777777"]
+        hits = int(left[0]) if left and num(left[0]) else 1
+        strong = dmg[:1] == "S"
+        base = int((dmg[1:-1] if strong else dmg[:-1]) or "0")
+        kind = {"B": "bashing ", "L": "lethal ", "A": "aggravated ", "?": ""}[dmg[-1:]]
+        parts = []
+        n = 0
+        if strong:
+            e = pool("str", s, me)
+            n = e["n"]
+            parts = e["say"]
+        n += base + max(0, hits - 1)
+        if base or not parts:
+            parts.append(f"weapon {base}")
+        if hits > 1:
+            parts.append(f"extra successes {hits - 1}")
+        p = penalty(s, me) if strong and not o["calm"] and s["g"] in ["v", "w", "h"] else 0
+        if p and p > -99:
+            parts.append(f"- wounds {0 - p}")
+            n += p
+        o["safe"] = True
+        return throw(R, o, max(1, n), 6, "Damage: " + a[0], parts, [], "harm|" + kind, s, me)
+    if not a[1]:
+        return ["No attack roll", f"{a[0]} does not say what it rolls. Set it on the website, or type the traits: `!wod dex+melee 6`", "777777"]
+    d = diff(left[0]) if left else 0
+    d = d if d else (int(a[2]) if num(a[2]) else 6)
+    return cast_pool(a[1], d, a[0], [], "hit|" + (a[0].lower() if dmg else ""), o, s, me, R)
+
+def cast_pool(expr, d, name, notes, kind, o, s, me, R):
+    """Adds up the traits, takes off wounds, and rolls."""
+    e = pool(expr, s, me)
+    if e["err"]:
+        return ["I can't roll that", e["err"], "777777"]
+    n = e["n"]
+    parts = e["say"]
+    notes = notes + [x for x in e["note"] if not (o["spec"] and x.startswith("Specialty in"))]
+    if e["zero"] == 3:
+        notes.append("No dots in a Knowledge: usually you can't try this at all.")
+    if e["zero"] == 2:
+        notes.append("No dots in a Skill: the difficulty is usually 1 higher.")
+    if s and e["act"] and not o["calm"]:
+        p = penalty(s, me)
+        if p == -99:
+            return ["Incapacitated", f"{s['name']} can't act.\n" + health(s, me), "8b0000"]
+        if p:
+            n += p
+            parts.append(f"- wounds {0 - p}")
+    if s and s["g"] == "c" and "glamour" in e["keys"] and o["nm"] < 0:
+        o["nm"] = min(n, cur(s, me, "nightmare"))
+    if s and s["g"] == "w" and "rage" in e["keys"] and not kind:
+        notes.append("4 or more successes on any Rage roll is a frenzy.")
+    if n < 1:
+        return ["No dice left to roll", " + ".join(parts).replace("+ -", "- ").replace("-  ", "- "), "777777"]
+    return throw(R, o, n, d, name, parts, notes, kind, s, me)
+
+def odds(n, d):
+    """Chances in percent: [at least one success left, botch]."""
+    hit = (11 - d) / 10
+    win = 0
+    botch = (1 - hit) ** n - (0.9 - hit) ** n
+    for k in range(1, n + 1):
+        ways = 1
+        for i in range(k):
+            ways = ways * (n - i) // (i + 1)
+        rest = n - k
+        w2 = 1
+        for ones in range(min(k, rest + 1)):
+            win += ways * hit ** k * w2 * 0.1 ** ones * (0.9 - hit) ** (rest - ones)
+            w2 = w2 * (rest - ones) // (ones + 1)
+    return [round(100 * win), round(100 * botch)]
+
+def main(args, who, R, get_u, set_u, unpack, pack):
+    """Everything `!wod` does. Gives back the text for !embed."""
+    old = get_u("wod20")
+    D = unpack(old) if old else {"on": "", "c": {}}
+    if not args or args[0].lower() == "help":
+        return page(" ".join(args[1:]), "")
+    word = args[0].lower()
+
+    if word == "load":
+        raw = " ".join(args[1:]).replace('"', "").replace("\n", " ").strip()
+        f = raw.split("|")
+        if len(f) != 8 or f[0] != "1" or f[1] not in GAMES or not f[2]:
+            return say("That is not a character", "On the website open your character, then ⋮ and **Use in Discord**. Copy the line and paste all of it here.\n" + SITE, "8b0000", "")
+        name = f[2]
+        if name not in D["c"] and len(D["c"]) >= 6:
+            return say("Six characters at most", "Remove one first: `!wod drop " + [x for x in D["c"]][0] + "`", "8b0000", "")
+        again = name in D["c"]
+        D["c"][name] = fresh(raw)
+        D["on"] = name
+        set_u("wod20", pack(D))
+        s = read(raw)
+        return say(f"{name} is ready" if not again else f"{name} is up to date", f"{GAMES[s['g']]}. Now you can roll by name:\n`!wod dex+athletics 6`\n`!wod init`\n`!wod sheet`\n\nAfter you change the sheet on the website, copy it again. That also resets health and pools to what the website says.", "2e8b57", who)
+
+    me = D["c"][D["on"]] if D["on"] in D["c"] else None
+    s = read(me["r"]) if me else None
+    before = pack(D)
+    res = act(word, args, s, me, D, R)
+    after = pack(D)
+    if after != before:
+        set_u("wod20", after)
+    if word == "use":
+        return say(res[0], res[1], res[2], "")
+    foot = (s["name"] + (f" · {level(s, me)}" if s["g"] != "r" and me["h"][0] + me["h"][1] + me["h"][2] else "") if s else who)
+    return say(res[0], res[1], res[2], foot)
+
+def act(word, args, s, me, D, R):
+    """One command: [title, text, color]."""
+    grey = "777777"
+    if word in ["list", "characters"]:
+        return ["Your characters", "\n".join([("**" + each + "**, in use" if each == D["on"] else each) for each in D["c"]]) or "None yet: `!wod help sheet`", grey]
+    if word in ["use", "drop"] and not (word == "use" and len(args) > 2 and args[1].lower() == "a"):
+        want = N("".join(args[1:]))
+        fit = begins([each for each in D["c"]], want) if want else []
+        if not fit:
+            return ["Which character?", "Yours: " + (", ".join([each for each in D["c"]]) or "none yet"), grey]
+        if word == "use":
+            D["on"] = fit[0]
+            return [f"You now play {fit[0]}", "Rolls use this sheet.", "2e8b57"]
+        keep = {}
+        for x in D["c"]:
+            if x != fit[0]:
+                keep[x] = D["c"][x]
+        D["c"] = keep
+        D["on"] = ([each for each in D["c"]] + [""])[0] if D["on"] == fit[0] else D["on"]
+        return [f"{fit[0]} is removed from Avrae", "The website still has the character.", grey]
+    if word in ["odds", "chance"]:
+        n = int(args[1]) if len(args) > 1 and num(args[1]) else 0
+        d = diff(args[2]) if len(args) > 2 else 6
+        if n < 1 or n > 20 or not d:
+            return ["Which roll?", "`!wod odds 5 6`: 5 dice, difficulty 6. Up to 20 dice.", grey]
+        d = min(max(d, 2), 10)
+        p = odds(n, d)
+        return [f"{p[0]}% to succeed", f"{many(n, 'die', 'dice')}, difficulty {d}\nBotch: {p[1]}%\nPlain failure: {100 - p[0] - p[1]}%", grey]
+
+    need = ["sheet", "status", "hurt", "heal", "form", "moon", "attack", "damage", "rolls"]
+    if word in need and not s and not (word == "damage" and len(args) > 1 and num(args[1])):
+        return ["Load a character first", "On the website open your character, then ⋮ and **Use in Discord**. Copy the line and paste it here.\n" + SITE + "\nMore: `!wod help sheet`", grey]
+    if s:
+        if word == "sheet":
+            return [f"{s['name']}, {GAMES[s['g']]}", sheet(s, me), grey]
+        if word == "status":
+            return [s["name"], status(s, me), grey]
+        if word in ["hurt", "heal"]:
+            return wound(s, me, args[1:], 1 if word == "hurt" else -1)
+        if word == "form" and s["g"] == "w":
+            fit = [each for each in ORDER if len(args) > 1 and each.startswith(args[1].lower())]
+            if not fit:
+                return [f"{me['f'].title()} form", "Change without a roll, by spending 1 Rage or going back to your breed form: `!wod form crinos`\nWith a roll: `!wod shift crinos`", grey]
+            me["f"] = fit[0]
+            return [f"{fit[0].title()} form", "Your dice follow it from now on.", "2e8b57"]
+        if word == "moon" and (s["g"] == "w" or "rage" in s["t"]):
+            fit = [each for each in MOON if len(args) > 1 and each.startswith(args[1].lower())]
+            if fit:
+                me["m"] = fit[0]
+            return [f"{me['m'].title()} moon", f"Rage rolls are difficulty {MOON[me['m']]}." + ("" if fit else " Change it: `!wod moon full`\nNew, crescent, half, gibbous or full."), grey]
+        if word == "rolls":
+            rows = ready(s["g"])
+            names = [row[0] for row in rows]
+            return [f"Ready rolls for {GAMES[s['g']]}", ", ".join(names) + ("\n\n**Only this game:** " + OWN[s["g"]] if s["g"] in OWN else "") + "\n\nType the name, and a difficulty if you know it: `!wod sneak 7`", grey]
+        c = change(s, me, word, args[1:])
+        if c:
+            return c
+
+    cut = options(args)
+    o = cut[0]
+    left = cut[1]
+    if not left:
+        return ["What do you want to roll?", "`!wod 5 6` is 5 dice, difficulty 6. Everything else: `!wod help`", grey]
+    word = left[0].lower()
+
+    if o["wp"] and s and not left[0][:1].isdigit():
+        if cur(s, me, "wp") < o["wp"]:
+            return ["Not enough Willpower", f"{s['name']} has {cur(s, me, 'wp')} left.", grey]
+    paid = o["wp"] if s and not left[0][:1].isdigit() else 0
+    res = roll_it(word, left, o, s, me, R)
+    if paid and len(res) > 2 and "= **" in res[1]:
+        me["p"]["wp"] -= paid
+        res[1] += f"\nWillpower: {me['p']['wp']} left."
+    return res
+
+def common(a, rest, o, s, me, R):
+    """An everyday roll by its name. a: name, traits, difficulty, damage, advice, strike."""
+    d = diff(rest[0]) if rest else 0
+    label = " ".join(rest[1:] if d else rest)
+    if not d and not a[2]:
+        e = pool(a[1], s, me)
+        return [a[0] + ": which difficulty?", (a[4] + "\n" if a[4] else "") + (" + ".join(e["say"]) + "\n" if not e["err"] else "") + f"`!wod {a[0].lower()} 7`", "777777"]
+    notes = ([] if a[4] == f"Difficulty {d if d else a[2]}." else [a[4]]) if a[4] else ([] if d else ["No difficulty given, so this is the usual 6."])
+    if s["g"] == "w" and a[0] == "Bite" and me["f"] == "hispo":
+        notes.append("In Hispo, add 1 more die of damage.")
+    if s["g"] == "w" and a[0] in ["Claw", "Bite"] and me["f"] == "homid":
+        notes.append("You can't do this in Homid form.")
+    return cast_pool(a[1], d if d else int(a[2]), a[0] + (": " + label if label else ""), notes, "strike|" + a[3] if a[3] else ("hit" if a[5] else ""), o, s, me, R)
+
+def roll_it(word, left, o, s, me, R):
+    grey = "777777"
+    if word in ["init", "initiative"]:
+        rest = left[1:]
+        parts = []
+        if rest and diff(rest[0]):
+            n = diff(rest[0])
+            rest = rest[1:]
+            parts = [str(n)]
+        elif s:
+            n = trait(s, me, "dex")[1] + trait(s, me, "wit")[1]
+            parts = [f"Dexterity {trait(s, me, 'dex')[1]}", f"Wits {trait(s, me, 'wit')[1]}"]
+            if s["g"] in ["v", "h"] and dots(s, "celerity"):
+                n += dots(s, "celerity")
+                parts.append(f"Celerity {dots(s, 'celerity')}")
+            p = penalty(s, me)
+            if p == -99:
+                return ["Incapacitated", f"{s['name']} can't act.", "8b0000"]
+            if p and not o["calm"]:
+                n += p
+                parts.append(f"- wounds {0 - p}")
+        else:
+            return ["Initiative", "Add your Dexterity + Wits: `!wod init 7`", grey]
+        r = R(1, 11)
+        return [f"Initiative {r + n}", ("**" + " ".join(rest) + "**\n" if rest else "") + f"Rolled {r} + " + " + ".join(parts).replace("+ -", "- ").replace("-  ", "- "), grey]
+
+    if word == "damage" and len(left) > 1 and num(left[1]):
+        o["safe"] = True
+        return throw(R, o, max(1, int(left[1])), 6, " ".join(["Damage"] + left[2:]), [left[1]], [], "harm|", s, me)
+
+    if s:
+        if word in ["attack", "damage"]:
+            return weapon(s, me, left[1:], word, o, R)
+        x = special(word, left[1:], o, s, me)
+        if x:
+            if x["err"]:
+                return ["One thing first", x["err"], grey]
+            n = x["n"]
+            if x["act"] and not o["calm"]:
+                p = penalty(s, me)
+                if p == -99:
+                    return ["Incapacitated", f"{s['name']} can't act.", "8b0000"]
+                if p:
+                    n += p
+                    x["parts"].append(f"- wounds {0 - p}")
+            if s["g"] == "c" and word in ["cantrip", "trigger"] and o["nm"] < 0:
+                o["nm"] = min(max(n, 0), cur(s, me, "nightmare"))
+            if n < 1:
+                return ["No dice to roll", f"**{x['name']}**\n" + " + ".join(x["parts"]).replace("+ -", "- ").replace("-  ", "- "), grey]
+            return throw(R, o, n, x["d"], x["name"], x["parts"], x["notes"], x["kind"], s, me)
+
+    first = word[:1].isdigit()
+    if not first and s and "+" not in left[0]:
+        mine = pick(s["r"], left)
+        book = pick(ready(s["g"]), left)
+        plain = trait(s, me, left[0])[0]
+        if mine[0] and (mine[2] or not plain and not book[2]):
+            a = mine[0]
+            rest = left[mine[1]:]
+            d = diff(rest[0]) if rest else 0
+            m = int(a[2]) if a[2] else 0
+            return cast_pool(a[1] + (f"+{m}" if m > 0 else (str(m) if m else "")), d if d else (int(a[3]) if num(a[3]) else 6), a[0], [], "", o, s, me, R)
+        if book[0] and (book[2] or not plain):
+            return common(book[0], left[book[1]:], o, s, me, R)
+
+    d = diff(left[1]) if len(left) > 1 else 0
+    label = " ".join(left[2 if d else 1:])
+    if first:
+        e = pool(left[0], s, me)
+        if e["err"]:
+            return ["I can't roll that", e["err"], grey]
+        if not d and not e["keys"] and not o["need"]:
+            n = min(e["n"], 50)
+            if n < 1:
+                return ["No dice left to roll", " + ".join(e["say"]).replace("+ -", "- ").replace("-  ", "- "), grey]
+            out = []
+            for i in range(min(max(o["x"], 1), 10)):
+                l = d10s(R, min(n, 25) if o["x"] > 1 else n)
+                out.append(look(l, 11) + f" (total {sum(l)})")
+            return [many(n, "die", "dice") + ", no difficulty", (f"**{label}**\n" if label else "") + "\n".join(out).replace("~~1~~", "1"), grey]
+    notes = [] if d else ["No difficulty given, so this is the usual 6."]
+    return cast_pool(left[0], d if d else 6, label, notes, "", o, s, me, R)

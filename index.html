@@ -80,6 +80,8 @@
             <button type="button" class="dropdown-item" id="printSheetBtn" role="menuitem">
                 Print / Save as PDF&hellip;
               </button>
+            <button type="button" class="dropdown-item" id="avraeBtn" role="menuitem">Use in Discord (Avrae)&hellip;</button>
+            <button type="button" class="dropdown-item" id="owlbearBtn" role="menuitem">Use in Owlbear Rodeo&hellip;</button>
             <button type="button" class="dropdown-item" id="filesBtn" role="menuitem">Backup and files&hellip;</button>
             <button type="button" class="dropdown-item" id="settingsBtn" role="menuitem">Settings&hellip;</button>
             <a class="dropdown-item" href="./storyteller.html" role="menuitem">Storyteller screen</a>
@@ -251,6 +253,7 @@
 
   <div class="next-step no-print" id="nextStep" role="status" hidden><span id="nextStepText"></span><button type="button" class="btn btn-sm" id="nextStepGo">Show me</button><button type="button" class="btn btn-sm" id="nextStepOne">Back to the steps</button><button type="button" class="btn-icon-remove" id="nextStepClose" aria-label="Hide next steps" title="Hide next steps">&times;</button></div>
 
+  <div id="owlbearBar" class="reshare-bar no-print" role="status" hidden><div><strong>Changed since you took it to Owlbear Rodeo.</strong><span class="helper-note"> Copy it again, so that your rolls there use the new dots.</span></div><button type="button" class="btn btn-accent btn-sm" id="owlbearAgainBtn">Copy again&hellip;</button><button type="button" class="btn btn-sm" id="owlbearLaterBtn">Not now</button></div>
   <div id="reshareBar" class="reshare-bar no-print" role="status" hidden><div><strong>Changed since you shared it.</strong><span class="helper-note"> A share link is a snapshot: the old link still shows the old sheet. Send the new one if others need it.</span></div><button type="button" class="btn btn-accent btn-sm" id="reshareBtn">Copy new link</button><button type="button" class="btn btn-sm" id="reshareLaterBtn">Not now</button></div>
   <section class="step-bar no-print" id="stepBar" aria-label="Making your character" hidden>
     <button type="button" class="step-where" id="stepWhere" aria-expanded="false" aria-controls="stepList"></button>
@@ -471,6 +474,7 @@
     <div class="dice-body">
       <div class="dice-trait-bar">
         <div id="diceSelectedLabel"><span class="dice-trait-hint">Tap a trait on the sheet, or set the number of dice</span></div>
+        <p id="diceBlood" class="dice-blood" hidden></p>
         <button type="button" class="btn btn-sm" id="clearDiceTraitsBtn" style="display:none;" title="Clear selected traits">Clear</button>
       </div>
 

@@ -54,7 +54,7 @@ export function drawSavedRolls() {
       return;
     }
     list.replaceChildren(...rolls.map((r, i) => {
-      const { pool, missing } = resolveRollSpec(r, api.find);
+      const { pool: base, missing } = resolveRollSpec(r, api.find), pool = base + (api.bonus?.(r.traits.map(t => t.id))?.val || 0);
       const item = document.createElement('div');
       item.className = 'saved-roll';
       const go = document.createElement('button');
