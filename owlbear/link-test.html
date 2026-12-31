@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Botch: connection test</title>
+  <link rel="icon" href="./logo.svg">
+  <link rel="stylesheet" href="./panel.css">
+  <script type="module" src="./link-test.js"></script>
+</head>
+<body>
+  <main id="app" class="test">
+    <h1>Can a sheet window talk to Botch?</h1>
+    <section class="card">
+      <div role="status"><h2 id="verdict" class="result">Looking for Botch&hellip;</h2>
+      <p id="means"></p></div>
+      <ul id="facts"></ul>
+    </section>
+    <section id="more" class="card" hidden>
+      <h2>Two more, if you like</h2>
+      <button type="button" class="btn wide" id="mini">Try it minimized</button>
+      <button type="button" class="btn wide" id="again">Reload this window</button>
+      <p class="small">You can also close Botch in the room. This window notices by itself.</p>
+    </section>
+    <section id="send" class="card" hidden>
+      <button type="button" class="btn main" id="copy">Copy the result</button>
+      <textarea id="text" rows="6" readonly hidden aria-label="The result"></textarea>
+      <p class="small">It holds the lines above and the name of your browser, no characters. Nothing is sent by itself.</p>
+    </section>
+  </main>
+</body>
+</html>

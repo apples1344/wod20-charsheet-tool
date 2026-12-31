@@ -1,14 +1,7 @@
 import { DICE_RULES, WOUND_LEVELS } from './rules.js';
 
-/** One d10 (1–10), cryptographically random where available. */
-export function rollD10() {
-  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
-    const arr = new Uint32Array(1);
-    crypto.getRandomValues(arr);
-    return (arr[0] % 10) + 1;
-  }
-  return Math.floor(Math.random() * 10) + 1;
-}
+import { rollD10 } from './d10.js';
+export { rollD10 };
 
 /** Wound level object for a health-track index (0 = healthy … 6 = incapacitated). */
 export function woundForIndex(idx) {

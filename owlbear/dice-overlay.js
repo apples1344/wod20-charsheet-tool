@@ -3,7 +3,7 @@ import OBR from './obr.js';
 import { throwDice, canThrow } from '../assets/js/dice-throw.js';
 import { toneFor } from '../assets/js/dice3d.js';
 import { settle } from './dice-rules.js';
-import { meaning, toneOf } from './character.js';
+import { meaning, toneOf } from './results.js';
 import { cleanRoll, HERE } from './message.js';
 
 const here = (data) => OBR.broadcast.sendMessage(HERE, data, { destination: 'LOCAL' }).catch(() => {});

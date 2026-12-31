@@ -140,6 +140,7 @@ The `!wod` command runs a shared variable (GVAR) on avrae.io. Its text is `tools
 The `owlbear` folder is an extension for [Owlbear Rodeo](https://www.owlbear.rodeo/). It is not in their store. A Storyteller adds `https://wod20-charsheet-tool.vercel.app/owlbear/manifest.json` under Extensions, Add Custom Extension, and switches it on in the room; players install nothing. Anyone who has the link can use it.
 
 * `dice-rules.js` and `character.js` hold the rules (no page, unit-tested), `panel.js` is the window, `background.js` takes in everyone's rolls, `dice-overlay.js` throws them over the map, `message.js` checks and locks what is sent. The dice, soak and form rules are the site's own files.
+* `results.js` says what a result means and is kept small, because `background.js` runs for everyone. `link.js` and `link-test.*` are the test for a sheet window beside the map.
 * `tables.js` is made by `node tools/owlbear/build.mjs`. Run it after changing `common-rolls.js`.
 * A roll is sent as settings and dice; every browser works out the result again. A roll for the Storyteller alone is locked with a key that only the Storyteller's browser has.
 * What a room sees passes through Owlbear Rodeo: names, the traits rolled and the dice. Characters stay in the player's browser.

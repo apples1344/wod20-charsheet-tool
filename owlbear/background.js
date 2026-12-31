@@ -4,8 +4,9 @@
  */
 import OBR from './obr.js';
 import { settle } from './dice-rules.js';
-import { toneOf, meaning } from './character.js';
+import { toneOf, meaning } from './results.js';
 import { cleanRoll, unseal, makeKeys, ROLL, HERE, OVERLAY, PUBLIC_KEY, load, save, settings, keeps } from './message.js';
+import { answerWindows } from './link.js';
 
 const LOG_SIZE = 60, WAIT = 7000;
 const logName = `log_${String(OBR.room.id).replace(/[^\w-]/g, '').slice(0, 60)}`;
@@ -115,6 +116,7 @@ async function role(r) {
   try { keys = await makeKeys(); await OBR.player.setMetadata({ [PUBLIC_KEY]: keys.open }); } catch (e) { keys = null; }
 }
 
+answerWindows();
 if (OBR.isAvailable) OBR.onReady(async () => {
   mine = await OBR.player.getConnectionId().catch(() => '');
   OBR.broadcast.onMessage(ROLL, fromOthers);

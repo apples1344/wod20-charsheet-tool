@@ -128,7 +128,7 @@ test('the files Owlbear asks for', () => {
   assert.ok(m.name.length <= 45 && m.description.length <= 128);
   for (const p of [m.icon, m.action.icon, m.action.popover, m.background_url]) { assert.match(p, /^\/owlbear\//); assert.ok(fs.existsSync(new URL(`..${p}`, import.meta.url)), p); }
   assert.match(fs.readFileSync(at('about.js'), 'utf8'), new RegExp(`VERSION = '${m.version}'`));
-  for (const f of ['index.html', 'dice.html', 'background.html']) assert.match(fs.readFileSync(at(f), 'utf8'), /script-src 'self'; style-src 'self'/);
+  for (const f of ['index.html', 'dice.html', 'background.html', 'link-test.html']) assert.match(fs.readFileSync(at(f), 'utf8'), /script-src 'self'; style-src 'self'/);
   const was = fs.readFileSync(at('tables.js'), 'utf8');
   execFileSync('node', [new URL('../tools/owlbear/build.mjs', import.meta.url).pathname]);
   assert.equal(fs.readFileSync(at('tables.js'), 'utf8'), was, 'run node tools/owlbear/build.mjs');
@@ -141,4 +141,16 @@ test('only the extension’s folder can be shown inside Owlbear', () => {
   const got = (path) => Object.assign({}, ...headers.filter(h => new RegExp(`^${h.source}$`).test(path)).map(h => Object.fromEntries(h.headers.map(x => [x.key, x.value]))));
   for (const p of ['/', '/index.html', '/storyteller.html', '/assets/js/app.js', '/owlbear', '/x/owlbear/']) { assert.equal(got(p)['X-Frame-Options'], 'DENY', p); assert.equal(got(p)['Content-Security-Policy'], "frame-ancestors 'none'", p); }
   for (const p of ['/owlbear/index.html', '/owlbear/dice.html']) { assert.equal(got(p)['X-Frame-Options'], undefined); assert.match(got(p)['Content-Security-Policy'], /^frame-ancestors https:\/\/owlbear\.rodeo https:\/\/\*\.owlbear\.rodeo$/); }
+});
+
+test('the page that runs for everybody stays light', () => {
+  const seen = new Set(), walk = (u) => { if (seen.has(u.href)) return; seen.add(u.href); for (const m of fs.readFileSync(u, 'utf8').matchAll(/^(?:import|export)[^;]*? from '(\.[^']+)'/gm)) walk(new URL(m[1], u)); };
+  walk(at('background.js'));
+  const size = [...seen].reduce((a, u) => a + fs.statSync(new URL(u)).size, 0);
+  assert.ok(seen.size > 4 && size < 45000, `${seen.size} files, ${size} bytes`);
+});
+
+test('the names of the forms are the ones of the rules', async () => {
+  const { WEREWOLF_FORMS } = await import('../assets/js/rules.js');
+  for (const [f, v] of Object.entries(WEREWOLF_FORMS)) assert.match(C.meaning(`shift|${f}|1`, { net: 1 }), new RegExp(v.label));
 });

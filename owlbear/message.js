@@ -3,7 +3,7 @@
  * Everything that arrives is checked here before it is used, because any extension or player could have sent it.
  */
 import { tidy, MOST_DICE } from './dice-rules.js';
-import { cleanKind, plain } from './character.js';
+import { cleanKind, plain } from './results.js';
 import { DESIGNS } from '../assets/js/dice-designs.js';
 
 const ID = 'rodeo.wod20.botch';

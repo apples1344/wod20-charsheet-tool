@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.44.0
+
+- **Botch 1.1.0: a connection test** in its settings, for a coming feature: your sheet in a small window beside the map in Owlbear Rodeo, always up to date. It says "Connected" or "Blocked" and sends nothing by itself.
+- **Botch is lighter for everybody in the room.** The part that runs all the time loads 32 KB instead of 236 KB.
+
 ## 1.43.0
 
 - **Botch, a dice roller for Owlbear Rodeo.** Pool, difficulty, Specialty, Willpower, wounds, long tasks and contests, with dice that roll over everybody's map. Each roll is for everyone, for the Storyteller alone, or for yourself. It works without a character, with one written by hand, or with one from this site: then attacks, ready rolls and each game's own rolls (frenzy, soak, casting, cantrips, shapeshifting) already have your dots in them. The Storyteller adds it once; players install nothing.

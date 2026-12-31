@@ -3,7 +3,7 @@
  * A roll travels as its settings and its dice; whoever gets it works the result out again with settle().
  * Checked against V20 p.246-253, W20 p.232-238, M20 p.386-395, C20 p.241-248.
  */
-import { rollD10 } from '../assets/js/dice.js';
+import { rollD10 } from '../assets/js/d10.js';
 
 export const MOST_DICE = 50, MOST_TIMES = 10;
 export const WOUNDS = [['Unhurt', 0], ['Bruised', 0], ['Hurt', -1], ['Injured', -1], ['Wounded', -2], ['Mauled', -2], ['Crippled', -5], ['Incapacitated', -99]];
