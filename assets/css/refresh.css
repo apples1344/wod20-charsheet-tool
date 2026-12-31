@@ -1895,3 +1895,10 @@ body.mode-play #bloodPathsBody, body.mode-play .sheet-warnings { display: none; 
   .rank-told .link-btn { display: inline-block; min-height: 32px; }
   body.steps-fenced .row[data-step]:is([data-step="attributes"], [data-step="abilities"]) .dots-container { opacity: 0.32; }
 }
+
+/* the window beside an Owlbear Rodeo map: one line under the bar says that it is connected */
+.botch-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 4px 16px; min-height: 44px; border-top: 1px solid var(--border-color, currentColor); font-size: var(--t-14); }
+.botch-bar[hidden] { display: none; }
+.botch-bar label { display: flex; align-items: center; gap: 8px; margin: 0; } .botch-bar select, .botch-bar .btn { min-height: 44px; font-size: 16px; }
+.botch-bar select { padding: 0 8px; border: 1px solid currentColor; border-radius: var(--r-md); background: var(--bar-field, #17181b); color: #f3f1f2; }
+.botch-bar.is-on .botch-say::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: #3fae6b; }

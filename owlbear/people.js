@@ -1,5 +1,6 @@
 /** people.js: the list of characters, bringing one in, and the form to write one by hand. */
 import { el, button, show, toast, allPeople, usePerson, addPerson, dropPerson } from './panel.js';
+import { openSheet } from './live.js';
 import { COLUMNS, EXTRA } from './tables.js';
 import { GAMES, ATTR, readLine, writeLine, key } from './character.js';
 import { avraeSheet } from '../assets/js/avrae.js';
@@ -54,8 +55,9 @@ export function drawPeople(host) {
   host.replaceChildren(head('Characters'),
     ...list.map(row),
     list.length ? el('button', { type: 'button', className: 'pick', onclick: () => usePerson('') }, el('strong', { textContent: 'Just dice' }), el('span', { textContent: `No character${on ? '' : ', in use'}` })) : '',
+    el('section', { className: 'card' }, el('h2', { textContent: 'Your sheet, beside the map' }), el('p', { className: 'small', textContent: 'From WoD20 Sheet, in this same browser. Damage, points and rolls count in both.' }), button('Open my sheet', openSheet, 'main')),
     el('section', { className: 'card' }, el('h2', { textContent: 'Bring one in' }), el('label', {}, 'A character’s line, copied from its sheet', paste), say,
-      button('Add', () => read(paste.value), 'main'), button('Choose a .json file', () => file.click(), 'wide'), file,
+      button('Add', () => read(paste.value), 'wide'), button('Choose a .json file', () => file.click(), 'wide'), file,
       el('p', { className: 'small', textContent: 'Changed the sheet since? Copy it again and paste it here: the same name replaces the old one.' })),
     el('section', { className: 'card' }, el('h2', { textContent: 'Or write one yourself' }), el('p', { className: 'small', textContent: 'From paper or any other sheet: a name and the dots you roll most. You can add the rest later.' }), button('Write a character', () => show('Form'), 'wide')));
 }

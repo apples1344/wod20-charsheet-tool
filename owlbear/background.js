@@ -6,12 +6,15 @@ import OBR from './obr.js';
 import { settle } from './dice-rules.js';
 import { toneOf, meaning } from './results.js';
 import { cleanRoll, unseal, makeKeys, ROLL, HERE, OVERLAY, PUBLIC_KEY, load, save, settings, keeps } from './message.js';
-import { answerWindows } from './link.js';
+import { openHub } from './hub.js';
+import { sendRoll } from './send.js';
 
 const LOG_SIZE = 60, WAIT = 7000;
 const logName = `log_${String(OBR.room.id).replace(/[^\w-]/g, '').slice(0, 60)}`;
 let mine = '', keys = null, log = load(logName, []), kept = {};
 if (!Array.isArray(log)) log = [];
+// logs of rooms that nobody opened for a month
+try { Object.keys(localStorage).filter(k => k.startsWith('botch_log_') && !k.includes(logName)).forEach(k => { let at = 0; try { at = Number(JSON.parse(localStorage.getItem(k))[0]?.at) || 0; } catch (e) { /* unreadable: away with it */ } if (Date.now() - at > 30 * 864e5) localStorage.removeItem(k); }); } catch (e) { /* nothing is kept here */ }
 const here = (data) => OBR.broadcast.sendMessage(HERE, data, { destination: 'LOCAL' }).catch(() => {});
 
 /* ---------- the log ---------- */
@@ -111,17 +114,31 @@ async function fromOthers({ data, connectionId }) {
 }
 
 /** A Storyteller's browser makes a new key each visit and tells the room the public half. */
+let mineRole = 'PLAYER', myName = '';
 async function role(r) {
+  if (r && r !== mineRole) { mineRole = r; hub.roleChanged(); }
   if (r !== 'GM' || keys) return;
   try { keys = await makeKeys(); await OBR.player.setMetadata({ [PUBLIC_KEY]: keys.open }); } catch (e) { keys = null; }
 }
 
-answerWindows();
+/** The player's own sheet in its window beside the map. A roll made there goes the same way as one made here. */
+const hub = openHub({
+  role: () => mineRole, sees: () => settings().sees,
+  setSees: (to) => { if (['all', 'gm', 'me'].includes(to)) save('settings', { ...settings(), sees: to }); },
+  roll: async (m, sees) => {
+    const e = cleanRoll({ ...m, sees: ['all', 'gm', 'me'].includes(sees) ? sees : 'me', player: myName, design: settings().design === 'match' ? m?.design : settings().design });
+    if (!e || !OBR.isAvailable) return;
+    show(e);
+    const wrong = await sendRoll(e);
+    if (wrong) OBR.notification.show(wrong, 'WARNING').catch(() => {});
+  }
+});
 if (OBR.isAvailable) OBR.onReady(async () => {
   mine = await OBR.player.getConnectionId().catch(() => '');
   OBR.broadcast.onMessage(ROLL, fromOthers);
   // the channel for this player's own pages: a message on it from anyone else is thrown away
   OBR.broadcast.onMessage(HERE, ({ data, connectionId }) => { if (data && typeof data === 'object' && (!mine || connectionId === mine)) fromPages(data); });
-  OBR.player.onChange(p => role(p.role));
+  OBR.player.onChange(p => { myName = String(p.name || '').slice(0, 40); role(p.role); });
+  myName = String(await OBR.player.getName().catch(() => '')).slice(0, 40);
   role(await OBR.player.getRole().catch(() => ''));
 });

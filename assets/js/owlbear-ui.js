@@ -59,21 +59,23 @@ export function openOwlbear() {
   const say = el('p', { className: 'helper-note' });
   say.setAttribute('role', 'status');
   const link = `${api.site()}owlbear/manifest.json`;
-  const room = el('details', { className: 'avrae-step', open: !Object.keys(marks()).length },
+  const room = el('details', { className: 'avrae-step', open: false },
     el('summary', { textContent: 'Set up the room (once, by the Storyteller)' }),
     el('p', { textContent: 'It adds a dice roller for these games to your Owlbear Rodeo room. Your players need to install nothing.' }),
     el('ol', { className: 'owl-steps' }, el('li', {}, 'Copy the link: ', el('button', { type: 'button', className: 'btn', textContent: 'Copy the link', onclick: () => copy(link, 'Copied. Paste it in Owlbear Rodeo.', linkText) }), linkText),
       el('li', {}, 'In ', el('a', { href: 'https://www.owlbear.rodeo/', target: '_blank', rel: 'noopener noreferrer', textContent: 'Owlbear Rodeo' }), ', open your profile, find Extensions and choose Add Custom Extension. Paste the link there.'),
       el('li', { textContent: 'In your room, open Extensions and switch on Botch. That is the name of the dice roller.' })));
-  const bring = el('section', { className: 'avrae-step' }, el('h4', { textContent: 'Bring your character' }),
-    el('p', { textContent: ready ? 'Copy the line. In the room, open Botch at the top left, press the name at its top, paste, and press Add.' : 'This sheet is empty. Fill in a character first.' }),
+  const bring = el('section', { className: 'avrae-step' }, el('h4', { textContent: 'Play with your sheet' }),
+    el('p', { textContent: 'In the room, open Botch at the top left and press “Open my sheet”. Your sheet opens beside the map and stays connected: damage, points and rolls count in both.' })),
+  copyPart = el('details', { className: 'avrae-step', open: ready && Object.keys(marks()).length > 0 }, el('summary', { textContent: 'On a phone, or with the room on another device' }),
+    el('p', { textContent: ready ? 'Copy the line. In the room, open Botch, press the name at its top, paste, and press Add.' : 'This sheet is empty. Fill in a character first.' }),
     el('button', { type: 'button', className: 'btn btn-accent', textContent: `Copy ${name}`, disabled: !ready, onclick: async () => {
       const ok = await copy(lineOf(state), 'Copied. Paste it into Botch.', sheetText);
       copied(state);
       say.textContent = ok ? 'Copied. Now paste it into Botch.' : 'Copy the text above and paste it into Botch.';
     } }), sheetText, say,
     el('p', { className: 'helper-note', textContent: 'Spent XP or changed a dot later? Copy it again. This page reminds you.' }));
-  d.replaceChildren(el('div', { className: 'modal-content card-box easy-box' }, el('h3', { id: 'owlbearTitle', textContent: 'Roll in Owlbear Rodeo' }), room, bring,
+  d.replaceChildren(el('div', { className: 'modal-content card-box easy-box' }, el('h3', { id: 'owlbearTitle', textContent: 'Roll in Owlbear Rodeo' }), room, bring, copyPart,
     el('p', { className: 'helper-note', textContent: 'The line holds the name, dots, specialties, points, health, attacks and saved rolls: no history, notes or picture. Rolls you show go to your room through Owlbear Rodeo, a separate website that is not connected to this one.' }),
     el('div', { className: 'card-foot' }, el('button', { type: 'button', className: 'btn', textContent: 'Close', onclick: () => d.close() }))));
   if (!d.open) d.showModal();

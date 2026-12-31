@@ -8,7 +8,7 @@ import { commonNote } from '../assets/js/common-rolls.js';
 import { soakPool } from '../assets/js/tools.js';
 import { COLUMNS, EXTRA, READY } from './tables.js';
 import { WOUNDS, many } from './dice-rules.js';
-import { plain } from './results.js';
+import { plain, cleanKind } from './results.js';
 export { cleanKind, meaning, toneOf } from './results.js';
 
 export const GAMES = { v: 'Vampire', w: 'Werewolf', m: 'Mage', c: 'Changeling', r: 'Wraith', h: 'Human' };
@@ -276,4 +276,15 @@ function soak(s, type, play) {
   const [n, d] = String((s.x.soak || '').split('/')[i] || '0').split('@').map(Number);
   const advice = { v: ['Bashing that gets past the soak is halved, rounded down.', '', 'Against fire and sunlight, leave out your armor.'], c: ['', 'Chimerical lethal damage can also be soaked with Stamina: add it with the + button.', ''] }[s.game]?.[i] || '';
   return { ...base, d: d || 6, extra: [['Soak', n || 0]], advice, blocked: n || (s.game === 'c' && i === 1) ? '' : `Nothing to soak ${type} damage with.` };
+}
+
+/** Points that a result moves on the sheet: [[pool, by how many, what the button says], …]. Only offered; the player decides. */
+export function costsOf(kind, { net, botch, gain }) {
+  const [a, b, c] = cleanKind(kind).split('|'), out = [], n = Math.max(0, net);
+  if (gain) out.push(['nightmare', gain, `Add ${gain} Nightmare`]);
+  if (a === 'cast') { const p = botch ? { c: +c, v: 1 + +c, w: 2 + 2 * +c }[b] : (b !== 'c' && n > 0 ? 1 : 0); if (p) out.push(['para', p, `Add ${p} Paradox`]); }
+  if (a === 'backlash') { const p = botch ? +b : Math.min(n, +b); if (p) out.push(['para', -p, `Take ${p} Paradox off`]); }
+  if (a === 'meditate' && n > 0) out.push(['gnosis', 1, 'Add 1 Gnosis']);
+  if (a === 'unleash') out.push(['glamour', -2, 'Take 2 Glamour off'], ['nightmare', 1, 'Add 1 Nightmare for unleashing']);
+  return out;
 }

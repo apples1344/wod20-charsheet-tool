@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.45.0
+
+- **Your sheet beside the map (Botch 1.2.0).** In an Owlbear Rodeo room, open Botch and press "Open my sheet". Your sheet opens in a small window and stays connected: health, points, werewolf form and rolls count in both places at once. Dots and XP are only changed on the sheet.
+- A roll made on the sheet flies over everybody's map, and goes to everyone, to the Storyteller, or to nobody, as you choose at the top of the sheet or in Botch.
+- After a roll, Botch offers what it costs: take 1 Willpower off, add Paradox, add Nightmare. Nothing is marked unless you press it, and Undo on the sheet takes it back.
+- You can minimize the sheet or close Botch. After a reload of either, they find each other again. If the sheet is closed, Botch goes on with what it knew last.
+- **Pictures to choose from** in Botch's settings: your dice, and a theme with the looks of this website's six games. Any of them goes with any character.
+- The connection stays inside your browser. Nothing on the sheet is sent anywhere, except the rolls you show.
+- Botch's settings say what is kept and where it goes, and have a button that deletes everything Botch keeps in this browser. Logs of rooms unused for 30 days delete themselves.
+- The connection test of 1.44.0 has done its job and is gone.
+
 ## 1.44.0
 
 - **Botch 1.1.0: a connection test** in its settings, for a coming feature: your sheet in a small window beside the map in Owlbear Rodeo, always up to date. It says "Connected" or "Blocked" and sends nothing by itself.

@@ -73,8 +73,10 @@ export function save(name, value) {
   try { const t = JSON.stringify(value); if (keeps) localStorage.setItem(`botch_${name}_v1`, t); else memory.set(name, t); return true; } catch (e) { return false; }
 }
 
-const SETTINGS = { dice: true, sound: true, fast: false, design: 'match', sees: 'all' };
+/** The looks to choose from: the six games of the website, or plain, which follows Owlbear Rodeo's light or dark. */
+export const THEMES = ['match', 'mortal', 'vampire', 'werewolf', 'mage', 'changeling', 'wraith', 'plain'];
+const SETTINGS = { dice: true, sound: true, fast: false, design: 'match', theme: 'match', sees: 'all' };
 export function settings() {
   const s = { ...SETTINGS, ...load('settings', {}) };
-  return { dice: s.dice !== false, sound: s.sound !== false, fast: Boolean(s.fast), design: Object.hasOwn(DESIGNS, s.design) ? s.design : 'match', sees: ['all', 'gm', 'me'].includes(s.sees) ? s.sees : 'all' };
+  return { dice: s.dice !== false, sound: s.sound !== false, fast: Boolean(s.fast), design: Object.hasOwn(DESIGNS, s.design) ? s.design : 'match', theme: THEMES.includes(s.theme) ? s.theme : 'match', sees: ['all', 'gm', 'me'].includes(s.sees) ? s.sees : 'all' };
 }

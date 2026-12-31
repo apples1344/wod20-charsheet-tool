@@ -56,6 +56,7 @@ import { initRollHelp, refreshRollHelp, drawPractice } from './explain-ui.js';
 import { bloodDice } from './combat.js';
 import { initAvrae } from './avrae-ui.js';
 import { initOwlbear, checkOwlbear } from './owlbear-ui.js';
+import { initLink, isLinked, isSheetWindow, linkRoll, sheetMoved } from './owlbear-link.js';
 
 const STORAGE_KEY = 'wod_1to1_sheet_v3';
 const DAMAGED_STORE_KEY = 'wod_1to1_sheet_v3_damaged';
@@ -280,7 +281,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     beforePlay,
     openList: openListFor,
     tidy: refreshTidy,
-    changed: () => { drawSavedRolls(); drawCommonRolls(); drawVitals(); drawTapTip(); drawKeptTip(); drawAttackButtons(activeSheet()); drawSteps(); drawNextStep(); updateStartCard(); }
+    changed: () => { drawSavedRolls(); drawCommonRolls(); drawVitals(); drawTapTip(); drawKeptTip(); drawAttackButtons(activeSheet()); drawSteps(); drawNextStep(); updateStartCard(); sheetMoved(); }
   });
   initCommonRolls({ splat: () => currentSplat, form: () => (currentSplat === 'werewolf' ? currentWerewolfForm : ''), find: findRollTrait, bonus: bonusFor, mine: () => activeRolls().length, pins: activePins, setPins: keepPins, cardActs: drawCardActs, setUp: setUpRoll, weapons: () => weaponRolls(activeSheet()), weaponsNote, hit, own: ownRolls, powers: () => powerGroups(cleanCards(activeSlot()?.cards, currentSplat)), body: bodyNote });
   initVitals({ splat: () => currentSplat, root: activeSheet, wound: () => getActiveWoundPenalty(currentSplat), pools: poolList, setPool: setPoolByName, damage: openDamage, canTakeDamage });
@@ -388,6 +389,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   steadyWindows();
   bindTapTip();
   handleLaunchShortcut();
+  if (isSheetWindow() && hasActiveSheetData() && !playModeOn()) setPlayMode(true, false); // beside a map, it is for playing
+  initLink({
+    state: () => ({ ...captureCurrentState(), savedRolls: activeRolls() }), slotId: () => activeSlotId, hasData: hasActiveSheetData, pools: poolList, setPool: setPoolByName,
+    applyHealth: changeHealth, setForm: (f) => { if (currentSplat === 'werewolf') document.querySelector(`.shift-form-btn[data-form="${f}"]`)?.click(); },
+    name: () => (document.getElementById(`${currentSplat}_char_name`)?.value || '').trim(), design: () => designFor(currentSplat)
+  });
 });
 
 /** A character is finished: the full sheet, in Edit. Play stays the player's own choice. */
@@ -3170,7 +3177,8 @@ function manualSave() {
 }
 
 function checkReshare(slot) {
-  checkOwlbear(slot);
+  sheetMoved();
+  if (!isLinked()) checkOwlbear(slot);
   const bar = document.getElementById('reshareBar');
   if (!bar) return;
   const sig = slot?.sharedSig ? shareSignature(slot.state) : '';
@@ -4668,7 +4676,9 @@ function executeWodRoll() {
 
   lastRollClipboardText = summary;
   pushRollHistory({ traitDesc, outcomeLabel, outcomeClass, summary });
-  play3dRoll(dice.map(d => ({ value: d.val, tone: toneFor(d.val, difficulty) })));
+  const gone = linkRoll({ result, specialty, willpower: spendWp, noBotch: Boolean(rollContext?.noBotch), title: rollContext?.title || (selectedDiceTraits.length ? selectedDiceTraits.map(t => t.name).join(' + ') : (rollContext?.label || '')),
+    sum: [selectedDiceTraits.map(t => `${t.name}${t.formTag || ''} ${t.val}`).join(' + '), ...mods.filter(m => !/^(Specialty|Willpower)/.test(m))].filter(Boolean).join(', ') });
+  play3dRoll(gone ? [] : dice.map(d => ({ value: d.val, tone: toneFor(d.val, difficulty) }))); // over the map instead
 }
 
 
@@ -4742,7 +4752,8 @@ function executeInitiativeRoll() {
     summary
   });
   revealResult();
-  play3dRoll([{ value: die, tone: die === 10 ? 'ten' : (die === 1 ? 'one' : 'success') }]);
+  const gone = linkRoll({ initiative: init, title: 'Initiative', sum: parts.slice(1).join(' + ').replace('+ Wound -', '- Wound ') });
+  play3dRoll(gone ? [] : [{ value: die, tone: die === 10 ? 'ten' : (die === 1 ? 'one' : 'success') }]);
 }
 
 function pushRollHistory(item) {

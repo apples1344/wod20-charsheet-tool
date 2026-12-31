@@ -3,8 +3,10 @@ import OBR from './obr.js';
 import { findRolls } from '../assets/js/find-roll.js';
 import { toneFor, TONE_MARKS } from '../assets/js/dice3d.js';
 import { WOUNDS, tidy, throwFor, settle, odds, many } from './dice-rules.js';
-import { readLine, traitGroups, count, sumText, readyRolls, specials, hurtRoll, meaning, toneOf, woundsOnSheet, formOnSheet, FORMS, GAMES, SPLATS } from './character.js';
-import { cleanRoll, seal, ROLL, HERE, PUBLIC_KEY, load, save, settings, keeps } from './message.js';
+import { readLine, traitGroups, count, sumText, readyRolls, specials, hurtRoll, meaning, toneOf, woundsOnSheet, formOnSheet, FORMS, GAMES, SPLATS, costsOf } from './character.js';
+import { cleanRoll, HERE, load, save, settings, keeps } from './message.js';
+import { sendRoll } from './send.js';
+import { joinHub, isLive, liveNow, ask, drawLink, tellSees } from './live.js';
 import { drawPeople, drawForm } from './people.js';
 import { drawSettings } from './about.js';
 
@@ -46,7 +48,7 @@ export function addPerson(line, { own = false, id = '' } = {}) {
   const old = people.list.find(p => (id ? p.id === id : p.name === s.name && p.game === s.game));
   if (!old && people.list.length >= 40) return { error: 'That is 40 characters. Remove one first.' };
   const p = old || { id: crypto.randomUUID(), kept: [], play: { wound: 0, form: 'homid', moon: '' } };
-  Object.assign(p, { line: s.line, name: s.name, game: s.game, own });
+  Object.assign(p, { line: s.line, name: s.name, game: s.game, own, sheet: p.sheet || '' });
   Object.assign(p.play, { nightmare: s.now.nightmare || 0, ...(!old || s.x.hurt ? { wound: woundsOnSheet(s) } : {}), ...(!old || s.x.form ? { form: formOnSheet(s) } : {}) });
   if (!old) people.list.push(p);
   people.on = p.id;
@@ -62,11 +64,51 @@ export function dropPerson(id) {
   readPerson();
   fresh();
 }
+/** The sheet's window said how things stand. The roll that is set up stays as it is. */
+export function fromSheet(live, first) {
+  const { sheet: s, error } = readLine(live.line);
+  if (error) return;
+  let p = people.list.find(x => x.sheet === live.id) || people.list.find(x => !x.sheet && x.name === s.name && x.game === s.game);
+  if (!p) {
+    if (people.list.length >= 40) { toast('That is 40 characters. Remove one first.'); return; }
+    p = { id: crypto.randomUUID(), kept: [], play: { wound: 0, form: 'homid', moon: '', nightmare: 0 } };
+    people.list.push(p);
+  }
+  const was = special ? special.ask(play()) : [], id = special?.id;
+  Object.assign(p, { line: s.line, name: s.name, game: s.game, own: false, sheet: live.id });
+  Object.assign(p.play, { wound: woundsOnSheet(s), form: formOnSheet(s), nightmare: s.now.nightmare || 0 });
+  if (first && people.on !== p.id) people.on = p.id;
+  const swap = first && who?.id !== p.id;
+  keep();
+  readPerson();
+  if (swap) { fresh(); return; }
+  if (special && who === p) { // a question still at its old answer gets the new one
+    special = specials(sheet).find(x => x.id === id) || null;
+    if (!special) { fresh(); return; }
+    special.ask(play()).forEach(f => { const o = was.find(x => x.name === f.name); if (o && values[f.name] === o.value && o.value !== f.value) { values[f.name] = f.value; $('fields').dataset.for = ''; } });
+  }
+  draw();
+}
+/** True while the character in use is the one in the sheet's window. */
+const linked = () => Boolean(who?.sheet) && isLive(who.sheet);
+/** Everything Botch keeps in this browser: characters, settings and the logs of all rooms. The website's own characters are not touched. */
+export function forgetAll() {
+  try { Object.keys(localStorage).filter(k => k.startsWith('botch_')).forEach(k => localStorage.removeItem(k)); } catch (e) { /* nothing was kept */ }
+  people = { on: '', list: [] };
+  log = [];
+  latest = null;
+  here({ t: 'clear' });
+  if (!keeps) here({ t: 'keep', name: 'people', value: people });
+  readPerson();
+  fresh();
+  drawLog();
+  drawLatest();
+}
 /** What is kept, made safe again: it may be old, or changed by hand. */
 function cleanPeople(v) {
   const list = (Array.isArray(v?.list) ? v.list : []).filter(p => p && typeof p.line === 'string' && !readLine(p.line).error).slice(0, 40).map(p => {
     const s = readLine(p.line).sheet, w = Math.trunc(Number(p.play?.wound));
-    return { id: String(p.id || crypto.randomUUID()), line: p.line, name: s.name, game: s.game, own: Boolean(p.own),
+    return { id: String(p.id || crypto.randomUUID()), line: p.line, name: s.name, game: s.game, own: Boolean(p.own), sheet: typeof p.sheet === 'string' ? p.sheet.slice(0, 80) : '',
       play: { wound: w >= 0 && w <= 7 ? w : 0, form: FORMS.includes(p.play?.form) ? p.play.form : 'homid', moon: ['new', 'crescent', 'half', 'gibbous', 'full'].includes(p.play?.moon) ? p.play.moon : '', nightmare: Math.min(9, Math.max(0, Math.trunc(Number(p.play?.nightmare)) || 0)) },
       kept: (Array.isArray(p.kept) ? p.kept : []).filter(r => r && typeof r.name === 'string' && Array.isArray(r.traits)).slice(0, 30).map(r => ({ name: r.name.slice(0, 60), traits: r.traits.map(String).slice(0, 4), mod: Math.trunc(Number(r.mod)) || 0, d: Math.min(10, Math.max(2, Math.trunc(Number(r.d)) || 6)) })) };
   });
@@ -106,11 +148,21 @@ function options(select, groups, value) {
 }
 const setNum = (id, v) => { if (document.activeElement !== $(id) || Number($(id).value) !== v) $(id).value = v; };
 
+/** The look: the player's choice, or the one of the character's game. Without a character, or when plain, it follows the room. */
+export function dress() {
+  const mine = sheet ? SPLATS[sheet.game] : 'none', t = settings().theme, game = t === 'match' ? mine : (t === 'plain' ? 'none' : t);
+  document.body.dataset.game = game === 'none' ? mine : game;
+  document.body.dataset.look = game === 'none' ? 'plain' : 'game';
+  document.documentElement.dataset.theme = game === 'none' ? room : 'dark';
+}
+let room = 'dark'; // Owlbear Rodeo's own light or dark
+export const gameNow = () => (sheet ? SPLATS[sheet.game] : 'neutral');
+
 export function draw() {
   const r = current(), c = counted(), init = Boolean(r.init), named = Boolean(base.title || special);
-  document.body.dataset.game = sheet ? SPLATS[sheet.game] : 'none';
+  dress();
   $('whoName').textContent = sheet ? sheet.name : 'Just dice';
-  $('whoGame').textContent = sheet ? `${GAMES[sheet.game]} · change` : (people.list.length ? 'Pick or add a character' : 'Add a character');
+  $('whoGame').textContent = sheet ? `${GAMES[sheet.game]}${linked() ? ' · live' : ''} · change` : (people.list.length ? 'Pick or add a character' : 'Add a character');
   $('named').hidden = !named;
   $('rollTitle').textContent = r.title || '';
 
@@ -120,8 +172,8 @@ export function draw() {
   if ($('fields').dataset.for !== (special ? `${special.id}${who?.id}${play().form}` : '')) {
     $('fields').dataset.for = special ? `${special.id}${who?.id}${play().form}` : '';
     $('fields').replaceChildren(...asks.map(f => {
-      const input = f.options ? el('select') : el('input', { type: 'number', inputMode: 'numeric', min: f.lo, max: f.hi, value: f.value });
-      if (f.options) { options(input, [['', f.options]], f.value); values[f.name] = input.value; }
+      const input = f.options ? el('select') : el('input', { type: 'number', inputMode: 'numeric', min: f.lo, max: f.hi, value: values[f.name] ?? f.value });
+      if (f.options) { options(input, [['', f.options]], values[f.name] ?? f.value); values[f.name] = input.value; }
       input.addEventListener(f.options ? 'change' : 'input', () => {
         values[f.name] = f.options ? input.value : Math.min(f.hi, Math.max(f.lo, Math.trunc(Number(input.value)) || 0));
         own.d = 0;
@@ -157,7 +209,8 @@ export function draw() {
   $('wp').checked = own.wp;
   $('wp').disabled = Boolean(r.noWill);
   options($('wound'), [['', WOUNDS.map(([t, n], i) => [String(i), n === -99 ? t : (n ? `${t} (−${-n})` : t)])]], String(play().wound));
-  $('woundBox').hidden = sheet?.game === 'r';
+  $('woundBox').hidden = sheet?.game === 'r' || linked(); // the sheet knows
+  drawLink(linked() ? liveNow() : null, role);
   $('formBox').hidden = sheet?.game !== 'w';
   $('body').hidden = $('woundBox').hidden && $('formBox').hidden;
   if (sheet?.game === 'w') options($('form'), [['', FORMS.map(f => [f, f[0].toUpperCase() + f.slice(1)])]], play().form);
@@ -189,7 +242,7 @@ function drawSees() {
   const on = list.some(([v]) => v === now) ? now : 'me';
   if ($('sees').dataset.role === role) { $('sees').querySelectorAll('input').forEach(i => { i.checked = i.value === on; }); return; }
   $('sees').dataset.role = role;
-  $('sees').replaceChildren(el('legend', { textContent: 'Who sees it?' }), el('div', {}, ...list.map(([value, text]) => el('label', {}, el('input', { type: 'radio', name: 'sees', value, checked: value === on, onchange: () => save('settings', { ...settings(), sees: value }) }), el('span', { textContent: text })))));
+  $('sees').replaceChildren(el('legend', { textContent: 'Who sees it?' }), el('div', {}, ...list.map(([value, text]) => el('label', {}, el('input', { type: 'radio', name: 'sees', value, checked: value === on, onchange: () => { save('settings', { ...settings(), sees: value }); tellSees(value); } }), el('span', { textContent: text })))));
 }
 
 /* ---------- rolling ---------- */
@@ -214,15 +267,8 @@ async function roll() {
   if (!OBR.isAvailable) { arrived(entry); return; }
   here({ t: 'mine', entry });
   setTimeout(() => { if (waiting?.id === entry.id) arrived(entry); }, 9000);
-  try {
-    if (sees === 'all') await OBR.broadcast.sendMessage(ROLL, entry, { destination: 'REMOTE' });
-    if (sees === 'gm') {
-      const to = (await OBR.party.getPlayers()).filter(p => p.role === 'GM' && typeof p.metadata?.[PUBLIC_KEY] === 'string').map(p => ({ connectionId: p.connectionId, key: p.metadata[PUBLIC_KEY] }));
-      const locked = to.length ? await seal(entry, to) : null;
-      if (locked) await OBR.broadcast.sendMessage(ROLL, locked, { destination: 'REMOTE' });
-      else toast('No Storyteller is in the room now, so only you see this roll.');
-    }
-  } catch (e) { toast('The others did not get this roll. Check your connection.'); }
+  const wrong = await sendRoll(entry);
+  if (wrong) toast(wrong);
 }
 /** A roll reached the log: ours after its dice landed, or somebody else's. */
 function arrived(entry) {
@@ -231,7 +277,7 @@ function arrived(entry) {
     latest = waiting;
     waiting = null;
     const res = settle(entry.r, entry.dice, entry.vs), [a, to] = entry.kind.split('|');
-    if (a === 'shift' && who && toneOf(entry.kind, res) === 'good') { who.play.form = to; keep(); fresh(); }
+    if (a === 'shift' && who && toneOf(entry.kind, res) === 'good') { if (linked()) ask({ what: 'form', to }); who.play.form = to; keep(); fresh(); }
     draw();
     drawLatest();
     $('latest').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -267,7 +313,12 @@ function drawLatest() {
     const h = hurtRoll(sheet, latest.next.name, latest.next.damage, res.net), n = count(sheet, h, play()).n;
     acts.push(button(`Set up damage: ${many(n, 'die', 'dice')}`, () => { setUp({ ...h, fixed: true, advice: 'Dodged or blocked? Take one die off for each success they got.' }); $('rollForm').scrollIntoView({ block: 'start' }); }, 'accent'));
   }
-  if (latest.wp) acts.push(el('p', { className: 'small', textContent: 'Take 1 Willpower off your sheet.' }));
+  const costs = [...(latest.wp ? [['wp', -1, 'Take 1 Willpower off']] : []), ...costsOf(e.kind, res)];
+  if (linked()) costs.filter(c => liveNow().pools.some(p => p.key === c[0])).forEach(([key, by, text], i) => {
+    const b = button(text, () => { ask({ what: 'pool', key, by }); (latest.done ||= new Set()).add(key + i); drawLatest(); }, 'wide');
+    if (!latest.done?.has(key + i)) acts.push(b);
+  });
+  else if (latest.wp) acts.push(el('p', { className: 'small', textContent: 'Take 1 Willpower off your sheet.' }));
   host.replaceChildren(el('article', { className: `card latest is-${toneOf(e.kind, res)}` }, ...rollCard(e, true), ...acts));
 }
 function drawLog() {
@@ -368,7 +419,7 @@ for (const id of ['dice', 'diff', 'auto', 'need', 'times', 'nm', 'vsN', 'vsD']) 
 for (const id of ['spec', 'wp', 'safe', 'calm', 'bare', 'blood']) $(id).addEventListener('change', () => { own[id] = $(id).checked; draw(); });
 for (const [id, lo, hi] of [['auto', 0, 20], ['need', 0, 99], ['times', 1, 10], ['nm', 0, 10], ['vsN', 0, 50], ['vsD', 2, 10]]) $(id).addEventListener('input', () => { if ($(id).value !== '' && !(id === 'vsD' && Number($(id).value) < 2)) { own[id] = int(id, lo, hi); draw(); } });
 $('wound').addEventListener('change', () => { play().wound = Number($('wound').value); if (who) keep(); draw(); });
-$('form').addEventListener('change', () => { play().form = $('form').value; keep(); if (special) setUpSpecial(special.id); else draw(); });
+$('form').addEventListener('change', () => { if (linked()) ask({ what: 'form', to: $('form').value }); play().form = $('form').value; keep(); if (special) setUpSpecial(special.id); else draw(); });
 $('keepBtn').addEventListener('click', () => {
   const r = current(), name = r.title && !who.kept.some(k => k.name === r.title) ? r.title : base.traits.filter(Boolean).map(id => traitGroups(sheet).flatMap(g => g[1]).find(t => t.id === id)?.name).join(' + ');
   if (who.kept.length >= 30) { toast('That is 30 rolls. Remove one first.'); return; }
@@ -386,7 +437,8 @@ people = cleanPeople(load('people', null));
 readPerson();
 fresh();
 drawLog();
-const themed = (t) => { document.documentElement.dataset.theme = t?.mode === 'LIGHT' ? 'light' : 'dark'; };
+joinHub({ sheet: fromSheet, draw, drawLatest, sees: draw, toast });
+const themed = (t) => { room = t?.mode === 'LIGHT' ? 'light' : 'dark'; dress(); };
 if (OBR.isAvailable) OBR.onReady(async () => {
   const mine = await OBR.player.getConnectionId().catch(() => '');
   OBR.broadcast.onMessage(HERE, ({ data, connectionId }) => {

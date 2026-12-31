@@ -128,7 +128,7 @@ test('the files Owlbear asks for', () => {
   assert.ok(m.name.length <= 45 && m.description.length <= 128);
   for (const p of [m.icon, m.action.icon, m.action.popover, m.background_url]) { assert.match(p, /^\/owlbear\//); assert.ok(fs.existsSync(new URL(`..${p}`, import.meta.url)), p); }
   assert.match(fs.readFileSync(at('about.js'), 'utf8'), new RegExp(`VERSION = '${m.version}'`));
-  for (const f of ['index.html', 'dice.html', 'background.html', 'link-test.html']) assert.match(fs.readFileSync(at(f), 'utf8'), /script-src 'self'; style-src 'self'/);
+  for (const f of ['index.html', 'dice.html', 'background.html']) assert.match(fs.readFileSync(at(f), 'utf8'), /script-src 'self'; style-src 'self'/);
   const was = fs.readFileSync(at('tables.js'), 'utf8');
   execFileSync('node', [new URL('../tools/owlbear/build.mjs', import.meta.url).pathname]);
   assert.equal(fs.readFileSync(at('tables.js'), 'utf8'), was, 'run node tools/owlbear/build.mjs');
@@ -153,4 +153,30 @@ test('the page that runs for everybody stays light', () => {
 test('the names of the forms are the ones of the rules', async () => {
   const { WEREWOLF_FORMS } = await import('../assets/js/rules.js');
   for (const [f, v] of Object.entries(WEREWOLF_FORMS)) assert.match(C.meaning(`shift|${f}|1`, { net: 1 }), new RegExp(v.label));
+});
+
+test('what the sheet’s window says is kept in range', async () => {
+  const { cleanLive } = await import('../owlbear/hub.js');
+  const c = cleanLive({ id: 'x'.repeat(500), line: 5, now: { health: ['lethal', '<b>', ...Array(50).fill('empty')], pools: [{ key: 'wp', label: 'Willpower', now: 1e9, max: -4 }, null] } });
+  assert.equal(c.id.length, 80);
+  assert.equal(c.now.health.length, 12);
+  assert.deepEqual(c.now.health.slice(0, 2), ['lethal', 'empty']);
+  assert.deepEqual(c.now.pools[0], { key: 'wp', label: 'Willpower', now: 99, max: 0 });
+  assert.deepEqual(cleanLive({}).now, { health: [], chimerical: [], pools: [] });
+});
+
+test('what a result costs', () => {
+  const at = (kind, r) => C.costsOf(kind, { net: 0, botch: false, gain: 0, ...r }).map(x => x.slice(0, 2));
+  assert.deepEqual(at('cast|w|4|0', { botch: true }), [['para', 10]]);
+  assert.deepEqual(at('cast|v|2|0', { net: 2 }), [['para', 1]]);
+  assert.deepEqual(at('cast|c|2|0', { net: 2 }), []);
+  assert.deepEqual(at('backlash|5', { net: 3 }), [['para', -3]]);
+  assert.deepEqual(at('backlash|5', { botch: true }), [['para', -5]]);
+  assert.deepEqual(at('unleash', { net: 1, gain: 1 }), [['nightmare', 1], ['glamour', -2], ['nightmare', 1]]);
+  assert.deepEqual(at('hit', { net: 3 }), []);
+});
+
+test('the sheet works offline without the owlbear folder', () => {
+  const dir = new URL('../assets/js/', import.meta.url);
+  for (const f of fs.readdirSync(dir)) assert.ok(!/from '[^']*owlbear\//.test(fs.readFileSync(new URL(f, dir), 'utf8')), f);
 });
