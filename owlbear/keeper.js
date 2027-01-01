@@ -5,13 +5,14 @@
 import OBR from './obr.js';
 import * as O from './order.js';
 import { throwFor, tidy } from './dice-rules.js';
+import { fromUs } from '../assets/js/window-link.js';
 import { cleanRoll, load, save, settings, FIGHT, STRIP, ASK, ROLL } from './message.js';
 
 const STORE = `fight_${String(OBR.room.id).replace(/[^\w-]/g, '').slice(0, 60)}`;
 
 /** @param {{ here:Function, role:Function, name:Function, toss:Function, write:Function }} api */
 export function openKeeper(api) {
-  let mine = null, seen = null, hist = [], stripOn = false, stripW = 0, badge = '', fixes = [], busy = Promise.resolve(), goSetup = false;
+  let mine = null, seen = null, hist = [], badge = '', fixes = [], busy = Promise.resolve(), goSetup = false;
   const noted = new Set(); // turns whose order is in the log
   const rolling = new Map(); // id -> true while their die is still in the air
   const me = () => OBR.player.id;
@@ -22,12 +23,13 @@ export function openKeeper(api) {
 
   function tell() {
     const f = view();
-    api.here({ t: 'fight', f, me: me(), role: api.role(), runs: Boolean(mine), undo: hist.length > 0, rolling: [...rolling.keys()], goSetup });
+    api.here({ t: 'fight', f, me: me(), role: api.role(), runs: Boolean(mine), undo: hist.length > 0, rolling: [...rolling.keys()], goSetup, ui, fixed: Boolean(here?.fixed) });
   }
   function shown() {
     const f = view();
+    if (!f) ui.bonus = 0;
     tell();
-    strip(Boolean(f));
+    strip();
     const mineNow = f && f.list.some(p => p.owner === me() && !p.out && (f.stage === 'roll' ? p.init === null : f.now.includes(p.id)));
     if (badge !== (mineNow ? '!' : '')) { badge = mineNow ? '!' : ''; OBR.action.setBadgeText(badge || undefined).catch(() => {}); }
     if (f && f.stage !== 'roll' && (f.mode === 'turn' || f.round === 1)) {
@@ -54,18 +56,43 @@ export function openKeeper(api) {
 
   /* ---------- the strip over the map ---------- */
 
-  async function strip(want) {
-    if (!want) { if (stripOn) { stripOn = false; stripW = 0; OBR.popover.close(STRIP).catch(() => {}); } return; }
-    // beside Botch's own window where there is room for both, which opens on the left
-    const room = await OBR.viewport.getWidth().catch(() => 800), from = room >= 960 ? 472 : 8, w = Math.max(280, Math.min(760, room - from - 8));
-    if (!view()) return;
-    if (stripOn) { if (w !== stripW) { stripW = w; OBR.popover.setWidth(STRIP, w).catch(() => {}); } return; }
-    stripOn = true;
-    stripW = w;
-    try {
-      await OBR.popover.open({ id: STRIP, url: '/owlbear/strip.html', width: w, height: 60, anchorReference: 'POSITION', anchorPosition: { left: Math.round(from > 8 ? from + w / 2 : room / 2), top: 72 },
-        anchorOrigin: { horizontal: 'CENTER', vertical: 'TOP' }, transformOrigin: { horizontal: 'CENTER', vertical: 'TOP' }, disableClickAway: true, hidePaper: true, marginThreshold: 0 });
-    } catch (e) { stripOn = false; }
+  /* Owlbear doesn't tell a page in the background how large the screen is. But no window in it can be larger than the
+     screen less 32 pixels, so one that asks for too much shows the size. */
+  const RULER = `${STRIP}/ruler`, place = (left, top, side, more) => ({ anchorReference: 'POSITION', anchorPosition: { left: Math.round(left), top: Math.round(top) }, anchorOrigin: { horizontal: 'CENTER', vertical: 'TOP' }, transformOrigin: side, disableClickAway: true, hidePaper: true, marginThreshold: 0, ...more });
+  let screen = null;
+  async function measure() {
+    const wide = Math.round(outerWidth) || 800;
+    if (screen?.wide === wide) return screen;
+    const got = await new Promise(done => {
+      const hear = (e) => { if (fromUs(e) && e.data.t === 'room') end(e.data); }, end = (d) => { removeEventListener('message', hear); clearTimeout(late); done(d); }, late = setTimeout(() => end(null), 2500);
+      addEventListener('message', hear);
+      OBR.popover.open({ id: RULER, url: '/owlbear/ruler.html', width: 6000, height: 6000, ...place(0, 0, { horizontal: 'LEFT', vertical: 'TOP' }) }).catch(() => end(null));
+    });
+    OBR.popover.close(RULER).catch(() => {});
+    const fits = (n) => Number.isFinite(n) && n >= 200 && n < 5900;
+    screen = { wide, w: fits(got?.w) ? got.w + 32 : wide, h: fits(got?.h) && got.h < 2600 ? got.h + 32 : 0 };
+    return screen;
+  }
+  const kept = load('strip', {}) || {}, ui = { open: kept.open === true, mini: kept.mini === true, bonus: 0 };
+  /** On a wide screen at the top in the middle. On a phone just above Owlbear's bottom bar, clear of its tools and of Botch's window. */
+  function layout({ w, h }) {
+    if (w >= 600) return { width: ui.mini ? 220 : 480, height: ui.mini ? 46 : 56, ...place(w / 2, 8, { horizontal: 'CENTER', vertical: 'TOP' }) };
+    const height = ui.mini ? 46 : ui.open ? Math.min(440, (h || 640) - 180) : 56, width = ui.mini ? 220 : w - 32;
+    // without the height: too far down, and Owlbear pushes it up to the margin
+    return h ? { width, height, ...place(w / 2, h - 46, { horizontal: 'CENTER', vertical: 'BOTTOM' }) } : { width: Math.min(width, w - 92), height, ...place(w / 2, 9999, { horizontal: 'CENTER', vertical: 'TOP' }, { marginThreshold: 46 }) };
+  }
+  let here = null, line = Promise.resolve(), turn = 0; // here: the strip that is open now
+  const strip = () => { line = line.then(settle).catch(() => {}); };
+  async function settle() {
+    if (!view()) { if (here) { OBR.popover.close(here.id).catch(() => {}); here = null; } return; }
+    const room = await measure(), want = layout(room), key = JSON.stringify(want);
+    if (!view() || here?.key === key) return;
+    // a window can't be moved: the new one opens first, then the old one goes
+    const old = here, id = `${STRIP}/${++turn % 2}`;
+    await OBR.popover.open({ id, url: '/owlbear/strip.html', ...want });
+    here = { id, key, fixed: room.w < 600 };
+    if (old) OBR.popover.close(old.id).catch(() => {});
+    tell();
   }
 
   /* ---------- rolls ---------- */
@@ -115,7 +142,8 @@ export function openKeeper(api) {
     if (m.do === 'hello') { shown(); return; }
     if (m.do === 'setup') { goSetup = true; tell(); OBR.action.open().catch(() => {}); return; }
     if (m.do === 'setup-seen') { goSetup = false; return; }
-    if (m.do === 'size') { if (stripOn) OBR.popover.setHeight(STRIP, Math.min(600, Math.max(48, Math.round(Number(m.h)) || 60))).catch(() => {}); return; }
+    if (m.do === 'size') { if (here && !here.fixed) OBR.popover.setHeight(here.id, Math.min(600, Math.max(44, Math.round(Number(m.h)) || 56))).catch(() => {}); return; }
+    if (m.do === 'ui') { for (const k of ['open', 'mini']) if (typeof m[k] === 'boolean') ui[k] = m[k]; if (Number.isInteger(m.bonus)) ui.bonus = Math.min(40, Math.max(-20, m.bonus)); save('strip', { open: ui.open, mini: ui.mini }); tell(); strip(); return; }
     if (m.do === 'start' && isGM() && !f && m.set && Array.isArray(m.set.list)) { hist = []; mine = O.start({ ...m.set, id: crypto.randomUUID(), by: me() }); share(); return; }
     if (m.do === 'take' && isGM() && f && !mine) { mine = O.wake({ ...structuredClone(f), by: me(), stood: f.stage !== 'roll' }); mine.serial++; hist = []; share(); return; }
     if (mine) {

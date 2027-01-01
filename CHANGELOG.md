@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.47.1
+
+- **Botch 1.4.1: the turn order out of the way.** It is half as wide and sits at the top in the middle; on a phone just above Owlbear's bottom bar, clear of its tools and of Botch's window. Before, it landed on top of Botch, because Owlbear does not say how wide the screen is.
+- It can be made small, and turns gold when it is your turn.
+- Press the text for the whole order.
+
 ## 1.47.0
 
 - **Botch 1.4.0: fights.** The Storyteller presses "Fight", ticks who is there, adds the others and calls for initiative. Everybody rolls on a strip over the map, and the strip then shows whose turn it is, to everyone.

@@ -2,7 +2,7 @@
 import { el, button, show, dress, gameNow, forgetAll, toast } from './panel.js';
 import { settings, save } from './message.js';
 
-export const VERSION = '1.4.0';
+export const VERSION = '1.4.1';
 const link = (href, textContent) => el('a', { href, target: '_blank', rel: 'noopener noreferrer', textContent });
 
 export function drawSettings(host, { again, role }) {
@@ -31,7 +31,7 @@ export function drawSettings(host, { again, role }) {
       el('p', { textContent: 'Willpower: one point, one success that no 1 can take away. Specialty: each 10 counts as two. Wounds take dice away from actions, not from soak.' }),
       el('p', { className: 'small', textContent: 'V20 p.246-253, W20 p.232-238, M20 p.386-395, C20 p.241-248. This is a short summary in our own words: your book and your Storyteller have the last word. The Wraith book was not checked, so it has no ready difficulties or soak.' })),
     el('details', { className: 'card' }, el('summary', { textContent: 'Fights and the turn order' }), el('ul', {},
-      ...[...(role === 'GM' ? ['Press “Fight”, tick who is there, add the others and call for initiative. Then you only press Next.', 'Under the arrow you can move, change, hide or remove anybody, and undo.'] : []), 'When the Storyteller calls for initiative, a strip over the map asks you to roll. On your turn, say what you do, roll it, and press Done.', 'The arrow shows the whole order with its numbers, and a bonus for a Gift or a cantrip before you roll.', 'Delaying: say so and press Done. Act later that turn, whenever you choose. Extra actions come at the end of the turn.', 'With equal numbers the higher Dexterity + Wits goes first; if that is equal too, you act together.'].map(textContent => el('li', { textContent }))),
+      ...[...(role === 'GM' ? ['Press “Fight”, tick who is there, add the others and call for initiative. Then you only press Next.', 'Press the text on the strip: there you can move, change, hide or remove anybody, and undo.'] : []), 'When the Storyteller calls for initiative, a strip over the map asks you to roll. On your turn, say what you do, roll it, and press Done.', 'Press the text on the strip for the whole order with its numbers, and for a bonus before you roll. The line on the right makes the strip small; press it to have it back.', 'Delaying: say so and press Done. Act later that turn, whenever you choose. Extra actions come at the end of the turn.', 'With equal numbers the higher Dexterity + Wits goes first; if that is equal too, you act together.'].map(textContent => el('li', { textContent }))),
       el('p', { className: 'small', textContent: 'V20 p.271-272, W20 p.267-269, M20 p.399-400, C20 p.275-276.' })),
     el('details', { className: 'card' }, el('summary', { textContent: 'Your sheet beside the map' }), el('ul', {},
       ...['“Open my sheet” opens your sheet in a small window. Whatever you mark there counts here at once, and the other way round.', 'You can minimize it or close Botch: they stay connected. Close the sheet and Botch goes on with what it knew last.', 'Dots and XP are only changed on the sheet.', 'It works when the room and the sheet are open in the same browser on the same device. On a phone, or with a sheet on another device, copy the character’s line instead.'].map(textContent => el('li', { textContent })))),

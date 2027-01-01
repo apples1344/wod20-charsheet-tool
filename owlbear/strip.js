@@ -101,7 +101,7 @@ function typed() { const i = $('number'), n = Math.trunc(Number(i.value)); if (i
 
 /* ---------- drawing ---------- */
 
-let last = '', lastAll = '', was = '', opened = load('strip', {})?.open === true;
+let last = '', lastAll = '', was = '', opened = false, mini = false, fixed = false;
 /** Draws only what changed, so that a press or a half-typed number is never lost to somebody else's news. */
 function draw() {
   $('strip').hidden = !f;
@@ -113,31 +113,25 @@ function draw() {
   $('strip').classList.toggle('is-mine', turn || due);
   if (key !== last) {
     last = key;
-    for (const [id, t] of [['what', what], ['then', then]]) if ($(id).textContent !== t) $(id).textContent = t;
+    for (const [id, t] of [['what', what], ['then', then], ['mini', what], ['news', [what, then].filter(Boolean).join('. ')]]) if ($(id).textContent !== t) $(id).textContent = t;
     const on = document.activeElement?.closest?.('.acts') ? document.activeElement.textContent : null, half = $('number')?.value;
     $('acts').replaceChildren(...acts());
     if (pressed) $('acts').querySelectorAll('button').forEach(b => { b.disabled = true; });
     if (half && $('number')) $('number').value = half;
     if (on !== null) ([...$('acts').querySelectorAll('button')].find(b => b.textContent === on) || $('acts').querySelector('button'))?.focus();
-    row();
   }
   const call = turn ? `t${f.serial}` : due ? `r${f.round}` : '';
   if (call && call !== was) ring();
   was = call;
   $('fold').setAttribute('aria-expanded', String(opened));
-  $('fold').setAttribute('aria-label', opened ? 'Hide the whole order' : 'Show the whole order');
-  $('all').hidden = !opened;
-  if (opened) all();
+  $('fold').title = opened ? 'Hide the whole order' : 'Show the whole order';
+  $('mini').hidden = !mini;
+  $('mini').title = 'Show the turn order';
+  $('line').hidden = mini;
+  $('all').hidden = mini || !opened;
+  document.body.classList.toggle('is-tall', fixed && opened && !mini);
+  if (opened && !mini) all();
   size();
-}
-/** On a wide screen: the names beside each other, round the one who acts now. */
-function row() {
-  const order = f.stage === 'declare' ? acting().reverse() : f.list.filter(p => !p.out && (f.stage !== 'roll' || p.init !== null));
-  const room = Math.max(1, Math.floor((innerWidth - 430) / 92)), at = Math.max(0, order.findIndex(p => f.now.includes(p.id))), from = Math.max(0, Math.min(at - 1, order.length - room)), next = order.filter(p => !p.went && !p.late && !f.now.includes(p.id))[0];
-  $('row').replaceChildren(...order.slice(from, from + room).map(p => {
-    const now = f.now.includes(p.id);
-    return el('li', { className: now ? 'is-now' : (p.went ? 'is-done' : '') }, p.name, el('small', { textContent: now ? 'Now' : p.went ? 'Done' : p.late ? 'Next turn' : (f.stage === 'act' && p === next ? 'Next' : (p.init ?? '…')) }));
-  }));
 }
 const SHOW = [['name', 'Name and number'], ['mask', 'Only “?”'], ['none', 'Nothing']];
 function all() {
@@ -165,7 +159,7 @@ function all() {
   };
   const kids = [];
   if (own && !add(own).blocked) {
-    const a = add(own), by = (n) => () => { bonus = Math.min(40, Math.max(-20, bonus + n)); draw(); };
+    const a = add(own), by = (n) => () => { bonus = Math.min(40, Math.max(-20, bonus + n)); draw(); ask('ui', { bonus }); };
     const less = keyed(button('−', by(-1), 'square'), 'less'), more = keyed(button('+', by(1), 'square'), 'more');
     less.setAttribute('aria-label', 'Bonus: one less'); more.setAttribute('aria-label', 'Bonus: one more');
     kids.push(el('div', { className: 'step' }, el('span', {}, 'Bonus', el('small', { textContent: a.need ? 'For a Gift, a cantrip and the like' : `${a.text}. A Gift or a cantrip? Add it here` })), less, el('b', { textContent: bonus > 0 ? `+${bonus}` : String(bonus).replace('-', '−') }), more));
@@ -201,7 +195,9 @@ function ring() {
 
 /* ---------- start ---------- */
 
-$('fold').addEventListener('click', () => { opened = !opened; save('strip', { open: opened }); lastAll = ''; draw(); });
+$('fold').addEventListener('click', () => { opened = !opened; lastAll = ''; draw(); ask('ui', { open: opened }); });
+$('less').addEventListener('click', () => ask('ui', { mini: true }));
+$('mini').addEventListener('click', () => ask('ui', { mini: false }));
 addEventListener('resize', () => { last = ''; tall = 0; draw(); });
 addEventListener('storage', () => { last = ''; draw(); }); // another character was picked in Botch
 addEventListener('message', (e) => { if (fromUs(e) && e.data.t === 'live') { live = e.data; draw(); } }); // the sheet beside the map
@@ -215,7 +211,8 @@ if (OBR.isAvailable) OBR.onReady(async () => {
     if (m.t !== 'fight') return;
     const g = m.f ? (m.runs ? wake(m.f) : read(m.f) || wake(m.f)) : null;
     if (!g || g.round !== f?.round || g.serial !== f?.serial || g.list.length !== f?.list.length || pressed.startsWith('roll') || !pressed) pressed = '';
-    if (g?.id !== f?.id) bonus = 0;
+    if (m.ui) ({ open: opened, mini, bonus } = m.ui);
+    fixed = Boolean(m.fixed);
     f = g; me = m.me; role = m.role; runs = m.runs; undo = m.undo; rolling = Array.isArray(m.rolling) ? m.rolling : [];
     draw();
   });

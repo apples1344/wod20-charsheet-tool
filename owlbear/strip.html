@@ -12,13 +12,14 @@
 </head>
 <body>
   <div id="strip" hidden>
-    <div class="line">
-      <p class="say" role="status"><b id="what"></b><small id="then"></small></p>
-      <ol id="row" class="row" aria-hidden="true"></ol>
+    <button type="button" id="mini" class="mini" hidden></button>
+    <div class="line" id="line">
+      <button type="button" id="fold" class="say" aria-expanded="false" aria-controls="all"><b><span id="what"></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"></path></svg></b><small id="then"></small></button>
       <div id="acts" class="acts"></div>
-      <button type="button" id="fold" class="btn square" aria-expanded="false" aria-controls="all"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"></path></svg></button>
+      <button type="button" id="less" class="btn square" aria-label="Make this small"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
     </div>
     <div id="all" hidden></div>
+    <p id="news" class="sr" role="status"></p>
   </div>
 </body>
 </html>

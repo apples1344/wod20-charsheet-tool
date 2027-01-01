@@ -109,16 +109,11 @@ export default {
   popover: {
     open: async (popover) => { await ask('OBR_POPOVER_OPEN', full(popover)); },
     close: async (id) => { await ask('OBR_POPOVER_CLOSE', { id }); },
-    setWidth: async (id, width) => { await ask('OBR_POPOVER_SET_WIDTH', { id, width }); },
     setHeight: async (id, height) => { await ask('OBR_POPOVER_SET_HEIGHT', { id, height }); }
   },
   action: {
     open: async () => { await ask('OBR_ACTION_OPEN'); },
     setBadgeText: async (badgeText) => { await ask('OBR_ACTION_SET_BADGE_TEXT', { badgeText }); }
-  },
-  viewport: {
-    getWidth: async () => (await ask('OBR_VIEWPORT_GET_WIDTH')).width,
-    getHeight: async () => (await ask('OBR_VIEWPORT_GET_HEIGHT')).height
   },
   notification: { show: async (message, variant) => (await ask('OBR_NOTIFICATION_SHOW', { message, variant })).id },
   modal: {

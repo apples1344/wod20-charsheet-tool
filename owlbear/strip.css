@@ -7,17 +7,17 @@ html, body { margin: 0; background: transparent; }
 body { color: var(--text); font: 400 16px/1.25 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 #strip { background: var(--bg); border: 1px solid var(--frame); border-radius: 12px; overflow: hidden; }
 #strip.is-mine { border-color: var(--now); box-shadow: inset 0 0 0 1px var(--now); }
-.line { display: flex; align-items: center; gap: 8px; padding: 6px; }
-.say { flex: 1; min-width: 0; margin: 0; padding-left: 8px; } .say b, .say small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .say small { font-size: 14px; color: var(--soft); } .say small:empty { display: none; }
+.line { display: flex; align-items: center; gap: 6px; padding: 5px; }
+.say { flex: 1; min-width: 0; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .say:hover { background: color-mix(in srgb, var(--text) 8%, transparent); } .say b { display: flex; align-items: center; gap: 6px; min-width: 0; } .say b span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .say svg { flex: none; color: var(--soft); } .say small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--soft); } .say small:empty { display: none; }
+.mini { display: block; width: 100%; min-height: 44px; padding: 0 16px; border: 0; background: none; color: inherit; font: 600 16px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; } .mini:hover { background: color-mix(in srgb, var(--text) 10%, transparent); } .is-mine .mini { background: var(--now); color: var(--now-text); }
+.sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 .acts { display: flex; gap: 6px; flex: none; }
 .btn { min-height: 44px; padding: 4px 16px; border: 1px solid var(--edge); border-radius: 8px; background: transparent; color: var(--text); font: 600 16px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; cursor: pointer; }
 .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 12%, transparent); } .btn.main { background: var(--main); color: var(--on); border-color: var(--frame); } .btn.main:hover:not(:disabled) { filter: brightness(1.12); background: var(--main); }
 .btn:disabled { border-style: dashed; color: var(--soft); background: transparent; cursor: default; }
 .btn.square { flex: none; width: 44px; padding: 0; display: grid; place-items: center; } .btn.danger { border-color: #ff9a96; color: #ff9a96; }
-#fold svg { transition: transform 0.15s; } #fold[aria-expanded="true"] svg { transform: rotate(180deg); }
+#fold[aria-expanded="true"] svg { transform: rotate(180deg); }
 :focus-visible { outline: 3px solid #ffd58a; outline-offset: -3px; }
-.row { display: none; } .row li { flex: 0 1 auto; min-width: 64px; max-width: 110px; padding: 4px 8px; border-radius: 8px; text-align: center; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .row small { display: block; font-size: 12px; color: var(--soft); } .row .is-now { background: var(--now); color: var(--now-text); font-weight: 700; } .row .is-now small { color: var(--now-text); } .row .is-done { color: var(--soft); }
-@media (min-width: 620px) { .row { display: flex; flex: 0 1 auto; min-width: 0; margin: 0; padding: 0; list-style: none; gap: 2px; overflow: hidden; } .say { flex: 1 0 190px; } }
 #all { max-height: 420px; overflow: auto; padding: 0 12px 12px; border-top: 1px solid var(--line); }
 #all ol { margin: 0; padding: 0; list-style: none; } .who { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 8px; min-height: 48px; padding: 4px 0; border-bottom: 1px solid var(--line); } .who > span { min-width: 0; overflow-wrap: anywhere; } .who small { display: block; font-size: 14px; color: var(--soft); } .who .num { font-size: 18px; font-weight: 700; } .who.is-now { border-left: 4px solid var(--now); padding-left: 8px; }
 .who:has(details) { display: block; padding: 0; } .who-line { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 0 8px; min-height: 48px; padding: 4px 0; cursor: pointer; list-style: none; } .who-line::-webkit-details-marker { display: none; } .who-line::before { content: "\25B8"; color: var(--soft); } details[open] > .who-line::before { content: "\25BE"; } .who-line > span { min-width: 0; overflow-wrap: anywhere; } .tip { margin: 0; padding: 8px 0 4px; font-size: 14px; color: var(--soft); }
@@ -25,6 +25,7 @@ body { color: var(--text); font: 400 16px/1.25 system-ui, -apple-system, "Segoe 
 label { display: grid; gap: 4px; font-size: 14px; color: var(--soft); } input, select { width: 100%; min-width: 0; min-height: 44px; padding: 4px 8px; border: 1px solid var(--edge); border-radius: 8px; background: var(--in); color: var(--text); font: 400 16px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; } .line input { width: 64px; text-align: center; } .acts label { display: flex; align-items: center; gap: 6px; }
 .foot { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; } .foot p { flex: 1 1 100%; margin: 0; font-size: 14px; color: var(--soft); }
 .step { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); } .step span { flex: 1; min-width: 0; } .step small { display: block; font-size: 14px; color: var(--soft); } .step b { min-width: 32px; text-align: center; }
-@media (max-width: 345px) { .btn { padding: 4px 12px; } .acts { gap: 4px; } .line { gap: 4px; } }
-@media (prefers-reduced-motion: reduce) { #fold svg { transition: none; } }
-@media (forced-colors: active) { .row .is-now, .who.is-now { outline: 2px solid Highlight; outline-offset: -2px; } }
+@media (max-width: 345px) { .btn { padding: 4px 12px; } .acts { gap: 4px; } .line { gap: 2px; } }
+@media (forced-colors: active) { .who.is-now { outline: 2px solid Highlight; outline-offset: -2px; } }
+/* on a phone the window keeps its height and the list scrolls inside */
+.is-tall #strip { height: 100vh; display: flex; flex-direction: column; } .is-tall #all { flex: 1; min-height: 0; max-height: none; }

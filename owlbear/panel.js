@@ -202,7 +202,7 @@ export function draw() {
   $('steppers').hidden = init && !byHand;
   $('diffStep').classList.toggle('ask', Boolean(r.unsure && !own.d));
   $('diffStep').hidden = own.bare || init;
-  $('sum').textContent = init ? `1 die${c.parts.length ? ` ${sumText(c.parts.slice(0, 1)).startsWith('−') ? '' : '+ '}${sumText(c.parts)}` : ''}` : (c.parts.length && !(c.parts.length === 1 && c.parts[0][0] === 'dice') ? `${sumText(c.parts)} = ${many(c.n, 'die', 'dice')}` : '');
+  $('sum').textContent = init ? `1 die${c.parts.length ? ` ${sumText(c.parts.slice(0, 1)).startsWith('−') ? '' : '+ '}${sumText(c.parts)}` : ''}` : (c.parts.length && !(c.parts.length === 1 && ['dice', 'wounds'].includes(c.parts[0][0])) ? `${sumText(c.parts)} = ${many(c.n, 'die', 'dice')}` : '');
 
   $('ticks').hidden = init || own.bare;
   $('spec').checked = own.spec;
