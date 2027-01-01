@@ -111,3 +111,10 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; } legend { padding: 0
 [data-look="game"] :is(.link-row, .view-head, .log, #pickList, .search) { background: var(--card); border-radius: 12px; } [data-look="game"] :is(.view-head, #pickList, .search) { padding: 8px; } [data-look="game"] .log { padding: 4px 12px; } [data-look="game"] .link-row p { padding: 8px 12px; }
 [data-look="game"] .link-row { border: 1px solid var(--frame); } [data-look="game"] .link-row .btn { border-color: transparent; }
 @media (forced-colors: active) { .sees input:checked + span, .pics input:checked + span { outline: 3px solid Highlight; outline-offset: -3px; } }
+
+.ask-row { display: flex; gap: 8px; } .ask-row .btn { flex: none; padding: 8px 12px; }
+.ask-btn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 8px; background: var(--in); color: var(--soft); font-family: inherit; font-size: 16px; line-height: 1.2; text-align: left; cursor: pointer; } .ask-btn svg { flex: none; } .ask-btn:hover { border-color: var(--text); }
+.group { border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; } .group > div { display: grid; gap: 8px; padding-bottom: 8px; } [data-look="game"] input.search { background: var(--in); border-radius: 8px; }
+::placeholder { color: var(--soft); opacity: 1; }
+.cast { display: grid; gap: 12px; } .cast:empty { display: none; } .npc { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: end; padding-bottom: 4px; border-bottom: 1px solid var(--line); } .npc details { grid-column: 1 / -1; } .npc summary { font-size: 14px; color: var(--soft); } .npc details[open] { padding-bottom: 8px; } .many { display: flex; align-items: center; gap: 4px; } .many b { min-width: 28px; text-align: center; }
+#viewFight .pair .btn { padding: 8px; font-size: 14px; } #viewFight .card { margin: 0; }

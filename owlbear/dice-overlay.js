@@ -1,6 +1,6 @@
 /** dice-overlay.js: the see-through page over the map. Throws the dice it is given, shows the result, and goes away. */
 import OBR from './obr.js';
-import { throwDice, canThrow } from '../assets/js/dice-throw.js';
+import { throwDice, tossDie, canThrow } from '../assets/js/dice-throw.js';
 import { toneFor } from '../assets/js/dice3d.js';
 import { settle } from './dice-rules.js';
 import { meaning, toneOf } from './results.js';
@@ -34,8 +34,33 @@ function roll(m) {
   });
 }
 
+/* One die for each character in a fight, each in its own place, with a name and the total when it lies still. */
+const taken = [];
+let slow = false;
+function toss(m) {
+  const e = cleanRoll(m.entry);
+  if (!e || !e.r.init) return;
+  const cols = Math.max(2, Math.min(5, Math.floor(innerWidth / 170))), w = Math.min(230, innerWidth / cols), h = 190, rows = Math.max(1, Math.floor((innerHeight - 230) / h));
+  let slot = 0;
+  while (taken[slot] && slot < cols * rows - 1) slot++;
+  taken[slot] = true;
+  // the middle of a row first, then left and right of it
+  const c = slot % cols, col = Math.floor((cols - 1) / 2) + (c % 2 ? (c + 1) / 2 : -c / 2), left = (innerWidth - w * cols) / 2 + w * col, top = Math.max(140, innerHeight / 2 - h * Math.min(rows, 2) / 2) + h * Math.floor(slot / cols);
+  const tag = el('p', 'over-tag', ''), free = () => { taken[slot] = false; tag.remove(); };
+  const say = () => { tag.textContent = `${e.who || e.player} ${e.dice[0][0] + e.r.plus}`; document.body.append(tag); const half = tag.offsetWidth / 2 + 8; tag.style.left = `${Math.min(innerWidth - half, Math.max(half, parseFloat(tag.style.left)))}px`; };
+  tag.style.left = `${left + w / 2}px`;
+  const at = slow ? null : tossDie(e.dice[0][0], { design: e.design, fast: Boolean(m.fast), sound: Boolean(m.sound), area: { left, top, width: w, height: h }, onLand: say, onGone: free, onSlow: () => { slow = true; } });
+  Object.assign(tag.style, { left: `${at ? at.x : left + w / 2}px`, top: `${at ? at.y + at.r + 4 : top + h / 2}px` });
+  if (!at) { say(); setTimeout(free, 2600); }
+}
+
 if (OBR.isAvailable) OBR.onReady(async () => {
-  const mine = await OBR.player.getConnectionId().catch(() => '');
-  OBR.broadcast.onMessage(HERE, ({ data, connectionId }) => { if (data?.t === 'throw' && (!mine || connectionId === mine)) roll(data); });
+  let mine = await OBR.player.getConnectionId().catch(() => '');
+  OBR.broadcast.onMessage(HERE, async ({ data, connectionId }) => {
+    if (!mine) mine = await OBR.player.getConnectionId().catch(() => '');
+    if (!mine || connectionId !== mine) return;
+    if (data?.t === 'throw') roll(data);
+    if (data?.t === 'toss') toss(data);
+  });
   here({ t: 'dice-ready' });
 });

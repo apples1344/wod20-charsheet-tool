@@ -24,13 +24,13 @@
       <div id="linkRow" class="link-row" hidden></div>
       <details id="points" class="card points" hidden><summary id="pointsSum"></summary><div id="pointsBody"></div></details>
       <form id="rollForm" class="card" autocomplete="off" novalidate>
+        <div class="ask-row"><button type="button" id="readyBtn" class="ask-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg>What do you want to do?</button><button type="button" id="initBtn" class="btn">Initiative</button></div>
         <div id="named" class="named" hidden><h1 id="rollTitle"></h1><button type="button" id="clearRoll" class="btn square" aria-label="Put this roll away">&#10005;</button></div>
         <div id="fields" class="fields" hidden></div>
         <div id="traits" class="pair" hidden>
           <label>First trait<select id="traitA"></select></label>
           <label>Second trait<select id="traitB"></select></label>
         </div>
-        <button type="button" id="readyBtn" class="btn wide">Ready rolls</button>
         <p id="advice" class="advice" hidden></p>
         <div class="pair" id="steppers">
           <div class="step"><label for="dice" id="diceLabel">Dice</label><div><button type="button" class="btn square" data-step="dice:-1" aria-label="One die less">&minus;</button><input id="dice" type="number" inputmode="numeric" min="0" max="50"><button type="button" class="btn square" data-step="dice:1" aria-label="One die more">+</button></div></div>
@@ -61,7 +61,7 @@
           </div>
           <p class="small">More than one roll with a number needed is one long task: successes add up, and a botch wipes them out.</p>
           <p id="odds" class="small"></p>
-          <button type="button" id="keepBtn" class="btn wide" hidden>Keep this under Ready rolls</button>
+          <button type="button" id="keepBtn" class="btn wide" hidden>Save this roll</button>
         </details>
         <div class="go">
         <fieldset class="sees" id="sees"><legend>Who sees it?</legend></fieldset>
@@ -73,8 +73,9 @@
       <section id="logBox" class="log" hidden><div class="log-head"><h2>Rolls at the table</h2><button type="button" id="clearLog" class="btn">Clear</button></div><ol id="log"></ol></section>
     </main>
 
-    <section id="viewPick" class="view" hidden><div class="view-head"><button type="button" class="btn" data-back>&larr; Back</button><h1>Ready rolls</h1></div>
-      <label class="search">Find a roll<input id="find" type="search" placeholder="sneak, lie, soak"></label><div id="pickList"></div></section>
+    <section id="viewPick" class="view" hidden><div class="view-head"><button type="button" class="btn" data-back>&larr; Back</button><h1>What do you want to do?</h1></div>
+      <input id="find" class="search" type="search" placeholder="sneak, lie, punch" aria-label="Type what you want to do"><div id="pickList"></div></section>
+    <section id="viewFight" class="view" hidden></section>
     <section id="viewPeople" class="view" hidden></section>
     <section id="viewForm" class="view" hidden></section>
     <section id="viewSet" class="view" hidden></section>

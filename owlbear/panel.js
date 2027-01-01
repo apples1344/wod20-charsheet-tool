@@ -9,6 +9,7 @@ import { sendRoll } from './send.js';
 import { joinHub, isLive, liveNow, ask, drawLink, tellSees } from './live.js';
 import { drawPeople, drawForm } from './people.js';
 import { drawSettings } from './about.js';
+import { drawFight } from './fight-setup.js';
 
 export const $ = (id) => document.getElementById(id);
 export const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k !== null && k !== undefined && k !== '')); return n; };
@@ -229,6 +230,7 @@ export function draw() {
   $('odds').textContent = own.bare || own.spec || own.wp || own.auto || own.vsN || own.times > 1 || !c.n ? '' : `Chance of at least one success: ${o.win}%.${r.safe ? '' : ` Of a botch: ${o.botch}%.`}`;
   $('keepBtn').hidden = !sheet || special || !base.traits.length || base.safe;
 
+  $('initBtn').textContent = role === 'GM' ? 'Fight' : 'Initiative'; // whoever runs the game starts one; the others roll
   drawSees();
   const none = c.n < 1 && !init && !own.wp && !own.auto;
   $('blocked').hidden = !(c.blocked && (c.n < 1 || /act/.test(c.blocked)));
@@ -256,6 +258,7 @@ async function roll() {
   const chosen = settings().design;
   const entry = cleanRoll({ v: 1, id: crypto.randomUUID(), at: Date.now(), who: sheet?.name || '', player, r: say, ...throwFor(say), sum: r.init ? '' : (c.parts.length > 1 || base.traits.some(Boolean) || special ? sumText(c.parts) : ''), kind: own.bare ? '' : r.kind, sees,
     title: r.title || base.traits.filter(Boolean).map(id => counted().parts[base.traits.indexOf(id)]?.[0]).filter(Boolean).join(' + '), design: chosen !== 'match' ? chosen : (sheet ? SPLATS[sheet.game] : 'neutral') });
+  if (entry && r.init && due()) Object.assign(entry, { fight: due(), sees: 'all' }); // a fight is on: it counts there, and everyone sees it
   if (!entry) { toast('That roll could not be made. Put it away and set it up again.'); return; }
   const next = r.damage && (say.d && !say.need && say.times === 1) ? { name: r.title, damage: r.damage } : null;
   if (r.moon && who) who.play.moon = r.moon;
@@ -270,6 +273,10 @@ async function roll() {
   const wrong = await sendRoll(entry);
   if (wrong) toast(wrong);
 }
+/** The fight that is on, and this player's character that still has to roll for it. */
+let fight = { f: null, me: '', runs: false, rolling: [] };
+const due = () => (role === 'GM' ? '' : fight.f?.list.find(p => p.owner === fight.me && !p.out && p.init === null && p.given === null && !fight.rolling.includes(p.id))?.id || '');
+const askFight = (what, more = {}) => here({ t: 'fight-do', do: what, ...more });
 /** A roll reached the log: ours after its dice landed, or somebody else's. */
 function arrived(entry) {
   if (!log.some(e => e.id === entry.id)) log = [entry, ...log].slice(0, 60);
@@ -324,13 +331,14 @@ function drawLatest() {
 function drawLog() {
   $('logBox').hidden = !log.length;
   $('log').replaceChildren(...log.map(e => el('li', { className: 'entry' }, el('time', { textContent: new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }),
-    e.hidden ? el('p', { className: 'who', textContent: `${e.player} rolled for the Storyteller` }) : el('div', {}, ...rollCard(e, false)))));
+    e.order ? el('p', { textContent: e.order }) : e.hidden ? el('p', { className: 'who', textContent: `${e.player} rolled for the Storyteller` }) : el('div', {}, ...rollCard(e, false)))));
 }
 /** The log that was kept, checked again. */
-const cleanLog = (l) => (Array.isArray(l) ? l : []).slice(0, 60).map(e => (e?.hidden === true ? { id: String(e.id), at: Number(e.at) || 0, hidden: true, player: String(e.player || '').slice(0, 40) } : cleanRoll(e))).filter(Boolean);
+const cleanLog = (l) => (Array.isArray(l) ? l : []).slice(0, 60).map(e => (e?.hidden === true ? { id: String(e.id), at: Number(e.at) || 0, hidden: true, player: String(e.player || '').slice(0, 40) } : typeof e?.order === 'string' ? { id: String(e.id), at: Number(e.at) || 0, order: e.order.slice(0, 1500) } : cleanRoll(e))).filter(Boolean);
 
 /* ---------- ready rolls ---------- */
 
+const opened = new Set(); // the groups this player opened, until the panel closes
 function drawPick() {
   const q = $('find').value.trim(), list = $('pickList');
   if (!sheet) return;
@@ -338,21 +346,27 @@ function drawPick() {
     let r = x.roll;
     if (x.special) return { ...x, lines: [x.say] };
     const c = count(sheet, r, { ...play(), wound: 0 });
-    return { ...x, lines: [`${c.parts.filter(p => p[0] !== 'bonus').map(p => p[0]).join(' + ')}, ${many(c.n, 'die', 'dice')}`] };
+    return { ...x, lines: [`${c.parts.filter(p => p[0] !== 'bonus').map(p => p[0]).join(' + ')}, ${many(c.n, 'die', 'dice')}`, x.group === 'Your attacks' ? 'attack serang fight' : ''] };
   });
   const card = (x) => {
     const mine = who.kept.find(k => x.group === 'Your own rolls' && k.name === x.name);
     const go = el('button', { type: 'button', className: 'pick', disabled: Boolean(x.off), onclick: () => (x.special ? setUpSpecial(x.special) : setUp(x.roll)) }, el('strong', { textContent: x.name }), el('span', { textContent: x.off || x.lines[0] }));
     return mine ? el('div', { className: 'pick-row' }, go, el('button', { type: 'button', className: 'btn square', textContent: '✕', ariaLabel: `Remove ${x.name}`, onclick: () => { who.kept = who.kept.filter(k => k !== mine); keep(); drawPick(); } })) : go;
   };
-  if (q) { const f = findRolls(q, all); list.replaceChildren(...(f.length ? f.map(card) : [el('p', { className: 'small', textContent: 'No ready roll for that. Go back and choose two traits.' })])); return; }
+  if (q) { const f = findRolls(q, all); list.replaceChildren(...(f.length ? f.map(card) : [el('p', { className: 'small', textContent: 'Nothing by that name. Try another word, or go back and choose two traits.' })])); return; }
   const groups = [...new Set(all.map(x => x.group))].sort((a, b) => order(a) - order(b));
-  list.replaceChildren(...groups.flatMap(g => [el('h2', { textContent: g }), ...all.filter(x => x.group === g).map(card)]));
+  // folded, so that the list is short enough to read; what is this player's own is open
+  list.replaceChildren(...groups.map(g => {
+    const box = el('details', { className: 'group', open: opened.has(g) || (!opened.size && /^Your/.test(g)) }, el('summary', { textContent: g }), el('div', {}, ...all.filter(x => x.group === g).map(card)));
+    box.querySelector('summary').addEventListener('click', () => setTimeout(() => { opened.clear(); list.querySelectorAll('details[open]').forEach(d => opened.add(d.firstChild.textContent)); }));
+    return box;
+  }));
 }
 const order = (g) => { const i = ['Your attacks', 'Your own rolls', `${GAMES[sheet.game]} rolls`, 'With the right powers', 'Fight', 'Notice', 'Talk', 'Moving', 'Making and knowing'].indexOf(g); return i < 0 ? 99 : i; };
+const PLAIN_INIT = () => ({ title: 'Initiative', init: true, traits: [], mod: 0, fixed: true, d: 6, advice: 'Type your Dexterity + Wits, and Celerity if you have it.' });
 /** Without a character there are three. */
 function drawPlainPick() {
-  const ready = [['Initiative', 'One die, plus Dexterity + Wits', () => setUp({ title: 'Initiative', init: true, traits: [], mod: 0, fixed: true, d: 6, advice: 'Type your Dexterity + Wits, and Celerity if you have it.' })],
+  const ready = [['Initiative', 'One die, plus Dexterity + Wits', () => setUp(PLAIN_INIT())],
     ['Damage', 'Difficulty 6, can’t botch', () => { setUp({ title: 'Damage', traits: [], mod: 3, d: 6, safe: true, kind: 'harm|', hurts: false, fixed: true }); }],
     ['Soak', 'Difficulty 6, can’t botch', () => { setUp({ title: 'Soak', traits: [], mod: 3, d: 6, safe: true, hurts: false, fixed: true }); }]];
   $('pickList').replaceChildren(...ready.map(([n, t, go]) => el('button', { type: 'button', className: 'pick', onclick: go }, el('strong', { textContent: n }), el('span', { textContent: t }))),
@@ -364,14 +378,16 @@ function drawPlainPick() {
 let person = null;
 export function show(name, arg) {
   person = arg || null;
-  for (const v of ['Roll', 'Pick', 'People', 'Form', 'Set']) $(`view${v}`).hidden = v !== name;
-  if (name === 'Pick') { $('find').value = ''; $('find').parentElement.hidden = !sheet; if (sheet) drawPick(); else drawPlainPick(); }
+  for (const v of ['Roll', 'Pick', 'Fight', 'People', 'Form', 'Set']) $(`view${v}`).hidden = v !== name;
+  if (name === 'Pick') { $('find').value = ''; $('find').hidden = !sheet; if (sheet) drawPick(); else drawPlainPick(); }
+  if (name === 'Fight') drawFight($('viewFight'), { fight: fight.f, runs: fight.runs, ask: askFight });
   if (name === 'People') drawPeople($('viewPeople'));
   if (name === 'Form') drawForm($('viewForm'), person);
   if (name === 'Set') drawSettings($('viewSet'), { again: () => here({ t: 'try-again' }), role });
   if (name === 'Roll') draw();
   scrollTo(0, 0);
-  if (name !== 'Roll') $(`view${name}`).querySelector('h1')?.focus?.();
+  if (name === 'Pick' && sheet && matchMedia('(pointer: fine)').matches) $('find').focus(); // on a phone the keyboard would cover the list
+  else if (name !== 'Roll') $(`view${name}`).querySelector('h1')?.focus?.();
 }
 let toastTimer = 0;
 export function toast(text) {
@@ -387,6 +403,7 @@ const int = (id, lo, hi) => Math.min(hi, Math.max(lo, Math.trunc(Number($(id).va
 $('whoBtn').addEventListener('click', () => show('People'));
 $('setBtn').addEventListener('click', () => show('Set'));
 $('readyBtn').addEventListener('click', () => show('Pick'));
+$('initBtn').addEventListener('click', () => (role === 'GM' ? show('Fight') : sheet ? setUpSpecial('init') : setUp(PLAIN_INIT())));
 $('clearRoll').addEventListener('click', fresh);
 $('rollForm').addEventListener('submit', (e) => { e.preventDefault(); roll(); });
 document.addEventListener('click', (e) => {
@@ -425,7 +442,7 @@ $('keepBtn').addEventListener('click', () => {
   if (who.kept.length >= 30) { toast('That is 30 rolls. Remove one first.'); return; }
   who.kept = [...who.kept.filter(k => k.name !== name), { name, traits: base.traits.filter(Boolean), mod: r.mod, d: r.d }];
   keep();
-  toast(`${name} is under Ready rolls now.`);
+  toast(`Saved: ${name}. It is under “What do you want to do?”`);
 });
 $('find').addEventListener('input', () => sheet && drawPick());
 $('clearLog').addEventListener('click', () => { log = []; latest = null; save(logName, []); here({ t: 'clear' }); drawLog(); drawLatest(); });
@@ -440,16 +457,20 @@ drawLog();
 joinHub({ sheet: fromSheet, draw, drawLatest, sees: draw, toast });
 const themed = (t) => { room = t?.mode === 'LIGHT' ? 'light' : 'dark'; dress(); };
 if (OBR.isAvailable) OBR.onReady(async () => {
-  const mine = await OBR.player.getConnectionId().catch(() => '');
-  OBR.broadcast.onMessage(HERE, ({ data, connectionId }) => {
-    if (!data || (mine && connectionId !== mine)) return;
+  let mine = await OBR.player.getConnectionId().catch(() => '');
+  OBR.broadcast.onMessage(HERE, async ({ data, connectionId }) => {
+    if (!mine) mine = await OBR.player.getConnectionId().catch(() => '');
+    if (!data || !mine || connectionId !== mine) return;
     if (data.t === 'log') { const [e] = cleanLog([data.entry]); if (e) arrived(e); }
+    if (data.t === 'fight') { const was = Boolean(fight.f); fight = { f: data.f, me: data.me, runs: data.runs, rolling: data.rolling || [] }; if (data.goSetup) { askFight('setup-seen'); show('Fight'); } else if (was !== Boolean(data.f) && !$('viewFight').hidden) show('Fight'); }
+    if (data.t === 'counted' && waiting?.id === data.id) { latest = waiting; waiting = null; draw(); drawLatest(); }
     if (data.t === 'kept' && !keeps) { log = cleanLog(data.log); drawLog(); if (data.kept?.people && !people.list.length) { people = cleanPeople(data.kept.people); readPerson(); fresh(); } }
   });
   logName = `log_${String(OBR.room.id).replace(/[^\w-]/g, '').slice(0, 60)}`;
   log = cleanLog(load(logName, []));
   drawLog();
   if (!keeps) { here({ t: 'hello' }); toast('This browser forgets characters after a reload. Allow site data for this page to keep them.'); }
+  askFight('hello');
   OBR.theme.getTheme().then(themed).catch(() => {});
   OBR.theme.onChange(themed);
   OBR.player.onChange(p => { player = p.name || ''; if (p.role !== role) { role = p.role; draw(); } });

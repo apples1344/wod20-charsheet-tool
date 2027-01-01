@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.47.0
+
+- **Botch 1.4.0: fights.** The Storyteller presses "Fight", ticks who is there, adds the others and calls for initiative. Everybody rolls on a strip over the map, and the strip then shows whose turn it is, to everyone.
+- Each player's die is thrown the moment they press, also when several do at once.
+- Declaring (slowest first) and rolling every turn are on; both can be changed for each fight.
+- The Storyteller can hide somebody as "?" or altogether, move, change or remove anybody, and undo. Going back never takes a roll away.
+- A soft sound and a mark on Botch's button say that it is your turn.
+- Nothing is lost when somebody reloads, and another Storyteller can take over.
+
+## 1.46.1
+
+- **Botch 1.3.1: security.** Botch now takes orders only from owlbear.rodeo itself. Before, another website could open it, pose as Owlbear Rodeo and put false rolls in that browser's log.
+- Messages between a player's own Botch pages are refused when it isn't certain who sent them. An old roll that is sent again is ignored.
+- A locked roll for the Storyteller no longer shows by its length how many dice it has.
+
+## 1.46.0
+
+- **Botch 1.3.0: nothing to hunt for.** "Ready rolls" is now "What do you want to do?": type sneak, lie or punch, in English or everyday Indonesian. Initiative has its own button on the first screen.
+- The list of rolls is folded into groups, with your own attacks and rolls open.
+
 ## 1.45.0
 
 - **Your sheet beside the map (Botch 1.2.0).** In an Owlbear Rodeo room, open Botch and press "Open my sheet". Your sheet opens in a small window and stays connected: health, points, werewolf form and rolls count in both places at once. Dots and XP are only changed on the sheet.

@@ -2,7 +2,7 @@
 import { el, button, show, dress, gameNow, forgetAll, toast } from './panel.js';
 import { settings, save } from './message.js';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.4.0';
 const link = (href, textContent) => el('a', { href, target: '_blank', rel: 'noopener noreferrer', textContent });
 
 export function drawSettings(host, { again, role }) {
@@ -30,6 +30,9 @@ export function drawSettings(host, { again, role }) {
       ...['Add your dots. That is how many dice you roll.', 'The Storyteller sets a difficulty from 2 to 10. Usually 6.', 'Each die at or above it is a success.', 'Each 1 takes one success away.', 'Nothing succeeded and a 1 shows? A botch.'].map(textContent => el('li', { textContent }))),
       el('p', { textContent: 'Willpower: one point, one success that no 1 can take away. Specialty: each 10 counts as two. Wounds take dice away from actions, not from soak.' }),
       el('p', { className: 'small', textContent: 'V20 p.246-253, W20 p.232-238, M20 p.386-395, C20 p.241-248. This is a short summary in our own words: your book and your Storyteller have the last word. The Wraith book was not checked, so it has no ready difficulties or soak.' })),
+    el('details', { className: 'card' }, el('summary', { textContent: 'Fights and the turn order' }), el('ul', {},
+      ...[...(role === 'GM' ? ['Press “Fight”, tick who is there, add the others and call for initiative. Then you only press Next.', 'Under the arrow you can move, change, hide or remove anybody, and undo.'] : []), 'When the Storyteller calls for initiative, a strip over the map asks you to roll. On your turn, say what you do, roll it, and press Done.', 'The arrow shows the whole order with its numbers, and a bonus for a Gift or a cantrip before you roll.', 'Delaying: say so and press Done. Act later that turn, whenever you choose. Extra actions come at the end of the turn.', 'With equal numbers the higher Dexterity + Wits goes first; if that is equal too, you act together.'].map(textContent => el('li', { textContent }))),
+      el('p', { className: 'small', textContent: 'V20 p.271-272, W20 p.267-269, M20 p.399-400, C20 p.275-276.' })),
     el('details', { className: 'card' }, el('summary', { textContent: 'Your sheet beside the map' }), el('ul', {},
       ...['“Open my sheet” opens your sheet in a small window. Whatever you mark there counts here at once, and the other way round.', 'You can minimize it or close Botch: they stay connected. Close the sheet and Botch goes on with what it knew last.', 'Dots and XP are only changed on the sheet.', 'It works when the room and the sheet are open in the same browser on the same device. On a phone, or with a sheet on another device, copy the character’s line instead.'].map(textContent => el('li', { textContent })))),
     el('details', { className: 'card' }, el('summary', { textContent: role === 'GM' ? 'For the Storyteller' : 'Who can see what' }), el('ul', {},
@@ -38,7 +41,7 @@ export function drawSettings(host, { again, role }) {
     el('section', { className: 'card about' }, el('h2', { textContent: `Botch ${VERSION}` }),
       el('p', {}, link('https://www.paradoxinteractive.com/games/world-of-darkness/community/dark-pack-agreement', ''), 'Portions of the materials are the copyrights and trademarks of Paradox Interactive AB, and are used with permission. All rights reserved. For more information please visit ', link('https://worldofdarkness.com', 'worldofdarkness.com'), '.'),
       el('p', { textContent: 'This is an unofficial fan creation and not official World of Darkness material. It is not affiliated with or endorsed by Paradox Interactive or Owlbear Rodeo. Free to use; no part of this tool is sold.' }),
-      el('h2', { textContent: 'Privacy' }), el('p', { textContent: 'No accounts, analytics, ads or cookies, and nothing is loaded from other websites. Your characters, settings and the log stay in this browser, and so does everything your sheet’s window and Botch tell each other. A roll you show goes to your room through Owlbear Rodeo: your name there, the character’s name, the traits rolled and the dice. Rolls for the Storyteller are locked first. Logs of rooms unused for 30 days are deleted. The web host keeps standard access logs, and Owlbear Rodeo has its own privacy policy.' }),
+      el('h2', { textContent: 'Privacy' }), el('p', { textContent: 'No accounts, analytics, ads or cookies, and nothing is loaded from other websites. Your characters, settings and the log stay in this browser, and so does everything your sheet’s window and Botch tell each other. A roll you show goes to your room through Owlbear Rodeo: your name there, the character’s name, the traits rolled and the dice. Rolls for the Storyteller are locked first. During a fight the turn order is kept in the room: names, initiative and whose turn it is, without anybody the Storyteller hides; it is wiped when the fight ends. Logs of rooms unused for 30 days are deleted. The web host keeps standard access logs, and Owlbear Rodeo has its own privacy policy.' }),
       forget(),
       el('p', {}, 'By apples1344. A sheet that works with it: ', link('https://wod20-charsheet-tool.vercel.app/', 'WoD20 Sheet'), '. ', link('https://github.com/apples1344/wod20-charsheet-tool', 'Source code'), '. Questions: theapples1344@gmail.com')));
   const logo = host.querySelector('.about a');

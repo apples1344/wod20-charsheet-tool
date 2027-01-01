@@ -150,7 +150,8 @@ function makePainter(canvas) {
   /** scene: { view: [w, h, eye, pixels for one unit], mid: [x, y], size, dice: [{ d, tone, seed }], show, alpha, time, design } */
   return {
     gl,
-    paint(s) {
+    /** `over`: on top of what this frame has already. */
+    paint(s, over = false) {
       const W = canvas.width, H = canvas.height, qw = Math.max(1, W >> 2), qh = Math.max(1, H >> 2);
       if (qw !== sw || qh !== sh) {
         sw = qw; sh = qh; gl.bindTexture(gl.TEXTURE_2D, soft);
@@ -167,7 +168,7 @@ function makePainter(canvas) {
       gl.bindBuffer(gl.ARRAY_BUFFER, mesh); gl.enableVertexAttribArray(shade.a.aPos); gl.vertexAttribPointer(shade.a.aPos, 3, gl.FLOAT, false, FLOATS * 4, 0);
       for (const x of [...s.dice].sort((a, b) => b.d[2] - a.d[2])) { gl.uniform1f(shade.u.uDark, 0.75 / (1 + Math.max(0, x.d[2] - 1) * 0.35)); put(shade, x.d); gl.drawArrays(gl.TRIANGLES, 0, CORNERS); }
       off(shade);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clear(over ? gl.DEPTH_BUFFER_BIT : gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.useProgram(blur.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, soft); gl.uniform1i(blur.u.uTex, 0); gl.uniform2f(blur.u.uPx, 1.3 / sw, 1.3 / sh); gl.uniform1f(blur.u.uAlpha, s.alpha);
       useQuad(blur); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); off(blur);
@@ -265,7 +266,8 @@ export function throwDice(values, o) {
     cancelAnimationFrame(raf);
     removeEventListener('pointerdown', skip, true); removeEventListener('keydown', skip, true); removeEventListener('resize', end);
     if (live?.end === end) live = null;
-    c.classList.remove('is-on');
+    c.classList.toggle('is-on', tosses.length > 0);
+    if (tosses.length) requestAnimationFrame(tossed);
     if (painter) { painter.gl.clearColor(0, 0, 0, 0); painter.gl.clear(painter.gl.COLOR_BUFFER_BIT); }
     done(); o.onGone?.();
   };
@@ -294,12 +296,65 @@ export function throwDice(values, o) {
     scene.alpha = 1 - Math.min(1, Math.max(0, (t - land - stay) / fade));
     if (!painter || t >= land + stay + fade) { if (gaps.length > 5 && gaps.sort((x, y) => x - y)[gaps.length >> 1] > 80) o.onSlow?.(); end(); return; }
     painter.paint(scene);
+    drawTosses(now);
     raf = requestAnimationFrame(tick);
   };
   addEventListener('pointerdown', skip, true); addEventListener('keydown', skip, true); addEventListener('resize', end);
   live = { end };
   raf = requestAnimationFrame(tick);
   return plan;
+}
+
+/* ---------- one die for each of several people, whenever each of them presses ---------- */
+
+const tosses = [];
+/** Where a die is between two steps of its path. */
+function between(plan, seconds) {
+  const f = Math.min(plan.path.length - 1, seconds / FRAME), i = Math.floor(f), k = f - i, p = plan.path[i][0], q = plan.path[Math.min(i + 1, plan.path.length - 1)][0];
+  const s = p[3] * q[3] + p[4] * q[4] + p[5] * q[5] + p[6] * q[6] < 0 ? -1 : 1, m = p.map((v, z) => (z < 3 ? v + (q[z] - v) * k : v + (q[z] * s - v) * k)), l = Math.hypot(m[3], m[4], m[5], m[6]);
+  for (let z = 3; z < 7; z++) m[z] /= l;
+  return m;
+}
+function drawTosses(now, first = false) {
+  for (const t of [...tosses]) {
+    const at = now - (t.start ||= now);
+    if (at >= t.land && !t.landed) { t.landed = true; t.onLand?.(); }
+    if (!painter || at >= t.land + t.stay + 350) { tosses.splice(tosses.indexOf(t), 1); t.onGone?.(); continue; }
+    Object.assign(t.scene, { time: now / 1000, alpha: 1 - Math.max(0, (at - t.land - t.stay) / 350) });
+    t.scene.dice[0].d = between(t.plan, at / 1000 * t.speed);
+    painter.paint(t.scene, !first);
+    first = false;
+  }
+  return first;
+}
+let paintedAt = 0;
+function tossed(now) {
+  if (live) return; // the big throw draws them along
+  if (drawTosses(now, true) && painter) { painter.gl.clearColor(0, 0, 0, 0); painter.gl.clear(painter.gl.COLOR_BUFFER_BIT); }
+  const c = canvasOf();
+  if (!tosses.length) { c.classList.remove('is-on'); paintedAt = 0; return; }
+  if (paintedAt) tosses.forEach(t => { t.gaps.push(now - paintedAt); if (t.gaps.length === 12 && [...t.gaps].sort((a, b) => a - b)[6] > 90) t.onSlow?.(); });
+  paintedAt = now;
+  requestAnimationFrame(tossed);
+}
+/**
+ * One die in its own part of the page, beside any others. Returns where it will lie, in pixels.
+ * @param {number} value
+ * @param {{ design:string, fast?:boolean, sound?:boolean, stay?:number, area:{left,top,width,height}, onLand?:Function, onGone?:Function, onSlow?:Function }} o
+ */
+export function tossDie(value, o) {
+  if (!canThrow()) return null;
+  const c = canvasOf(), W = innerWidth, H = innerHeight, dpr = Math.min(1.75, devicePixelRatio || 1), a = o.area, px = Math.max(20, Math.min(40, Math.min(a.width, a.height) / 4.4));
+  if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  const plan = planThrow([value], a.width / px / 2, a.height / px / 2), speed = o.fast ? 2.3 : 1.3, x = a.left + a.width / 2, y = a.top + a.height / 2, end = plan.path[plan.path.length - 1][0];
+  if (o.sound) {
+    try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); plan.hits.slice(0, 6).forEach(([t, loud]) => knock(t / speed, loud * 0.7)); } catch (e) { /* no sound here */ }
+  }
+  tosses.push({ plan, speed, land: plan.time / speed * 1000, stay: o.stay ?? 2200, gaps: [], onLand: o.onLand, onGone: o.onGone, onSlow: o.onSlow,
+    scene: { view: [W, H, Math.max(W, H) / px * 1.15, px], size: 1, design: DESIGNS[o.design] || DESIGNS.neutral, show: 0, alpha: 1, time: 0, mid: [x / W * 2 - 1, 1 - y / H * 2], dice: [{ d: plan.path[0][0], tone: 'neutral', seed: Math.random() * 10 }] } });
+  c.classList.add('is-on');
+  if (tosses.length === 1 && !live) requestAnimationFrame(tossed);
+  return { x: x + end[0] * px, y: y - end[1] * px, r: px * 1.2, land: plan.time / speed * 1000 };
 }
 
 /** One still picture of a design. The pictures in the roller (dice-designs.webp) were made with it. */

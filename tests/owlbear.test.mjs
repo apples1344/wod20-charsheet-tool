@@ -180,3 +180,21 @@ test('the sheet works offline without the owlbear folder', () => {
   const dir = new URL('../assets/js/', import.meta.url);
   for (const f of fs.readdirSync(dir)) assert.ok(!/from '[^']*owlbear\//.test(fs.readFileSync(new URL(f, dir), 'utf8')), f);
 });
+
+test('everyday words find the roll', async () => {
+  const { findRolls } = await import('../assets/js/find-roll.js');
+  for (const [k, words] of Object.entries({ vampire_abbess: { initiative: 'Initiative', inisiatif: 'Initiative', giliran: 'Initiative', 'got hit': 'Soak damage', tahan: 'Soak damage', sembunyi: 'Sneak', bohong: /lie/i, menghindar: 'Dodge', elak: 'Dodge', marah: 'Resist frenzy', attack: /Sword|Punch|Kick|Shoot|weapon/, serang: /Sword|Punch|Shoot|weapon/ }, mortal_reporter: { inisiatif: 'Initiative', pukul: /Punch|Soak/, tembak: 'Shoot', lari: 'Chase or flee', menembak: 'Shoot', berbohong: 'Lie', bersembunyi: 'Sneak', memanjat: 'Climb' } })) {
+    const { sheet } = C.readLine(line(SAMPLE_CHARACTERS[k]));
+    const all = C.readyRolls(sheet, {}).map(x => ({ ...x, lines: [x.say || '', x.group === 'Your attacks' ? 'attack serang fight' : ''] }));
+    for (const [w, want] of Object.entries(words)) { const got = findRolls(w, all)[0]?.name || ''; assert.ok(want instanceof RegExp ? want.test(got) : got === want, `${k}: ${w} gave ${got}`); }
+  }
+});
+
+test('only Owlbear Rodeo is believed, and a locked roll does not show its size', async () => {
+  const { isOwlbear, readRef } = await import('../owlbear/obr.js');
+  for (const good of ['https://owlbear.rodeo', 'https://www.owlbear.rodeo']) assert.ok(isOwlbear(good, 'wod20-charsheet-tool.vercel.app'), good);
+  for (const bad of ['https://evil.com', 'https://owlbear.rodeo.evil.com', 'https://evilowlbear.rodeo', 'http://owlbear.rodeo', 'https://owlbear.rodeo@evil.com', 'http://localhost:1', 'null', '*', '']) assert.ok(!isOwlbear(bad, 'wod20-charsheet-tool.vercel.app'), bad);
+  assert.equal(readRef(`?obrref=${btoa('https://evil.com room')}`).origin, '');
+  const gm = await M.makeKeys(), length = async (n) => (await M.seal(M.cleanRoll({ v: 1, id: 'length-roll', r: { n, d: 6 }, dice: [Array(n).fill(7)] }), [{ connectionId: 'gm', key: gm.open }])).boxes[0].box.length;
+  assert.equal(await length(1), await length(30));
+});

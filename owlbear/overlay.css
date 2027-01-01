@@ -10,3 +10,4 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
 .over-more { margin-top: 4px !important; }
 .over-card.is-good { border-top-color: #3fae6b; } .over-card.is-good .over-title { color: #8fe0ae; }
 .over-card.is-botch { border-top-color: #e0484d; } .over-card.is-botch .over-title { color: #ff9a96; }
+.over-tag { position: fixed; z-index: 1; margin: 0; transform: translateX(-50%); max-width: 180px; padding: 4px 12px; border-radius: 999px; border: 1px solid #857d87; background: #1c1a1d; color: #f3eff0; font: 700 16px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

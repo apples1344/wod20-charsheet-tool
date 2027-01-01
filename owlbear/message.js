@@ -11,6 +11,9 @@ export const ROLL = `${ID}/roll`; // to everyone else in the room
 export const HERE = `${ID}/here`; // between this player's own pages
 export const PUBLIC_KEY = `${ID}/key`; // a Storyteller's public key, for rolls nobody else may read
 export const OVERLAY = `${ID}/dice`;
+export const STRIP = `${ID}/strip`;
+export const FIGHT = `${ID}/fight`; // in the room: the turn order, for everyone
+export const ASK = `${ID}/ask`; // from a player to whoever runs the fight
 
 /* ---------- a roll on its way ---------- */
 
@@ -23,7 +26,7 @@ export function cleanRoll(m) {
   if (n * r.times > MOST_DICE * 5) return null;
   return {
     v: 1, id: m.id, at: Number.isFinite(m.at) ? m.at : Date.now(), who: plain(m.who, 40), player: plain(m.player, 40), title: plain(m.title, 60), sum: plain(m.sum, 200),
-    kind: cleanKind(m.kind), design: Object.hasOwn(DESIGNS, m.design) ? m.design : 'neutral', r, dice: m.dice.map(l => [...l]), vs: [...(m.vs || [])], sees: ['all', 'gm', 'me'].includes(m.sees) ? m.sees : 'all'
+    kind: cleanKind(m.kind), design: Object.hasOwn(DESIGNS, m.design) ? m.design : 'neutral', r, dice: m.dice.map(l => [...l]), vs: [...(m.vs || [])], ...(r.init && typeof m.fight === 'string' && /^[\w-]{1,40}$/.test(m.fight) ? { fight: m.fight } : {}), sees: ['all', 'gm', 'me'].includes(m.sees) ? m.sees : 'all'
   };
 }
 
@@ -42,7 +45,9 @@ export async function makeKeys() {
 }
 /** Locks a roll for each of these Storytellers: [{ connectionId, key }]. */
 export async function seal(roll, to) {
-  const mine = await makeKeys(), text = new TextEncoder().encode(JSON.stringify(roll)), boxes = [];
+  const mine = await makeKeys(), plainText = JSON.stringify(roll), boxes = [];
+  // filled up with spaces, so that the length of the locked message doesn't tell how many dice are in it
+  const text = new TextEncoder().encode(plainText.padEnd(Math.ceil(plainText.length / 1024) * 1024));
   for (const t of to) {
     try {
       const iv = crypto.getRandomValues(new Uint8Array(12));

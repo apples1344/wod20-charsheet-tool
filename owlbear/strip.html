@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Botch, turn order</title>
+  <link rel="stylesheet" href="./strip.css">
+  <script type="module" src="./strip.js"></script>
+</head>
+<body>
+  <div id="strip" hidden>
+    <div class="line">
+      <p class="say" role="status"><b id="what"></b><small id="then"></small></p>
+      <ol id="row" class="row" aria-hidden="true"></ol>
+      <div id="acts" class="acts"></div>
+      <button type="button" id="fold" class="btn square" aria-expanded="false" aria-controls="all"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"></path></svg></button>
+    </div>
+    <div id="all" hidden></div>
+  </div>
+</body>
+</html>
