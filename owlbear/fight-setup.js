@@ -2,9 +2,8 @@
 import OBR from './obr.js';
 import { el, button, show, toast } from './panel.js';
 import { load, save } from './message.js';
+import { KINDS, cleanNpc } from './npc.js';
 
-/* The same starting points as on the website's Storyteller screen: [label, Dexterity + Wits]. Not from any book. */
-const KINDS = [['Ordinary person', 4], ['Tough', 5], ['Trained fighter', 6], ['Something worse', 8]];
 const SHOW = [['name', 'Name and number'], ['mask', 'Only “?”'], ['none', 'Nothing']];
 let rows = []; // what is filled in, until it is used
 const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.trunc(Number(v)) || 0));
@@ -24,7 +23,7 @@ export async function drawFight(host, { fight, runs, ask }) {
         el('label', {}, 'Dexterity + Wits', el('input', { type: 'number', inputMode: 'numeric', min: 0, max: 40, value: r.rating, oninput: (e) => { r.rating = int(e.target.value, 0, 40); } })), r.owner ? '' : el('label', {}, 'Players see', sees), el('label', {}, 'Who rolls', who))));
   }));
   const list = () => [...ticks.filter(t => t.box.checked).map(({ p }) => ({ id: crypto.randomUUID(), owner: p.id, player: p.name, name: p.name, given: null, show: 'name' })),
-    ...rows.filter(r => r.name.trim()).map(r => ({ id: crypto.randomUUID(), owner: r.owner, player: party.find(p => p.id === r.owner)?.name || '', name: r.n > 1 ? `${r.name.trim()} (${r.n})` : r.name.trim(), given: r.rating, show: r.owner ? 'name' : r.show }))];
+    ...rows.filter(r => r.name.trim()).map(r => ({ id: crypto.randomUUID(), owner: r.owner, player: party.find(p => p.id === r.owner)?.name || '', name: r.n > 1 ? `${r.name.trim()} (${r.n})` : r.name.trim(), given: r.rating, show: r.owner ? 'name' : r.show, ...(r.owner ? {} : { npc: cleanNpc(r, r.n) }) }))];
   const radio = (value, text, note, on) => el('label', { className: 'tick' }, el('input', { type: 'radio', name: 'mode', value, checked: on }), el('span', {}, text, el('small', { textContent: note })));
   const declare = el('input', { type: 'checkbox', checked: old?.declare !== false });
   const go = button(fight ? 'Add to the fight' : 'Call for initiative', () => {
@@ -33,18 +32,18 @@ export async function drawFight(host, { fight, runs, ask }) {
     if (fight) ask('add', { list: l });
     else {
       const mode = host.querySelector('input[name="mode"]:checked')?.value || 'turn';
-      save('cast', { mode, declare: declare.checked, rows: rows.map(({ name, n, rating, show: s }) => ({ name, n, rating, show: s })) });
+      save('cast', { mode, declare: declare.checked, rows: rows.map(({ owner, open, ...r }) => r) });
       ask('start', { set: { mode, declare: declare.checked, list: l } });
     }
     rows = [];
     show('Roll');
   }, 'main');
   draw();
-  const again = !fight && !rows.length && Array.isArray(old?.rows) && old.rows.length ? button(`Same people again: ${old.rows.map(r => (r.n > 1 ? `${r.name} (${r.n})` : r.name)).join(', ').slice(0, 80)}`, () => { rows = old.rows.slice(0, 20).map(r => ({ name: String(r.name).slice(0, 34), n: int(r.n, 1, 50), rating: int(r.rating, 0, 40), show: SHOW.some(([v]) => v === r.show) ? r.show : 'name', owner: '' })); again.remove(); draw(); }, 'wide') : '';
+  const again = !fight && !rows.length && Array.isArray(old?.rows) && old.rows.length ? button(`Same people again: ${old.rows.map(r => (r.n > 1 ? `${r.name} (${r.n})` : r.name)).join(', ').slice(0, 80)}`, () => { rows = old.rows.slice(0, 20).map(r => ({ ...cleanNpc({ ...r, h: null }), h: undefined, name: String(r.name).slice(0, 34), n: int(r.n, 1, 50), rating: int(r.rating, 0, 40), show: SHOW.some(([v]) => v === r.show) ? r.show : 'name', owner: '' })); again.remove(); draw(); }, 'wide') : '';
   host.replaceChildren(el('div', { className: 'view-head' }, button('← Back', () => show('Roll')), el('h1', { textContent: fight ? 'Add to the fight' : 'Fight' })),
     ...(fight && !runs ? [el('p', { className: 'card small', textContent: 'Another Storyteller runs this fight. Press the text on the turn order to take it over.' })] : [
       el('section', { className: 'card' }, el('h2', { textContent: 'Players' }), ...(ticks.length ? ticks.map(({ p, box }) => el('label', { className: 'tick' }, box, el('span', { textContent: p.name }))) : [el('p', { className: 'small', textContent: fight ? 'Everyone in the room is in it.' : 'Nobody else is in the room yet. You can add them later.' })])),
-      el('section', { className: 'card' }, el('h2', { textContent: 'Everyone else' }), cast, again, el('p', { className: 'small', textContent: 'Tap to add. Several of a kind share one roll.' }), el('div', { className: 'pair' }, ...KINDS.map(([name, rating]) => button(`+ ${name}`, () => { const r = rows.find(x => x.name === name); if (r) r.n++; else rows.push({ name, n: 1, rating, show: 'name', owner: '' }); draw(); })))),
+      el('section', { className: 'card' }, el('h2', { textContent: 'Everyone else' }), cast, again, el('p', { className: 'small', textContent: 'Tap to add. Several of a kind share one roll.' }), el('div', { className: 'pair' }, ...KINDS.map(k => button(`+ ${k.name}`, () => { const r = rows.find(x => x.name === k.name); if (r) r.n++; else rows.push({ ...k, n: 1, show: 'name', owner: '' }); draw(); })))),
       ...(fight ? [] : [el('section', { className: 'card' }, el('fieldset', {}, el('legend', { textContent: 'Roll initiative' }), radio('turn', 'Every turn', '', old?.mode !== 'fight'), radio('fight', 'Once per fight', '', old?.mode === 'fight')), el('label', { className: 'tick' }, declare, el('span', {}, 'Declare before acting', el('small', { textContent: 'slowest first. Off: decide on your turn' }))))]),
       go]));
 }

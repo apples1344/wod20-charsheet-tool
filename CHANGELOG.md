@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.48.0
+
+- **Botch 1.5.0: the Storyteller's people.** In the list of a fight, tap one of your own for attack, dodge, damage and soak with the dice counted, and for health. Wounds take dice off by themselves, and a hit puts its extra successes into the damage.
+- A group has a health track for each of them. When all are down, they leave the order.
+- These rolls are yours alone until you tick "Players see these rolls". Health and numbers never leave the Storyteller's browser.
+- "Same people again" remembers the numbers you changed.
+
 ## 1.47.1
 
 - **Botch 1.4.1: the turn order out of the way.** It is half as wide and sits at the top in the middle; on a phone just above Owlbear's bottom bar, clear of its tools and of Botch's window. Before, it landed on top of Botch, because Owlbear does not say how wide the screen is.

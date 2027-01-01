@@ -2,7 +2,7 @@
 import OBR from './obr.js';
 import { HERE, cleanRoll, load, save, settings, keeps } from './message.js';
 import { sendRoll } from './send.js';
-import { tidy, throwFor } from './dice-rules.js';
+import { tidy, throwFor, WOUNDS } from './dice-rules.js';
 import { readLine, specials, count, sumText, woundsOnSheet, formOnSheet, SPLATS } from './character.js';
 import { read, wake, find, missing } from './order.js';
 import { fromUs, tell, pagesIn } from '../assets/js/window-link.js';
@@ -101,7 +101,7 @@ function typed() { const i = $('number'), n = Math.trunc(Number(i.value)); if (i
 
 /* ---------- drawing ---------- */
 
-let last = '', lastAll = '', was = '', opened = false, mini = false, fixed = false;
+let last = '', lastAll = '', was = '', opened = false, mini = false, fixed = false, seenByAll = false, tallest = 420, npc = null, nowFor = '';
 /** Draws only what changed, so that a press or a half-typed number is never lost to somebody else's news. */
 function draw() {
   $('strip').hidden = !f;
@@ -133,26 +133,36 @@ function draw() {
   if (opened && !mini) all();
   size();
 }
+/** "Wounded", or for a group "2 of 3 standing". */
+const hurtOf = (h) => (h.length > 1 ? `${h.filter(t => t.length < 7).length} of ${h.length} standing` : WOUNDS[h[0].length][0].toLowerCase());
 const SHOW = [['name', 'Name and number'], ['mask', 'Only “?”'], ['none', 'Nothing']];
 function all() {
-  const own = runs ? null : f.list.find(p => mine(p) && !p.out && p.init === null), key = JSON.stringify([f, runs, undo, me, role, rolling, bonus, own && add(own)]);
+  const own = runs ? null : f.list.find(p => mine(p) && !p.out && p.init === null), key = JSON.stringify([f, runs, undo, me, role, rolling, bonus, own && add(own), seenByAll, Boolean(npc)]);
   if (key === lastAll) return;
   lastAll = key;
   const host = $('all'), top = host.scrollTop, open = new Set([...host.querySelectorAll('details[open]')].map(d => d.dataset.id)), on = host.contains(document.activeElement) ? document.activeElement.dataset.key : '', half = on && document.activeElement.value;
+  // with the list open, whoever of the Storyteller's people acts now is open too
+  const nowIs = f.now.join(), act = find(f, f.now[0]);
+  let scroll = '';
+  if (runs && nowIs !== nowFor) { open.delete(nowFor.split(',')[0]); nowFor = nowIs; if (act?.npc) { open.add(act.id); scroll = act.id; } }
   const keyed = (n, k) => { n.dataset.key = k; return n; };
   const line = (p, i) => {
     const sum = p.init === null ? (p.name === '?' && !runs ? '?' : rolling.includes(p.id) ? '…' : '') : String(p.init);
-    const state = [f.now.includes(p.id) ? 'acts now' : p.out ? 'out of the fight' : p.late ? 'from the next turn' : p.went ? 'done' : '', p.init !== null ? `die ${p.die} ${signed(p.init - p.die)}` : (f.stage === 'roll' && !p.out && p.name !== '?' ? 'has not rolled' : ''), runs && p.show === 'mask' ? 'players see “?”' : '', runs && p.show === 'none' ? 'players see nothing' : ''].filter(Boolean).join(', ');
+    const state = [f.now.includes(p.id) ? 'acts now' : p.out ? 'out of the fight' : p.late ? 'from the next turn' : p.went ? 'done' : '', p.init !== null ? `die ${p.die} ${signed(p.init - p.die)}` : (f.stage === 'roll' && !p.out && p.name !== '?' ? 'has not rolled' : ''), runs && p.show === 'mask' ? 'players see “?”' : '', runs && p.show === 'none' ? 'players see nothing' : '', p.npc && p.npc.h.some(Boolean) ? hurtOf(p.npc.h) : ''].filter(Boolean).join(', ');
     const text1 = [el('span', {}, p.name, el('small', { textContent: state })), el('span', { className: 'num', textContent: sum })], item = el('li', { className: `who${f.now.includes(p.id) ? ' is-now' : ''}` });
     if (!runs) { item.append(...text1); return item; }
     const num = keyed(el('input', { type: 'number', inputMode: 'numeric', min: -20, max: 120, value: p.init ?? '', onchange: () => { if (num.value !== '') ask('change', { id: p.id, to: { init: Number(num.value) } }); } }), `n${p.id}`);
     const show = keyed(el('select', { onchange: () => ask('change', { id: p.id, to: { show: show.value } }) }, ...SHOW.map(([value, textContent]) => el('option', { value, textContent }))), `s${p.id}`);
     show.value = p.show;
     const text = keyed(el('input', { type: 'text', maxLength: 40, value: p.name, onchange: () => ask('change', { id: p.id, to: { name: text.value } }) }), `t${p.id}`);
-    const box = el('details', { open: open.has(p.id), ontoggle: size }, el('summary', { className: 'who-line' }, ...text1), el('div', { className: 'tools' },
+    const sheet = p.npc && npc ? npc.npcBox(p, { el, button, keyed, ask, here, name, shown: seenByAll === true, redraw: () => { lastAll = ''; draw(); } }) : null;
+    const tools = el('div', { className: 'tools' },
       ...(f.stage === 'roll' ? [] : [keyed(button('Move up', () => ask('move', { id: p.id, by: -1 })), `u${p.id}`), keyed(button('Move down', () => ask('move', { id: p.id, by: 1 })), `d${p.id}`)]),
       el('label', {}, 'Initiative', num), el('label', {}, 'Name', text), p.owner ? '' : el('label', {}, 'Players see', show),
-      keyed(button(p.out ? 'Back in the fight' : 'Out of the fight', () => ask(p.out ? 'in' : 'out', { id: p.id })), `o${p.id}`), keyed(button('Remove', () => ask('remove', { id: p.id }), 'danger'), `r${p.id}`)));
+      keyed(button(p.out ? 'Back in the fight' : 'Out of the fight', () => ask(p.out ? 'in' : 'out', { id: p.id })), `o${p.id}`), keyed(button('Remove', () => ask('remove', { id: p.id }), 'danger'), `r${p.id}`));
+    const more = sheet ? el('details', { className: 'more', open: open.has(`m${p.id}`), ontoggle: size }, el('summary', { textContent: 'Change numbers, name or place' }), el('div', { className: 'tools' }, ...sheet.numbers), tools) : null;
+    if (more) more.dataset.id = `m${p.id}`;
+    const box = el('details', { open: open.has(p.id), ontoggle: size }, el('summary', { className: 'who-line' }, ...text1), sheet?.main, more || tools);
     box.dataset.id = p.id;
     item.append(box);
     return item;
@@ -165,7 +175,7 @@ function all() {
     kids.push(el('div', { className: 'step' }, el('span', {}, 'Bonus', el('small', { textContent: a.need ? 'For a Gift, a cantrip and the like' : `${a.text}. A Gift or a cantrip? Add it here` })), less, el('b', { textContent: bonus > 0 ? `+${bonus}` : String(bonus).replace('-', '−') }), more));
     if (a.typed) kids.push(el('div', { className: 'foot' }, keyed(button('Another Dexterity + Wits', () => { save('plain', null); draw(); }), 'plain')));
   }
-  if (runs) kids.push(el('p', { className: 'tip', textContent: 'Tap a name to move, change or hide it.' }));
+  if (runs) kids.push(el('p', { className: 'tip', textContent: 'Tap a name for rolls, health and changes.' }));
   kids.push(el('ol', {}, ...f.list.map(line)));
   const foot = el('div', { className: 'foot' });
   if (runs) foot.append(...[undo ? keyed(button('Undo', () => ask('undo')), 'undo') : '', keyed(button('Add somebody', () => ask('setup')), 'add'), keyed(button('End fight', () => sure(foot)), 'end')].filter(Boolean));
@@ -173,7 +183,9 @@ function all() {
   else if (!f.list.some(mine)) foot.append(el('p', { textContent: 'You are not in this fight. Tell the Storyteller if you should be.' }));
   if (foot.childNodes.length) { if (runs) kids.unshift(foot); else kids.push(foot); }
   host.replaceChildren(...kids);
+  host.style.maxHeight = fixed ? '' : `${tallest}px`;
   host.scrollTop = top;
+  if (scroll) host.querySelector(`[data-id="${CSS.escape(scroll)}"]`)?.parentElement.scrollIntoView({ block: 'start' });
   const again = on && [...host.querySelectorAll('[data-key]')].find(n => n.dataset.key === on);
   if (again) { again.focus(); if (again.type === 'text' || again.type === 'number') again.value = half; }
 }
@@ -206,12 +218,15 @@ if (OBR.isAvailable) OBR.onReady(async () => {
   OBR.broadcast.onMessage(HERE, async ({ data: m, connectionId }) => {
     if (!id) id = await OBR.player.getConnectionId().catch(() => '');
     if (!m || !id || connectionId !== id) return;
+    if (m.t === 'log' && npc?.landed(m.entry)) { lastAll = ''; draw(); }
     if (m.t === 'keep' && !keeps && m.name === 'people') { people = m.value; draw(); }
     if (m.t === 'kept' && !keeps && m.kept?.people) { people = m.kept.people; draw(); }
     if (m.t !== 'fight') return;
     const g = m.f ? (m.runs ? wake(m.f) : read(m.f) || wake(m.f)) : null;
     if (!g || g.round !== f?.round || g.serial !== f?.serial || g.list.length !== f?.list.length || pressed.startsWith('roll') || !pressed) pressed = '';
-    if (m.ui) ({ open: opened, mini, bonus } = m.ui);
+    if (m.ui) ({ open: opened, mini, bonus, show: seenByAll = false } = m.ui);
+    if (m.tall) tallest = m.tall;
+    if (runs && !npc) import('./strip-npc.js').then(x => { npc = x; lastAll = ''; draw(); }).catch(() => {});
     fixed = Boolean(m.fixed);
     f = g; me = m.me; role = m.role; runs = m.runs; undo = m.undo; rolling = Array.isArray(m.rolling) ? m.rolling : [];
     draw();

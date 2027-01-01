@@ -29,3 +29,9 @@ label { display: grid; gap: 4px; font-size: 14px; color: var(--soft); } input, s
 @media (forced-colors: active) { .who.is-now { outline: 2px solid Highlight; outline-offset: -2px; } }
 /* on a phone the window keeps its height and the list scrolls inside */
 .is-tall #strip { height: 100vh; display: flex; flex-direction: column; } .is-tall #all { flex: 1; min-height: 0; max-height: none; }
+.npc { display: grid; gap: 8px; padding-bottom: 8px; } .rolls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .rolls .btn { padding: 4px; font-size: 14px; } .rolls .btn small { display: block; font-size: 12px; font-weight: 400; color: inherit; } @media (max-width: 420px) { .rolls { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.said { margin: 0; min-height: 20px; font-size: 16px; font-weight: 600; } .steppers { display: flex; flex-wrap: wrap; gap: 8px 16px; } .stepper { display: flex; align-items: center; gap: 4px; flex: 1 1 200px; } .stepper span { flex: 1; font-size: 14px; color: var(--soft); } .stepper b { min-width: 30px; text-align: center; }
+.show { display: flex; align-items: center; gap: 8px; min-height: 44px; } .show input { width: 24px; height: 24px; min-height: 0; flex: none; }
+.hits { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); } .boxes { display: flex; gap: 4px; } .boxes i { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--edge); border-radius: 4px; font-style: normal; font-weight: 700; }
+.more > summary { min-height: 44px; align-content: center; font-size: 14px; color: var(--soft); cursor: pointer; }
+@media (max-width: 420px) { .steppers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .steppers .stepper { flex-wrap: wrap; } .steppers .stepper span { flex: 1 1 100%; } }

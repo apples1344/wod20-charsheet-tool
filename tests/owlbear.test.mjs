@@ -198,3 +198,12 @@ test('only Owlbear Rodeo is believed, and a locked roll does not show its size',
   const gm = await M.makeKeys(), length = async (n) => (await M.seal(M.cleanRoll({ v: 1, id: 'length-roll', r: { n, d: 6 }, dice: [Array(n).fill(7)] }), [{ connectionId: 'gm', key: gm.open }])).boxes[0].box.length;
   assert.equal(await length(1), await length(30));
 });
+
+test('the Storyteller’s own rolls are hidden unless the box is exactly ticked', () => {
+  const strip = fs.readFileSync(at('strip.js'), 'utf8'), npc = fs.readFileSync(at('strip-npc.js'), 'utf8');
+  assert.match(strip, /shown: seenByAll === true/);
+  assert.equal((strip.match(/(?:let|const|,)\s*seenByAll\s*=/g) || []).length, 1, 'no second thing by that name');
+  assert.match(npc, /all = shown === true;/);
+  assert.match(npc, /sees: all \? 'all' : 'me'/);
+  assert.match(npc, /if \(all\) sendRoll\(e\);/);
+});

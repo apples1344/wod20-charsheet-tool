@@ -23,7 +23,7 @@ export function openKeeper(api) {
 
   function tell() {
     const f = view();
-    api.here({ t: 'fight', f, me: me(), role: api.role(), runs: Boolean(mine), undo: hist.length > 0, rolling: [...rolling.keys()], goSetup, ui, fixed: Boolean(here?.fixed) });
+    api.here({ t: 'fight', f, me: me(), role: api.role(), runs: Boolean(mine), undo: hist.length > 0, rolling: [...rolling.keys()], goSetup, ui, fixed: Boolean(here?.fixed), tall: Math.max(300, Math.min(560, (screen?.h || 700) - 130)) });
   }
   function shown() {
     const f = view();
@@ -73,7 +73,7 @@ export function openKeeper(api) {
     screen = { wide, w: fits(got?.w) ? got.w + 32 : wide, h: fits(got?.h) && got.h < 2600 ? got.h + 32 : 0 };
     return screen;
   }
-  const kept = load('strip', {}) || {}, ui = { open: kept.open === true, mini: kept.mini === true, bonus: 0 };
+  const kept = load('strip', {}) || {}, ui = { open: kept.open === true, mini: kept.mini === true, show: kept.show === true, bonus: 0 };
   /** On a wide screen at the top in the middle. On a phone just above Owlbear's bottom bar, clear of its tools and of Botch's window. */
   function layout({ w, h }) {
     if (w >= 600) return { width: ui.mini ? 220 : 480, height: ui.mini ? 46 : 56, ...place(w / 2, 8, { horizontal: 'CENTER', vertical: 'TOP' }) };
@@ -142,8 +142,8 @@ export function openKeeper(api) {
     if (m.do === 'hello') { shown(); return; }
     if (m.do === 'setup') { goSetup = true; tell(); OBR.action.open().catch(() => {}); return; }
     if (m.do === 'setup-seen') { goSetup = false; return; }
-    if (m.do === 'size') { if (here && !here.fixed) OBR.popover.setHeight(here.id, Math.min(600, Math.max(44, Math.round(Number(m.h)) || 56))).catch(() => {}); return; }
-    if (m.do === 'ui') { for (const k of ['open', 'mini']) if (typeof m[k] === 'boolean') ui[k] = m[k]; if (Number.isInteger(m.bonus)) ui.bonus = Math.min(40, Math.max(-20, m.bonus)); save('strip', { open: ui.open, mini: ui.mini }); tell(); strip(); return; }
+    if (m.do === 'size') { if (here && !here.fixed) OBR.popover.setHeight(here.id, Math.min(640, Math.max(44, Math.round(Number(m.h)) || 56))).catch(() => {}); return; }
+    if (m.do === 'ui') { for (const k of ['open', 'mini', 'show']) if (typeof m[k] === 'boolean') ui[k] = m[k]; if (Number.isInteger(m.bonus)) ui.bonus = Math.min(40, Math.max(-20, m.bonus)); save('strip', { open: ui.open, mini: ui.mini, show: ui.show }); tell(); strip(); return; }
     if (m.do === 'start' && isGM() && !f && m.set && Array.isArray(m.set.list)) { hist = []; mine = O.start({ ...m.set, id: crypto.randomUUID(), by: me() }); share(); return; }
     if (m.do === 'take' && isGM() && f && !mine) { mine = O.wake({ ...structuredClone(f), by: me(), stood: f.stage !== 'roll' }); mine.serial++; hist = []; share(); return; }
     if (mine) {
@@ -154,6 +154,9 @@ export function openKeeper(api) {
       if (m.do === 'remove') act(x => O.remove(x, m.id));
       if (m.do === 'move') act(x => O.move(x, m.id, m.by < 0 ? -1 : 1));
       if (m.do === 'change') act(x => O.change(x, m.id, m.to || {}));
+      if (m.do === 'hit') act(x => O.wound(x, m.id, m.i, ['bashing', 'lethal', 'aggravated'].includes(m.type) ? m.type : 'bashing', m.n));
+      if (m.do === 'heal') act(x => O.wound(x, m.id, m.i, ''));
+      if (m.do === 'npc') act(x => O.numbers(x, m.id, m.to || {}));
       if (m.do === 'add' && Array.isArray(m.list)) act(x => m.list.map(q => O.add(x, q)).some(Boolean));
       if (m.do === 'undo' && hist.length) { mine = O.back(mine, hist.pop()); share(); }
       if (m.do === 'end') end();
@@ -166,6 +169,8 @@ export function openKeeper(api) {
   }
   function end() {
     const id = view()?.id;
+    // "Same people again" brings them back as they are now, unhurt
+    if (mine) save('cast', { mode: mine.mode, declare: mine.declare, rows: mine.list.filter(p => p.npc).slice(0, 20).map(p => ({ ...p.npc, h: undefined, name: p.name.replace(/ \(\d+\)$/, ''), n: p.npc.h.length, rating: p.given ?? 4, show: p.show })) });
     mine = null; seen = null; hist = [];
     save(STORE, null);
     busy = busy.then(() => OBR.room.setMetadata({ [FIGHT]: { v: 1, over: id } })).catch(() => {});

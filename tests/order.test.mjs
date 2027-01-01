@@ -118,3 +118,25 @@ test('4000 random fights: nobody is passed over, acts twice or gets the fight st
     }
   }
 });
+
+test('damage counts as on the Storyteller screen, and a group that is down leaves the order', async () => {
+  const N = await import('../owlbear/npc.js'), { markDamage } = await import('../assets/js/tools.js');
+  for (let g = 0; g < 400; g++) {
+    let a = '', b = Array(7).fill('empty');
+    for (let i = 0; i < 12; i++) { const t = N.TYPES[Math.floor(Math.random() * 3)]; a = N.hit(a, t); b = markDamage('mortal', b, t, 1).boxes; assert.equal(a, b.filter(x => x !== 'empty').map(x => x[0]).join('')); }
+  }
+  const f = O.start({ id: 'fight-1', by: 'gm', mode: 'turn', declare: false, list: [{ id: 'T', name: 'Thugs (2)', many: 2 }, { id: 'D', name: 'Dewi', owner: 'u' }] });
+  assert.equal(f.list[0].npc.h.length, 2); assert.equal(f.list[1].npc, undefined);
+  O.roll(f, 'T', 9, 5); O.roll(f, 'D', 1, 5);
+  O.wound(f, 'T', 0, 'lethal', 7);
+  assert.deepEqual(f.now, ['T']);
+  O.wound(f, 'T', 1, 'bashing', 7);
+  assert.ok(f.list[0].out); assert.deepEqual(f.now, ['D']);
+  O.wound(f, 'T', 1, '');
+  assert.ok(!f.list[0].out && f.list[0].late);
+  assert.ok(!/npc|atk|soak|"h"/.test(JSON.stringify(O.open(f))), 'nothing of it goes to the room');
+  assert.deepEqual(O.wake(JSON.parse(JSON.stringify(f))).list[0].npc, f.list[0].npc);
+  assert.ok(!O.wound(f, 'D', 0, 'lethal') && !O.wound(f, 'T', 9, 'lethal') && !O.numbers(f, 'D', { atk: 5 }));
+  O.numbers(f, 'T', { atk: 999, soak: 'x', type: 'evil' });
+  assert.equal(f.list[0].npc.atk, 30); assert.equal(f.list[0].npc.type, 'bashing');
+});

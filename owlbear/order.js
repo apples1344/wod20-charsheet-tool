@@ -3,16 +3,18 @@
  * A fight: { id, by, mode: 'turn' (roll each turn) | 'fight' (roll once), declare, stage, round, serial, now: [ids], list }
  * stage: roll, declare, act, end. `serial` goes up with every step, so that a press counts for one step only.
  * Somebody in it: { id, owner (a player's id, or '' for the Storyteller), name, given (Dexterity + Wits typed by the
- * Storyteller, or null), show: 'name' | 'mask' ("?") | 'none', init, die, went, late (acts from the next turn), out, moved, last, player (the player's own name) }
+ * Storyteller, or null), show: 'name' | 'mask' ("?") | 'none', init, die, went, late (acts from the next turn), out, moved, last, player (the player's own name),
+ * npc (the Storyteller's numbers for it, see npc.js), fell (out because all of them are down) }
  * Who goes first: V20 p.271, W20 p.267-268, M20 p.399-400, C20 p.275.
  */
 import { plain } from './results.js';
+import { cleanNpc, hit, heal, isDown } from './npc.js';
 
 export const MOST = 30;
 const SHOW = ['name', 'mask', 'none'];
 const int = (x, lo, hi, or = null) => { const n = Math.trunc(Number(x)); return x !== null && x !== '' && Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : or; };
 const one = (p) => ({ id: String(p.id), owner: String(p.owner || '').slice(0, 80), name: plain(p.name, 40) || 'Somebody', given: int(p.given, 0, 40), show: SHOW.includes(p.show) ? p.show : 'name',
-  init: int(p.init, -20, 120), die: int(p.die, 1, 10), went: Boolean(p.went), late: Boolean(p.late), out: Boolean(p.out), moved: Boolean(p.moved), player: plain(p.player, 40), last: int(p.last, -20, 99) });
+  init: int(p.init, -20, 120), die: int(p.die, 1, 10), went: Boolean(p.went), late: Boolean(p.late), out: Boolean(p.out), moved: Boolean(p.moved), player: plain(p.player, 40), last: int(p.last, -20, 99), ...(p.owner ? {} : { npc: cleanNpc(p.npc, p.many) }), ...(p.fell ? { fell: true } : {}) });
 
 export const find = (f, id) => f.list.find(p => p.id === id);
 const plus = (p) => (p.init ?? 0) - (p.die ?? 0);
@@ -115,6 +117,17 @@ export function change(f, id, { init, name, show }) {
   again(f);
   return true;
 }
+/** Damage to one of the Storyteller's people, or healing when there is no type. A group that is all down leaves the order. */
+export function wound(f, id, i, type, n = 1) {
+  const p = find(f, id);
+  if (!p?.npc || typeof p.npc.h[i] !== 'string') return false;
+  const was = p.npc.h[i];
+  for (let k = 0; k < int(n, 1, 20, 1); k++) p.npc.h[i] = type ? hit(p.npc.h[i], type) : heal(p.npc.h[i]);
+  const gone = p.npc.h.every(isDown);
+  if (gone && !p.out) { p.fell = true; out(f, id, true); } else if (!gone && p.fell) { delete p.fell; out(f, id, false); }
+  return p.npc.h[i] !== was;
+}
+export function numbers(f, id, to) { const p = find(f, id); if (!p?.npc) return false; p.npc = cleanNpc({ ...p.npc, ...to, h: p.npc.h }); return true; }
 /** Goes back to how things stood, without taking away a roll that was made since. */
 export function back(f, old) {
   const was = structuredClone(old);
